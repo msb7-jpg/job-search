@@ -2,7 +2,6 @@ import type React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
-  Ban,
   Inbox,
   Kanban,
   SlidersHorizontal,
@@ -11,7 +10,6 @@ import {
 import { runQueries } from '@/api/queries';
 import { ToastBanner } from '@/components/ToastBanner';
 import { ProfileStudioPage } from '@/features/profile/ProfileStudioPage';
-import { RejectionAuditPage } from '@/features/rejections/RejectionAuditPage';
 import { ReviewStudioModal } from '@/features/review/ReviewStudioModal';
 import { ScraperControlPage } from '@/features/scraper/ScraperControlPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
@@ -29,7 +27,6 @@ import {
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Inbox }[] = [
   { id: APP_TAB.TRIAGE, label: 'Inbox', icon: Inbox },
   { id: APP_TAB.TRACKER, label: 'Tracker', icon: Kanban },
-  { id: APP_TAB.REJECTIONS, label: 'Audit Log', icon: Ban },
   { id: APP_TAB.SCRAPER, label: 'Scraper', icon: Activity },
   { id: APP_TAB.PROFILE, label: 'Profile', icon: UserCheck },
   { id: APP_TAB.SETTINGS, label: 'Settings', icon: SlidersHorizontal },
@@ -42,7 +39,6 @@ function renderTabContent(activeTab: AppTab) {
   const tabMap = new Map<AppTab, () => React.ReactNode>([
     [APP_TAB.TRIAGE, () => <TriageInboxPage />],
     [APP_TAB.TRACKER, () => <ApplicationTrackerPage />],
-    [APP_TAB.REJECTIONS, () => <RejectionAuditPage />],
     [APP_TAB.SCRAPER, () => <ScraperControlPage />],
     [APP_TAB.PROFILE, () => <ProfileStudioPage />],
     [APP_TAB.SETTINGS, () => <SettingsPage />],
@@ -75,7 +71,7 @@ export default function App() {
             {NAV_ITEMS.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              const showPendingBadge = item.id === 'scraper' && pendingCount > 0;
+              const showPendingBadge = item.id === APP_TAB.SCRAPER && pendingCount > 0;
               return (
                 <button
                   key={item.id}

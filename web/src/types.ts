@@ -81,6 +81,9 @@ export type RunsOverviewResponse = Required<Schemas['RunsOverviewResponse']>;
 /** Persisted log lines for a historical scrape run. */
 export type ScrapeRunLogsResponse = Required<Schemas['ScrapeRunLogsResponse']>;
 
+/** Response returned after deleting a scrape run and its rejected/untriaged jobs. */
+export type DeleteRunResponse = Required<Schemas['DeleteRunResponse']>;
+
 /** Dynamic search, scoring, and blacklist configuration editable in Settings. */
 export type UserSearchConfig = Required<Schemas['UserSearchConfig']>;
 

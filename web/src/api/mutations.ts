@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
-import { configKeys, jobKeys, profileKeys } from '@/api/queries';
+import { configKeys, jobKeys, profileKeys, runKeys } from '@/api/queries';
 import { TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type {
   ApplicationStatus,
+  DeleteRunResponse,
   MasterProfile,
   ParsedResumeResult,
   TailoredDiff,
@@ -179,6 +180,35 @@ export function usePatchTailor() {
     onSuccess: async (_data, vars) => {
       showToast('PDF re-rendered');
       await queryClient.invalidateQueries({ queryKey: jobKeys.detail(vars.jobId) });
+    },
+  });
+}
+
+/**
+ * Deletes a non-running scrape run along with its rejected and untriaged jobs.
+ */
+export function useDeleteRun() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (runId: number) =>
+      apiFetch<DeleteRunResponse>(`/api/runs/${runId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: async res => {
+      const preservedNote =
+        res.preserved_jobs > 0 ? ` (${res.preserved_jobs} active preserved)` : '';
+      showToast(`Deleted run #${res.id} — ${res.deleted_jobs} jobs removed${preservedNote}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: runKeys.all }),
+        queryClient.invalidateQueries({ queryKey: jobKeys.all }),
+      ]);
+    },
+    onError: err => {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to delete scrape run',
+        TOAST_VARIANT.ERROR
+      );
     },
   });
 }

@@ -1,0 +1,103 @@
+import { useSignal } from '@preact/signals-react';
+import { useQuery } from '@tanstack/react-query';
+import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
+import { jobQueries } from '@/api/queries';
+import { DataTable } from '@/components/DataTable';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { buildRejectionColumns } from '@/features/rejections/columns';
+import { JOB_STATUS, LLM_STATUS } from '@/lib/constants';
+import { showToast } from '@/state/signals';
+
+/** Props for the run-scoped Rejection Audit Log dialog. */
+interface RunAuditLogDialogProps {
+  /** Scrape run ID to inspect, or `null` when the dialog is closed. */
+  runId: number | null;
+  /** Callback invoked to close the dialog. */
+  onClose: () => void;
+}
+
+/**
+ * Dialog displaying Layer 1 / Layer 2 rejected jobs scoped to a single scrape run with Rescue and Blacklist actions.
+ */
+export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
+  const layerFilter = useSignal('');
+  const listOptions = jobQueries.list({
+    scrape_run_id: runId ?? undefined,
+    llm_status: `${LLM_STATUS.REJECTED},${LLM_STATUS.SKIPPED}`,
+    discard_layer: layerFilter.value || undefined,
+    limit: 300,
+  });
+  const query = useQuery({
+    ...listOptions,
+    enabled: runId !== null,
+  });
+
+  const rescueMutation = useUpdateJobStatus();
+  const blacklistMutation = useBlacklistCompany();
+
+  const columns = buildRejectionColumns(
+    jobId =>
+      rescueMutation.mutate(
+        { jobId, status: JOB_STATUS.SAVED },
+        { onSuccess: () => showToast('Job rescued to Saved') }
+      ),
+    companyName => blacklistMutation.mutate({ companyName })
+  );
+
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      layerFilter.value = '';
+      onClose();
+    }
+  };
+
+  return (
+    <Dialog open={runId !== null} onOpenChange={handleOpenChange}>
+      <DialogContent className="flex max-h-[85vh] w-full flex-col gap-4 sm:max-w-5xl">
+        <DialogHeader className="pr-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <DialogTitle className="text-sm font-semibold text-zinc-900">
+                Run #{runId} — Rejection Audit Log
+              </DialogTitle>
+              <DialogDescription className="mt-1 text-xs text-zinc-500">
+                Inspect Layer 1 heuristics and Layer 2 LLM rejections from this scrape run. Rescue
+                false negatives in 1 click.
+              </DialogDescription>
+            </div>
+            <Input
+              value={layerFilter.value}
+              onChange={event => {
+                layerFilter.value = event.target.value;
+              }}
+              placeholder="Filter by layer (e.g. LLM, Senioridade)..."
+              className="w-full sm:w-64"
+            />
+          </div>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {query.isLoading ? (
+            <div className="py-12 text-center text-xs text-zinc-400">
+              Loading run audit log...
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={query.data?.items ?? []}
+              searchColumn="title"
+              searchPlaceholder="Search rejected roles or companies..."
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

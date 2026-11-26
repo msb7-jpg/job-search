@@ -4,6 +4,7 @@ import {
   ExternalLink,
   FileText,
   MapPin,
+  RotateCcw,
   Sparkles,
   XCircle,
 } from 'lucide-react';
@@ -12,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { JobSiblingsBar } from '@/features/triage/components/JobSiblingsBar';
+import { JOB_STATUS } from '@/lib/constants';
 import type { JobDetail } from '@/types';
 
 /** Props for the right-hand Triage Inbox job detail pane. */
@@ -24,6 +26,8 @@ interface JobDetailPaneProps {
   onSave: () => void;
   /** Marks the selected job as `IGNORED`. */
   onIgnore: () => void;
+  /** Restores an `IGNORED` job back to `NEW`. */
+  onRestore: () => void;
   /** Adds the selected job's company to the dynamic blacklist. */
   onBlacklist: (companyName: string) => void;
 }
@@ -36,6 +40,7 @@ export function JobDetailPane({
   onTailor,
   onSave,
   onIgnore,
+  onRestore,
   onBlacklist,
 }: JobDetailPaneProps) {
   if (!detail) {
@@ -47,6 +52,8 @@ export function JobDetailPane({
       </Card>
     );
   }
+
+  const isIgnored = detail.application?.status === JOB_STATUS.IGNORED;
 
   return (
     <Card className="flex min-h-0 flex-col overflow-hidden lg:col-span-7">
@@ -80,10 +87,28 @@ export function JobDetailPane({
               <Bookmark className="h-3.5 w-3.5" />
               Save
             </Button>
-            <Button variant="ghost" size="sm" onClick={onIgnore} aria-keyshortcuts="X" title='Ignore job (X)'>
-              <XCircle className="h-3.5 w-3.5" />
-              Ignore
-            </Button>
+            {isIgnored ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onRestore}
+                title="Restore job to New inbox"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-emerald-600" />
+                Restore
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onIgnore}
+                aria-keyshortcuts="X"
+                title="Ignore job (X) — hides from New and skips in future scrapes"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Ignore
+              </Button>
+            )}
             <Button
               variant="danger"
               size="sm"

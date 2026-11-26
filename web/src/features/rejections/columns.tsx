@@ -4,6 +4,24 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { JobSummary } from '@/types';
 
+const DISCARD_LAYER_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ['llm judge', 'LLM Judge'],
+  ['título', 'Title Filter'],
+  ['pré-filtro', 'Pre-filter'],
+  ['senioridade', 'Seniority'],
+  ['local/modelo', 'Location'],
+  ['keywords', 'Keywords'],
+];
+
+/**
+ * Maps verbose backend `discard_layer` strings to concise badge labels while falling back to the raw string.
+ */
+function formatDiscardLayer(rawLayer: string): string {
+  const normalized = rawLayer.toLowerCase();
+  const matched = DISCARD_LAYER_LABELS.find(([token]) => normalized.includes(token));
+  return matched ? matched[1] : rawLayer;
+}
+
 /**
  * Builds TanStack Table column definitions for the Rejection Audit Log.
  */
@@ -16,7 +34,7 @@ export function buildRejectionColumns(
       accessorKey: 'title',
       header: 'Role & Company',
       cell: ({ row }) => (
-        <div className="max-w-xs">
+        <div className="min-w-[180px] max-w-xs whitespace-normal break-words">
           <a
             href={row.original.url}
             target="_blank"
@@ -34,19 +52,25 @@ export function buildRejectionColumns(
     {
       id: 'discard_layer',
       header: 'Discard Layer',
-      cell: ({ row }) => (
-        <Badge variant="amber">
-          {row.original.evaluation?.discard_layer ||
-            row.original.evaluation?.llm_status ||
-            'Rejected'}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const rawLayer =
+          row.original.evaluation?.discard_layer ||
+          row.original.evaluation?.llm_status ||
+          'Rejected';
+        return (
+          <div className="shrink-0 whitespace-nowrap">
+            <Badge variant="amber" title={rawLayer}>
+              {formatDiscardLayer(rawLayer)}
+            </Badge>
+          </div>
+        );
+      },
     },
     {
       id: 'discard_reason',
       header: 'Reason',
       cell: ({ row }) => (
-        <p className="max-w-md text-xs text-zinc-600">
+        <p className="min-w-[200px] max-w-md whitespace-normal break-words text-xs text-zinc-600">
           {row.original.evaluation?.discard_reason ||
             row.original.evaluation?.llm_reasoning ||
             '—'}
@@ -57,7 +81,7 @@ export function buildRejectionColumns(
       id: 'actions',
       header: '',
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex shrink-0 items-center justify-end gap-1.5 whitespace-nowrap">
           <Button variant="outline" size="sm" onClick={() => onRescue(row.original.id)}>
             <RotateCcw className="h-3 w-3 text-emerald-600" />
             Rescue

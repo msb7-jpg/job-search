@@ -45,7 +45,7 @@ Right now, `vagas_linkedin.json` is overwritten daily, and fallback IDs use Pyth
 
 Keep it tight—5 tables cover the entire MVP (Dashboard + Tailoring):
 
-1. **`jobs`**: `id`, `url_hash` (unique), `canonical_key` (indexed), `external_id`, `provider`, `title`, `company`, `location`, `work_model`, `seniority`, `url`, `description_md`, `posted_at`, `first_seen_at`, `last_seen_at`.
+1. **`jobs`**: `id`, `url_hash` (unique), `canonical_key` (indexed), `external_id`, `provider`, `title`, `company`, `location`, `work_model`, `seniority`, `url`, `description_md`, `posted_at`, `first_seen_at`, `last_seen_at`, `scrape_run_id` (nullable FK to `scrape_runs.id`, `ON DELETE SET NULL`, indexed).
 2. **`job_evaluations`**: `job_id` (FK), `layer1_score`, `matched_skills_json`, `missing_skills_json`, `llm_approved` (bool), `llm_score`, `llm_reasoning`, `discard_layer`, `discard_reason`.
 3. **`applications`** (User workflow state): `job_id` (FK, unique), `status` (`NEW`, `SAVED`, `TAILORING`, `READY_TO_APPLY`, `APPLIED`, `INTERVIEWING`, `OFFER`, `REJECTED`, `IGNORED`), `notes`, `applied_at`, `updated_at`.
 4. **`tailored_resumes`**: `id`, `job_id` (FK), `base_profile_version`, `diff_json` (structured LLM changes), `cover_letter_md`, `qa_answers_json`, `pdf_path`, `verification_warnings_json`, `created_at`.
@@ -66,7 +66,7 @@ Build the dashboard around your actual daily workflow: **Triage → Tailor → A
 ### 4.1 Core Views
 
 1. **Triage Inbox (Default View):**
-* Shows newly scraped `NEW` jobs that passed Layer 1 + Layer 2, sorted by `llm_score` desc.
+* Shows newly scraped `NEW` jobs that passed Layer 1 + Layer 2, sorted by `llm_score` desc, plus a `New` / `Ignored` status toggle (`InboxStatusTabs`) to inspect and restore ignored jobs back to `NEW`.
 * Split-pane layout: compact job list on the left (provider badge, company, title, score, work model, age); full formatted Job Description + LLM reasoning + matched/missing skills on the right.
 * Keyboard shortcuts (`J`/`K` to navigate, `S` to Save/Shortlist, `T` to Tailor, `X` to Ignore, `O` to open original URL). Fast triage is what makes a dashboard beat a PDF report.
 
@@ -76,22 +76,18 @@ Build the dashboard around your actual daily workflow: **Triage → Tailor → A
 * Drag-and-drop or 1-click status transitions, plus a notes field (e.g., recruiter name, salary discussed, next interview date).
 
 
-3. **Rejection Audit Log:**
-* Replaces your current `relatorio_vagas_rejeitadas.pdf`.
-* Filterable table by `discard_layer` (`Layer 0`, `Layer 1`, `Layer 2`) and `discard_reason`.
-* Includes a **"Rescue Job"** button: if the heuristic or LLM falsely rejected a great role, 1 click moves it to `SAVED`.
-
-
-4. **Scraper Control Panel:**
+3. **Scraper Control Panel & Run-Scoped Audit Log:**
 * Displays recent `scrape_runs` history, active proxy pool health, and a **"Run Scrape Now"** button (with checkboxes to run specific providers, e.g., only Gupy + InHire).
+* Each run row includes a `...` actions menu with **View Audit Log** (opens `RunAuditLogDialog` showing that run's Layer 1 / Layer 2 rejections with concise discard layer badges, Rescue to `SAVED`, and Blacklist actions) and **Delete Run** (selectively deletes the run plus its rejected/`NEW` jobs while preserving active workflow applications).
 
 
 
 ### 4.2 FastAPI Contract (Minimal & Clean)
 
-* `GET /api/jobs?status=NEW&provider=linkedin&min_score=70&search=...`
-* `PATCH /api/jobs/{id}/status` (move across Kanban / rescue from rejected)
+* `GET /api/jobs?status=NEW&provider=linkedin&min_score=70&scrape_run_id=12&search=...`
+* `PATCH /api/jobs/{id}/status` (move across Kanban / rescue from rejected / restore ignored)
 * `POST /api/runs/trigger` (starts `JobSearchMasterFacade.run()` in background, streams logs via SSE `/api/runs/{id}/stream`)
+* `DELETE /api/runs/{run_id}` (deletes a non-running scrape run plus its rejected/`NEW` jobs while preserving active workflow applications; returns `409` while `RUNNING`)
 * `POST /api/jobs/{id}/tailor` (triggers Phase 3 tailoring)
 * `GET /api/jobs/{id}/resume.pdf` (serves the generated PDF for inline preview/download)
 

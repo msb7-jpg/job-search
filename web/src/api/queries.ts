@@ -23,6 +23,8 @@ export interface JobFilters {
   discard_layer?: string;
   /** Full-text search across title, company, location, and description. */
   search?: string;
+  /** Originating scrape run ID filter. */
+  scrape_run_id?: number;
   /** Maximum number of rows to return. */
   limit?: number;
   /** Pagination offset. */
