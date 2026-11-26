@@ -55,6 +55,40 @@ export interface paths {
         patch: operations["api_update_job_status_api_jobs__job_id__status_patch"];
         trace?: never;
     };
+    "/api/jobs/{job_id}/recruiter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Api Update Recruiter */
+        patch: operations["api_update_recruiter_api_jobs__job_id__recruiter_patch"];
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/outreach-dm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Generate Outreach Dm */
+        post: operations["api_generate_outreach_dm_api_jobs__job_id__outreach_dm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -279,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{full_path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve Spa */
+        get: operations["serve_spa__full_path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -311,6 +362,46 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * AtsScoreBreakdown
+         * @description Resumo determinístico de compatibilidade ATS antes e depois do tailoring.
+         */
+        AtsScoreBreakdown: {
+            /** Overall Score */
+            overall_score: number;
+            /** Original Score */
+            original_score: number;
+            /** Improvement */
+            improvement: number;
+            /** Sections */
+            sections?: components["schemas"]["AtsSectionScore"][];
+        };
+        /**
+         * AtsSectionScore
+         * @description Pontuação determinística de uma dimensão específica de aderência ATS.
+         */
+        AtsSectionScore: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Score */
+            score: number;
+            /**
+             * Delta
+             * @default 0
+             */
+            delta: number;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Matched Items */
+            matched_items?: string[];
+            /** Missing Items */
+            missing_items?: string[];
         };
         /** BlacklistCompanyRequest */
         BlacklistCompanyRequest: {
@@ -403,6 +494,13 @@ export interface components {
             end_date: string;
             /** Bullets */
             bullets?: components["schemas"]["ExperienceBullet"][];
+        };
+        /** GenerateOutreachDmResponse */
+        GenerateOutreachDmResponse: {
+            /** Job Id */
+            job_id: number;
+            /** Outreach Dm Md */
+            outreach_dm_md: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -545,6 +643,8 @@ export interface components {
             default_summary: string;
             /** Experiences */
             experiences?: components["schemas"]["ExperienceEntry"][];
+            /** Academic Experiences */
+            academic_experiences?: components["schemas"]["ExperienceEntry"][];
             /** Education */
             education?: components["schemas"]["EducationEntry"][];
             /** Skill Groups */
@@ -792,6 +892,7 @@ export interface components {
             cover_letter_md: string;
             /** Missing Keywords Honest Note */
             missing_keywords_honest_note?: string[];
+            ats_breakdown?: components["schemas"]["AtsScoreBreakdown"] | null;
         };
         /** TailoredResumeSummarySchema */
         TailoredResumeSummarySchema: {
@@ -842,6 +943,15 @@ export interface components {
             status: string;
             /** Notes */
             notes?: string | null;
+        };
+        /** UpdateRecruiterRequest */
+        UpdateRecruiterRequest: {
+            /** Recruiter Linkedin Url */
+            recruiter_linkedin_url?: string | null;
+            /** Recruiter Connected */
+            recruiter_connected?: boolean | null;
+            /** Outreach Dm Md */
+            outreach_dm_md?: string | null;
         };
         /**
          * UserSearchConfig
@@ -1007,6 +1117,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplicationSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_update_recruiter_api_jobs__job_id__recruiter_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecruiterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_generate_outreach_dm_api_jobs__job_id__outreach_dm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateOutreachDmResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1481,6 +1657,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    serve_spa__full_path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                full_path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
