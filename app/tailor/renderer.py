@@ -5,7 +5,8 @@ from pypdf import PdfReader
 
 from app.core.config import DATA_DIR
 from app.exporters.pdf_exporter import render_html_to_pdf
-from app.tailor.models import MasterProfile, TailoredDiff, VerificationWarning
+from app.tailor.models import ExperienceEntry, MasterProfile, TailoredDiff, VerificationWarning
+from app.tailor.scoring import MAX_RESUME_PAGES
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 RESUMES_DIR = DATA_DIR / "resumes"
@@ -16,19 +17,47 @@ _jinja_env = Environment(
 )
 
 
+def _select_rendered_experiences(
+    entries: list[ExperienceEntry],
+    bullet_overrides: dict[str, str],
+) -> list[dict[str, object]]:
+    """Seleciona entradas e bullets (tailored ou originais quando não há overrides) para o template HTML."""
+    rendered: list[dict[str, object]] = []
+    for entry in entries:
+        selected_bullets: list[str] = []
+        for bullet in entry.bullets:
+            if bullet.id in bullet_overrides:
+                selected_bullets.append(bullet_overrides[bullet.id])
+            elif not bullet_overrides:
+                selected_bullets.append(bullet.text)
+        if selected_bullets:
+            rendered.append(
+                {
+                    "company": entry.company,
+                    "role": entry.role,
+                    "location": entry.location,
+                    "start_date": entry.start_date,
+                    "end_date": entry.end_date,
+                    "bullets": selected_bullets,
+                }
+            )
+    return rendered
+
+
 def render_tailored_resume_pdf(
     job_id: int,
     profile: MasterProfile,
     diff: TailoredDiff,
     output_dir: Path = RESUMES_DIR,
 ) -> tuple[Path, int, VerificationWarning | None]:
-    """Renderiza o currículo em HTML ATS-safe -> Chromium PDF e valida a regra de 1 página."""
+    """Renderiza o currículo em HTML ATS-safe -> Chromium PDF e valida a regra de até 2 páginas."""
     template = _jinja_env.get_template("resume.html.j2")
 
     labels = (
         {
             "summary": "Resumo Profissional",
             "experience": "Experiência Profissional",
+            "academic_experience": "Experiência Acadêmica & Monitorias",
             "skills": "Competências Técnicas",
             "education": "Formação Acadêmica",
             "languages": "Idiomas",
@@ -37,31 +66,15 @@ def render_tailored_resume_pdf(
         else {
             "summary": "Summary",
             "experience": "Experience",
+            "academic_experience": "Academic Experience & Teaching",
             "skills": "Technical Skills",
             "education": "Education",
             "languages": "Languages",
         }
     )
 
-    rendered_experiences = []
-    for exp in profile.experiences:
-        selected_bullets: list[str] = []
-        for bullet in exp.bullets:
-            if bullet.id in diff.bullet_overrides:
-                selected_bullets.append(diff.bullet_overrides[bullet.id])
-            elif not diff.bullet_overrides:
-                selected_bullets.append(bullet.text)
-        if selected_bullets:
-            rendered_experiences.append(
-                {
-                    "company": exp.company,
-                    "role": exp.role,
-                    "location": exp.location,
-                    "start_date": exp.start_date,
-                    "end_date": exp.end_date,
-                    "bullets": selected_bullets,
-                }
-            )
+    rendered_experiences = _select_rendered_experiences(profile.experiences, diff.bullet_overrides)
+    rendered_academic = _select_rendered_experiences(profile.academic_experiences, diff.bullet_overrides)
 
     contact_parts = [
         part
@@ -83,6 +96,7 @@ def render_tailored_resume_pdf(
         contact_line=" • ".join(contact_parts),
         summary=diff.tailored_summary or profile.default_summary,
         experiences=rendered_experiences,
+        academic_experiences=rendered_academic,
         skill_groups=diff.selected_skill_groups or profile.skill_groups,
         labels=labels,
     )
@@ -95,11 +109,13 @@ def render_tailored_resume_pdf(
     if pdf_path.exists() and pdf_path.stat().st_size > 0:
         reader = PdfReader(str(pdf_path))
         page_count = len(reader.pages)
-        if page_count > 1:
+        if page_count > MAX_RESUME_PAGES:
             overflow_warning = VerificationWarning(
                 bullet_id="page_count",
                 warning_type="overflow_pages",
-                details=f"Overflow: {page_count} páginas geradas. Remova ou encurte 1-2 bullets para caber em 1 página.",
+                details=(
+                    f"Overflow: {page_count} páginas geradas. Remova ou encurte bullets para caber em até {MAX_RESUME_PAGES} páginas."
+                ),
             )
 
     return pdf_path, page_count, overflow_warning

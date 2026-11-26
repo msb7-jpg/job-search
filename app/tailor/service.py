@@ -5,6 +5,7 @@ import requests
 from app.core.config import Settings, settings as default_settings
 from app.matchers.llm_matcher import _extrair_json_resposta, _montar_headers_llm
 from app.tailor.models import MasterProfile, TailoredDiff, VerificationWarning
+from app.tailor.scoring import compute_ats_breakdown
 
 _NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
 
@@ -52,10 +53,7 @@ def detect_jd_language(text: str) -> str:
 
 def verify_tailored_diff(profile: MasterProfile, diff: TailoredDiff) -> list[VerificationWarning]:
     """Checagem determinística anti-alucinação: sinaliza IDs inexistentes e novos números/porcentagens."""
-    original_bullets: dict[str, str] = {}
-    for exp in profile.experiences:
-        for bullet in exp.bullets:
-            original_bullets[bullet.id] = bullet.text
+    original_bullets = profile.all_experience_bullets()
 
     warnings: list[VerificationWarning] = []
     for bullet_id, tailored_text in diff.bullet_overrides.items():
@@ -97,7 +95,8 @@ def generate_tailored_diff(
     settings: Settings = default_settings,
 ) -> tuple[TailoredDiff, list[VerificationWarning]]:
     """Gera um TailoredDiff estruturado via LLM respeitando estritamente os IDs do MasterProfile."""
-    if not profile.experiences and not profile.default_summary:
+    has_profile_content = bool(profile.experiences or profile.academic_experiences or profile.default_summary)
+    if not has_profile_content:
         raise TailorGenerationError.empty_profile()
 
     lang = detect_jd_language(f"{job_title}\n{description_md}")
@@ -111,6 +110,14 @@ def generate_tailored_diff(
         }
         for exp in profile.experiences
     ]
+    academic_catalog = [
+        {
+            "institution": academic.company,
+            "role": academic.role,
+            "bullets": [{"id": bullet.id, "text": bullet.text, "tags": bullet.tags} for bullet in academic.bullets],
+        }
+        for academic in profile.academic_experiences
+    ]
 
     skill_catalog = [{"category": group.category, "skills": group.skills} for group in profile.skill_groups]
 
@@ -123,21 +130,24 @@ def generate_tailored_diff(
         '  "headline": "concise role title aligned to JD",\n'
         '  "tailored_summary": "2-3 sentence summary aligned to JD using ONLY real facts from the profile",\n'
         '  "selected_skill_groups": [{"category": "...", "skills": ["..."]}],\n'
-        '  "bullet_overrides": {"<existing_bullet_id>": "rephrased bullet mirroring JD terminology without inventing metrics"},\n'
+        '  "bullet_overrides": {"<existing_bullet_id>": "verbatim or minimally tailored bullet without inventing metrics"},\n'
         f'  "cover_letter_md": "{"concise 3-paragraph cover letter" if include_cover_letter else ""}",\n'
         '  "missing_keywords_honest_note": ["skills requested by JD that the candidate does NOT have"]\n'
         "}\n\n"
-        "STRICT ANTI-HALLUCINATION RULES:\n"
+        "STRICT ANTI-HALLUCINATION & MINIMAL-DIFF RULES:\n"
         "1. NEVER invent companies, dates, degrees, or numeric metrics.\n"
-        "2. In bullet_overrides, ONLY use exact bullet IDs provided in the catalog. Select the most relevant 3-5 bullets per role to fit 1 page.\n"
-        "3. In selected_skill_groups, ONLY include skills the candidate actually has, reordered to prioritize JD matches.\n"
-        "4. Put any JD requirement the candidate lacks into missing_keywords_honest_note (never fake it)."
+        "2. In bullet_overrides, ONLY use exact bullet IDs provided in the professional or academic experience catalogs (target a crisp 1-2 page ATS resume).\n"
+        "3. Rewrite ONLY what is genuinely needed for stronger JD alignment: keep bullets that already fit well verbatim (identical to their original text) and subtly rephrase only bullets where JD terminology adds clear value.\n"
+        "4. Include relevant academic experiences and monitorias bullet IDs when they reinforce qualifications for the role.\n"
+        "5. In selected_skill_groups, ONLY include skills the candidate actually has, reordered to prioritize JD matches.\n"
+        "6. Put any JD requirement the candidate lacks into missing_keywords_honest_note (never fake it)."
     )
 
     user_prompt = (
         f"=== TARGET JOB ===\nTitle: {job_title}\nCompany: {company}\nDescription:\n{description_md[:4500]}\n\n"
         f"=== CANDIDATE PROFILE ===\nDefault Summary: {profile.default_summary}\n"
         f"Experiences Catalog: {bullet_catalog}\n"
+        f"Academic Experiences & Monitorias Catalog: {academic_catalog}\n"
         f"Skills Catalog: {skill_catalog}"
     )
 
@@ -168,4 +178,12 @@ def generate_tailored_diff(
     diff = TailoredDiff.model_validate(parsed)
     diff.language = lang
     warnings = verify_tailored_diff(profile, diff)
+    diff.ats_breakdown = compute_ats_breakdown(
+        profile=profile,
+        diff=diff,
+        job_title=job_title,
+        description_md=description_md,
+        page_count=1,
+        warnings=warnings,
+    )
     return diff, warnings

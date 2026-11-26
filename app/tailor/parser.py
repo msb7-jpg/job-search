@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from app.core.config import Settings, settings as default_settings
 from app.matchers.llm_matcher import _extrair_json_resposta, _montar_headers_llm
-from app.tailor.models import MasterProfile, ParsedResumeResult
+from app.tailor.models import ExperienceEntry, MasterProfile, ParsedResumeResult
 
 
 class ResumeParseError(RuntimeError):
@@ -50,6 +50,23 @@ def _slugify(value: str) -> str:
     return clean[:24] or "item"
 
 
+def _ensure_unique_experience_ids(
+    entries: list[ExperienceEntry],
+    prefix: str,
+    seen_ids: set[str],
+) -> None:
+    """Garante IDs únicos e estáveis para entradas e bullets profissionais ou acadêmicos."""
+    for entry_idx, entry in enumerate(entries, start=1):
+        if not entry.id:
+            entry.id = f"{prefix}_{_slugify(entry.company)}_{entry_idx}"
+        for bullet_idx, bullet in enumerate(entry.bullets, start=1):
+            candidate_id = bullet.id or f"{entry.id}_{bullet_idx}"
+            while candidate_id in seen_ids:
+                candidate_id = f"{candidate_id}_{bullet_idx}"
+            bullet.id = candidate_id
+            seen_ids.add(candidate_id)
+
+
 def parse_resume_with_llm(
     resume_text: str,
     settings: Settings = default_settings,
@@ -77,6 +94,13 @@ def parse_resume_with_llm(
         '        "bullets": [{"id": "exp_company_1", "text": "exact achievement bullet", "tags": ["python", "docker"]}]\n'
         "      }\n"
         "    ],\n"
+        '    "academic_experiences": [\n'
+        "      {\n"
+        '        "id": "acad_university_slug",\n'
+        '        "company": "University / Lab / Department", "role": "Teaching Assistant (Monitoria) / Research Assistant", "location": "...", "start_date": "...", "end_date": "...",\n'
+        '        "bullets": [{"id": "acad_university_1", "text": "exact academic achievement or monitoria bullet", "tags": ["algorithms", "python"]}]\n'
+        "      }\n"
+        "    ],\n"
         '    "education": [{"institution": "...", "degree": "...", "location": "...", "start_date": "...", "end_date": "...", "highlights": ["..."]}],\n'
         '    "skill_groups": [{"category": "Backend", "skills": ["Python", "FastAPI"]}],\n'
         '    "languages": [{"language": "English", "proficiency": "Fluent"}],\n'
@@ -94,7 +118,8 @@ def parse_resume_with_llm(
         "}\n"
         "Rules:\n"
         "- Preserve ALL factual dates, companies, metrics, and achievements from the resume without inventing anything.\n"
-        "- Assign unique deterministic bullet IDs like exp_<company>_1, exp_<company>_2.\n"
+        "- Extract university teaching assistantships (monitorias), research labs, extension projects, and academic experiences into `academic_experiences` with unique IDs like acad_<org>_1 (do NOT omit them).\n"
+        "- Assign unique deterministic bullet IDs like exp_<company>_1, exp_<company>_2, and acad_<org>_1.\n"
         "- Suggested scoring rules should total roughly 100 points across the candidate's core stack.\n"
         "- Return ONLY valid JSON."
     )
@@ -133,15 +158,8 @@ def parse_resume_with_llm(
 
     # Garante IDs únicos e estáveis caso o LLM omita ou duplique
     seen_ids: set[str] = set()
-    for exp_idx, exp in enumerate(result.profile.experiences, start=1):
-        if not exp.id:
-            exp.id = f"exp_{_slugify(exp.company)}_{exp_idx}"
-        for b_idx, bullet in enumerate(exp.bullets, start=1):
-            candidate_id = bullet.id or f"{exp.id}_{b_idx}"
-            while candidate_id in seen_ids:
-                candidate_id = f"{candidate_id}_{b_idx}"
-            bullet.id = candidate_id
-            seen_ids.add(candidate_id)
+    _ensure_unique_experience_ids(result.profile.experiences, "exp", seen_ids)
+    _ensure_unique_experience_ids(result.profile.academic_experiences, "acad", seen_ids)
 
     return result
 

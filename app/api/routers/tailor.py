@@ -11,6 +11,7 @@ from app.api.deps import get_db_session, get_settings
 from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume, update_application_status
 from app.tailor.models import TailoredDiff, load_master_profile
 from app.tailor.renderer import render_tailored_resume_pdf
+from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.service import TailorGenerationError, generate_tailored_diff, verify_tailored_diff
 
 router = APIRouter(prefix="/api/jobs", tags=["tailor"])
@@ -67,6 +68,15 @@ def api_tailor_job(
     if overflow_warning is not None:
         warnings.append(overflow_warning)
 
+    diff.ats_breakdown = compute_ats_breakdown(
+        profile=profile,
+        diff=diff,
+        job_title=job_row.title,
+        description_md=job_row.description_md or "",
+        page_count=page_count,
+        warnings=warnings,
+    )
+
     warnings_dicts = [warning.model_dump(mode="json") for warning in warnings]
     row = TailoredResumeRow(
         job_id=job_id,
@@ -115,6 +125,15 @@ def api_update_tailor(
     )
     if overflow_warning is not None:
         warnings.append(overflow_warning)
+
+    payload.diff.ats_breakdown = compute_ats_breakdown(
+        profile=profile,
+        diff=payload.diff,
+        job_title=job_row.title,
+        description_md=job_row.description_md or "",
+        page_count=page_count,
+        warnings=warnings,
+    )
 
     warnings_dicts = [warning.model_dump(mode="json") for warning in warnings]
     latest = get_latest_tailored_resume(session, job_id)

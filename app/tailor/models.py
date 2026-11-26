@@ -62,6 +62,7 @@ class MasterProfile(BaseModel):
     identity: ProfileIdentity = Field(default_factory=ProfileIdentity)
     default_summary: str = ""
     experiences: list[ExperienceEntry] = Field(default_factory=list)
+    academic_experiences: list[ExperienceEntry] = Field(default_factory=list)
     education: list[EducationEntry] = Field(default_factory=list)
     skill_groups: list[SkillGroup] = Field(default_factory=list)
     languages: list[LanguageEntry] = Field(default_factory=list)
@@ -75,6 +76,14 @@ class MasterProfile(BaseModel):
         }
     )
 
+    def all_experience_bullets(self) -> dict[str, str]:
+        """Retorna mapa {bullet_id: text} combinando experiências profissionais e acadêmicas/monitorias."""
+        bullets: dict[str, str] = {}
+        for exp in (*self.experiences, *self.academic_experiences):
+            for bullet in exp.bullets:
+                bullets[bullet.id] = bullet.text
+        return bullets
+
     def to_llm_summary_text(self) -> str:
         """Serializa o perfil em texto conciso para o LLM Judge."""
         parts: list[str] = []
@@ -85,6 +94,9 @@ class MasterProfile(BaseModel):
         for exp in self.experiences:
             bullets_txt = "; ".join(bullet.text for bullet in exp.bullets[:4])
             parts.append(f"- {exp.role} @ {exp.company} ({exp.start_date} - {exp.end_date}): {bullets_txt}")
+        for academic in self.academic_experiences:
+            bullets_txt = "; ".join(bullet.text for bullet in academic.bullets[:3])
+            parts.append(f"- [Acadêmico] {academic.role} @ {academic.company} ({academic.start_date} - {academic.end_date}): {bullets_txt}")
         if self.skill_groups:
             skills_txt = " | ".join(f"{group.category}: {', '.join(group.skills)}" for group in self.skill_groups)
             parts.append(f"Stack: {skills_txt}")
@@ -106,6 +118,27 @@ class ParsedResumeResult(BaseModel):
     suggested_inhire_terms: list[str] = Field(default_factory=list)
 
 
+class AtsSectionScore(BaseModel):
+    """Pontuação determinística de uma dimensão específica de aderência ATS."""
+
+    key: str
+    label: str
+    score: int
+    delta: int = 0
+    summary: str = ""
+    matched_items: list[str] = Field(default_factory=list)
+    missing_items: list[str] = Field(default_factory=list)
+
+
+class AtsScoreBreakdown(BaseModel):
+    """Resumo determinístico de compatibilidade ATS antes e depois do tailoring."""
+
+    overall_score: int
+    original_score: int
+    improvement: int
+    sections: list[AtsSectionScore] = Field(default_factory=list)
+
+
 class TailoredDiff(BaseModel):
     """Saída estruturada e restrita do LLM para adaptação de currículo sem alucinações."""
 
@@ -116,6 +149,7 @@ class TailoredDiff(BaseModel):
     bullet_overrides: dict[str, str] = Field(default_factory=dict)
     cover_letter_md: str = ""
     missing_keywords_honest_note: list[str] = Field(default_factory=list)
+    ats_breakdown: AtsScoreBreakdown | None = None
 
 
 class VerificationWarning(BaseModel):
