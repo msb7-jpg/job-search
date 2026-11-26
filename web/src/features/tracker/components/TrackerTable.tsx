@@ -14,6 +14,8 @@ interface TrackerTableProps {
   onMoveStatus: (jobId: number, status: ApplicationStatus) => void;
   /** Opens the notes modal for a job. */
   onSelectNotes: (job: JobSummary) => void;
+  /** Opens the recruiter outreach modal for a job. */
+  onSelectOutreach: (job: JobSummary) => void;
   /** Opens the Review Studio modal for a job. */
   onTailor: (jobId: number) => void;
 }
@@ -25,6 +27,7 @@ export function TrackerTable({
   jobs,
   onMoveStatus,
   onSelectNotes,
+  onSelectOutreach,
   onTailor,
 }: TrackerTableProps) {
   const columns: ColumnDef<JobSummary>[] = [
@@ -78,13 +81,27 @@ export function TrackerTable({
     {
       id: 'actions',
       header: '',
-      cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => onTailor(row.original.id)}>
-            Tailor
-          </Button>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const isRecruiterConnected = Boolean(row.original.application?.recruiter_connected);
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onSelectOutreach(row.original)}
+              className={isRecruiterConnected ? 'border-emerald-200 text-emerald-700' : undefined}
+            >
+              {isRecruiterConnected && (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              )}
+              Outreach
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => onTailor(row.original.id)}>
+              Tailor
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 

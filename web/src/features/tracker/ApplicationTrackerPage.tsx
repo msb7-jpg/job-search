@@ -9,6 +9,7 @@ import { showToast, studioJobIdSignal, trackerViewSignal } from '@/state/signals
 import type { ApplicationStatus, JobSummary } from '@/types';
 import { KanbanBoard } from './components/KanbanBoard';
 import { NotesModal } from './components/NotesModal';
+import { RecruiterOutreachModal } from './components/RecruiterOutreachModal';
 import { TrackerTable } from './components/TrackerTable';
 
 const TRACKED_STATUSES = [
@@ -25,6 +26,7 @@ const TRACKED_STATUSES = [
  */
 export function ApplicationTrackerPage() {
   const editingNotesJob = useSignal<JobSummary | null>(null);
+  const outreachJob = useSignal<JobSummary | null>(null);
 
   const query = useQuery(jobQueries.list({ status: TRACKED_STATUSES, limit: 250 }));
   const jobs = query.data?.items ?? [];
@@ -32,6 +34,21 @@ export function ApplicationTrackerPage() {
 
   const handleMoveStatus = (jobId: number, status: ApplicationStatus) => {
     updateStatus.mutate({ jobId, status }, { onSuccess: () => showToast(`Moved to ${status}`) });
+  };
+
+  const handleSaveNotes = (notes: string) => {
+    const targetJob = editingNotesJob.value;
+    if (!targetJob) return;
+    const targetStatus = targetJob.application?.status ?? JOB_STATUS.SAVED;
+    updateStatus.mutate(
+      { jobId: targetJob.id, status: targetStatus, notes },
+      {
+        onSuccess: () => {
+          showToast('Notes saved');
+          editingNotesJob.value = null;
+        },
+      }
+    );
   };
 
   return (
@@ -47,9 +64,7 @@ export function ApplicationTrackerPage() {
           <Button
             variant={trackerViewSignal.value === 'kanban' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => {
-              trackerViewSignal.value = 'kanban';
-            }}
+            onClick={() => { trackerViewSignal.value = 'kanban'; }}
           >
             <Kanban className="h-3.5 w-3.5" />
             Kanban
@@ -57,9 +72,7 @@ export function ApplicationTrackerPage() {
           <Button
             variant={trackerViewSignal.value === 'table' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => {
-              trackerViewSignal.value = 'table';
-            }}
+            onClick={() => { trackerViewSignal.value = 'table'; }}
           >
             <TableIcon className="h-3.5 w-3.5" />
             Table
@@ -71,49 +84,32 @@ export function ApplicationTrackerPage() {
         <KanbanBoard
           jobs={jobs}
           onMoveStatus={handleMoveStatus}
-          onTailor={jobId => {
-            studioJobIdSignal.value = jobId;
-          }}
-          onSelectNotes={job => {
-            editingNotesJob.value = job;
-          }}
+          onTailor={jobId => { studioJobIdSignal.value = jobId; }}
+          onSelectNotes={job => { editingNotesJob.value = job; }}
+          onSelectOutreach={job => { outreachJob.value = job; }}
         />
       ) : (
         <TrackerTable
           jobs={jobs}
           onMoveStatus={handleMoveStatus}
-          onSelectNotes={job => {
-            editingNotesJob.value = job;
-          }}
-          onTailor={jobId => {
-            studioJobIdSignal.value = jobId;
-          }}
+          onSelectNotes={job => { editingNotesJob.value = job; }}
+          onSelectOutreach={job => { outreachJob.value = job; }}
+          onTailor={jobId => { studioJobIdSignal.value = jobId; }}
         />
       )}
 
       {editingNotesJob.value && (
         <NotesModal
           job={editingNotesJob.value}
-          onClose={() => {
-            editingNotesJob.value = null;
-          }}
-          onSave={notes => {
-            const targetJob = editingNotesJob.value;
-            if (!targetJob) return;
-            updateStatus.mutate(
-              {
-                jobId: targetJob.id,
-                status: targetJob.application?.status ?? JOB_STATUS.SAVED,
-                notes,
-              },
-              {
-                onSuccess: () => {
-                  showToast('Notes saved');
-                  editingNotesJob.value = null;
-                },
-              }
-            );
-          }}
+          onClose={() => { editingNotesJob.value = null; }}
+          onSave={handleSaveNotes}
+        />
+      )}
+
+      {outreachJob.value && (
+        <RecruiterOutreachModal
+          job={outreachJob.value}
+          onClose={() => { outreachJob.value = null; }}
         />
       )}
     </div>

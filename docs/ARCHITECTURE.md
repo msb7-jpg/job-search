@@ -47,7 +47,7 @@ Keep it tight—5 tables cover the entire MVP (Dashboard + Tailoring):
 
 1. **`jobs`**: `id`, `url_hash` (unique), `canonical_key` (indexed), `external_id`, `provider`, `title`, `company`, `location`, `work_model`, `seniority`, `url`, `description_md`, `posted_at`, `first_seen_at`, `last_seen_at`, `scrape_run_id` (nullable FK to `scrape_runs.id`, `ON DELETE SET NULL`, indexed).
 2. **`job_evaluations`**: `job_id` (FK), `layer1_score`, `matched_skills_json`, `missing_skills_json`, `llm_approved` (bool), `llm_score`, `llm_reasoning`, `discard_layer`, `discard_reason`.
-3. **`applications`** (User workflow state): `job_id` (FK, unique), `status` (`NEW`, `SAVED`, `TAILORING`, `READY_TO_APPLY`, `APPLIED`, `INTERVIEWING`, `OFFER`, `REJECTED`, `IGNORED`), `notes`, `applied_at`, `updated_at`.
+3. **`applications`** (User workflow state): `job_id` (FK, unique), `status` (`NEW`, `SAVED`, `TAILORING`, `READY_TO_APPLY`, `APPLIED`, `INTERVIEWING`, `OFFER`, `REJECTED`, `IGNORED`), `notes`, `recruiter_linkedin_url`, `recruiter_connected`, `outreach_dm_md`, `applied_at`, `updated_at`.
 4. **`tailored_resumes`**: `id`, `job_id` (FK), `base_profile_version`, `diff_json` (structured LLM changes), `cover_letter_md`, `qa_answers_json`, `pdf_path`, `verification_warnings_json`, `created_at`.
 5. **`scrape_runs`**: `id`, `started_at`, `finished_at`, `status`, `providers_json`, `total_fetched`, `total_approved`, `total_rejected`, `error_log`.
 
@@ -86,6 +86,8 @@ Build the dashboard around your actual daily workflow: **Triage → Tailor → A
 
 * `GET /api/jobs?status=NEW&provider=linkedin&min_score=70&scrape_run_id=12&search=...`
 * `PATCH /api/jobs/{id}/status` (move across Kanban / rescue from rejected / restore ignored)
+* `PATCH /api/jobs/{id}/recruiter` (persist recruiter LinkedIn URL, connection status, and outreach DM)
+* `POST /api/jobs/{id}/outreach-dm` (draft & persist a concise tailored recruiter LinkedIn DM via LLM)
 * `POST /api/runs/trigger` (starts `JobSearchMasterFacade.run()` in background, streams logs via SSE `/api/runs/{id}/stream`)
 * `DELETE /api/runs/{run_id}` (deletes a non-running scrape run plus its rejected/`NEW` jobs while preserving active workflow applications; returns `409` while `RUNNING`)
 * `POST /api/jobs/{id}/tailor` (triggers Phase 3 tailoring)
@@ -102,7 +104,7 @@ Replacing your external `resume-pt.md` with a structured system is what unlocks 
 Stop feeding raw Markdown to the LLM for rewriting. Maintain one canonical JSON file (versioned in Git) containing:
 
 * **Immutable Facts:** Name, contact links, companies, exact job titles, exact dates, education, certifications.
-* **Experience Pool:** Each role has a list of `bullets` with stable IDs (`exp_motorola_1`, `exp_motorola_2`, etc.) and tags (`python`, `django`, `vue`, `aws`, `gcp`, `ai`). You can keep *more* bullets here than fit on 1 page—the tailor selects the best ones per job.
+* **Experience & Academic Pools:** Professional roles (`experiences`) and academic/research roles (`academic_experiences`) each carry `bullets` with stable IDs (`exp_motorola_1`, `exp_motorola_2`, etc.) and tags (`python`, `django`, `vue`, `aws`, `gcp`, `ai`). You can keep *more* bullets here than fit on the rendered resume—the tailor selects the best ones per job.
 * **Project Pool:** Your key projects with stack tags and impact metrics.
 * **Q&A Fact Vault:** Simple key-value store for common screening questions (expected salary in BRL/USD, notice period, English level, location, GitHub/LinkedIn URLs).
 
@@ -127,9 +129,9 @@ When you click **"Tailor Resume"** on a job in the dashboard:
 
 ### 5.3 Side-by-Side Review Studio + Chromium PDF
 
-* **UI:** Left side shows the Job Description with matched/missing keywords highlighted. Right side shows editable fields for the tailored summary and bullets, plus a live PDF preview iframe.
+* **UI:** Translucent Review Studio with ATS match scoring (`app/tailor/scoring.py`) comparing baseline vs. tailored match scores, editable fields and before/after diffs for the tailored summary and bullets, Job Description dialog, and a live PDF preview iframe.
 * **PDF Rendering:** Use a clean **Jinja2 HTML/CSS template** (single-column, ATS-safe, print-media CSS) rendered via your **existing Headless Chromium** call in `pdf_exporter.py`.
-* **1-Page Guardrail:** After rendering, check page count with `pypdf` (`len(reader.pages)`). If `> 1`, surface a warning badge in the Review Studio ("Overflow: 2 pages — trim 1 bullet") rather than silently shipping a broken 2-page resume.
+* **2-Page Guardrail:** After rendering, check page count with `pypdf` (`len(reader.pages)`). If `> 2`, surface an overflow warning badge in the Review Studio rather than silently shipping a 3+ page resume.
 
 ---
 
@@ -160,8 +162,9 @@ job-search/
 │   ├── db.py                 # SQLite engine (WAL) + SQLAlchemy 2.0 models & repositories
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> PDF
 │   ├── main.py               # CLI (run, rejudge, export-pdf)
-│   ├── api/                  # Phase 2 (Implemented): FastAPI app, SSE run_manager, routers (jobs, runs, config, profile, tailor)
-│   ├── tailor/               # Phase 3 (Implemented): LLM resume parser, MasterProfile, TailoredDiff, verifier, Jinja2/Chromium PDF
+│   ├── api/                  # Phase 2 (Implemented): FastAPI app, SSE run_manager, routers (jobs, outreach, runs, config, profile, tailor)
+│   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
+│   ├── tailor/               # Phase 3 (Implemented): LLM resume parser, MasterProfile (incl. academic_experiences), TailoredDiff, ATS scoring (`scoring.py`), verifier, Jinja2/Chromium 2-page PDF
 │   ├── core/                 # Settings, logging, and dynamic UserSearchConfig (search_config.json)
 │   ├── providers/            # 5 providers (deterministic sha256 IDs)
 │   ├── matchers/             # Layer 1 & Layer 2 (concurrent + fail-closed LLM)
