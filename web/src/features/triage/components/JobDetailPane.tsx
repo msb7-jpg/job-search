@@ -92,15 +92,15 @@ export function JobDetailPane({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button variant="primary" size="sm" onClick={() => onTailor(detail.id)} aria-keyshortcuts="T">
+            <Button variant="primary" size="sm" onClick={() => onTailor(detail.id)} aria-keyshortcuts="T" title='Tailor application (T)'>
               <FileText className="h-3.5 w-3.5" />
               Tailor
             </Button>
-            <Button variant="outline" size="sm" onClick={onSave} aria-keyshortcuts="S">
+            <Button variant="outline" size="sm" onClick={onSave} aria-keyshortcuts="S" title='Save job (S)'>
               <Bookmark className="h-3.5 w-3.5" />
               Save
             </Button>
-            <Button variant="ghost" size="sm" onClick={onIgnore} aria-keyshortcuts="X">
+            <Button variant="ghost" size="sm" onClick={onIgnore} aria-keyshortcuts="X" title='Ignore job (X)'>
               <XCircle className="h-3.5 w-3.5" />
               Ignore
             </Button>

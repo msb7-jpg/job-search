@@ -2,7 +2,7 @@
 PYTHON := uv run python
 RUFF := uv run ruff
 
-.PHONY: help run all rejudge export-pdf harvest api web build-web serve gen-api-types check test test-llm lint format sync clean
+.PHONY: help run all rejudge export-pdf harvest api web dev build-web serve gen-api-types check test test-llm lint format sync clean
 
 help: ## Exibe esta lista de ajuda com todos os comandos disponíveis
 	@echo "======================================================================="
@@ -29,6 +29,12 @@ api: ## Inicia o servidor FastAPI (porta 8000) com reload
 
 web: ## Inicia o dashboard React/Vite em modo desenvolvimento (porta 5173)
 	bun run --cwd web dev
+
+dev: ## Inicia backend (porta 8000) e frontend (porta 5173) juntos com reload automático
+	@uv run uvicorn app.api.main:app --reload --host 127.0.0.1 --port 8000 & API_PID=$$!; \
+	bun run --cwd web dev & WEB_PID=$$!; \
+	trap 'kill $$API_PID $$WEB_PID 2>/dev/null || true' INT TERM EXIT; \
+	wait $$API_PID $$WEB_PID
 
 build-web: ## Gera o bundle de produção do frontend em web/dist
 	bun run --cwd web build
