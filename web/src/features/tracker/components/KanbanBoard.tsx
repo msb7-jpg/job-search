@@ -15,16 +15,45 @@ import type { ApplicationStatus, JobSummary } from '@/types';
 import { KANBAN_COLUMNS } from '../constants';
 
 /**
+ * Compact Outreach action trigger on a Kanban card showing connection status.
+ */
+function CardOutreachTrigger({
+  job,
+  onSelectOutreach,
+}: {
+  job: JobSummary;
+  onSelectOutreach: (job: JobSummary) => void;
+}) {
+  const isConnected = Boolean(job.application?.recruiter_connected);
+  return (
+    <button
+      type="button"
+      onPointerDown={event => event.stopPropagation()}
+      onClick={() => onSelectOutreach(job)}
+      className={cn(
+        'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] cursor-pointer',
+        isConnected ? 'font-medium text-emerald-700 hover:bg-emerald-50' : 'text-zinc-500 hover:bg-zinc-100'
+      )}
+    >
+      {isConnected && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+      Outreach
+    </button>
+  );
+}
+
+/**
  * Draggable application card rendered inside a Kanban column.
  */
 function DraggableJobCard({
   job,
   onTailor,
   onSelectNotes,
+  onSelectOutreach,
 }: {
   job: JobSummary;
   onTailor: (jobId: number) => void;
   onSelectNotes: (job: JobSummary) => void;
+  onSelectOutreach: (job: JobSummary) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: job.id });
@@ -48,19 +77,15 @@ function DraggableJobCard({
           <div className="truncate text-xs font-semibold text-zinc-900">{job.title}</div>
           <div className="truncate text-[11px] text-zinc-500">{job.company}</div>
         </div>
-        <Badge variant="mint" className="font-mono shrink-0">
-          {score}%
-        </Badge>
+        <Badge variant="mint" className="font-mono shrink-0">{score}%</Badge>
       </div>
-
       {job.application?.notes && (
         <p className="mt-2 line-clamp-2 rounded bg-zinc-50 px-2 py-1 text-[11px] text-zinc-600">
           {job.application.notes}
         </p>
       )}
-
       <div className="mt-2.5 flex items-center justify-between gap-1 pt-1 border-t border-zinc-100">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onPointerDown={event => event.stopPropagation()}
@@ -70,6 +95,7 @@ function DraggableJobCard({
             <FileText className="h-3 w-3" />
             Tailor
           </button>
+          <CardOutreachTrigger job={job} onSelectOutreach={onSelectOutreach} />
           <button
             type="button"
             onPointerDown={event => event.stopPropagation()}
@@ -102,12 +128,14 @@ function KanbanColumn({
   jobs,
   onTailor,
   onSelectNotes,
+  onSelectOutreach,
 }: {
   id: ApplicationStatus;
   label: string;
   jobs: JobSummary[];
   onTailor: (jobId: number) => void;
   onSelectNotes: (job: JobSummary) => void;
+  onSelectOutreach: (job: JobSummary) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
 
@@ -132,6 +160,7 @@ function KanbanColumn({
             job={job}
             onTailor={onTailor}
             onSelectNotes={onSelectNotes}
+            onSelectOutreach={onSelectOutreach}
           />
         ))}
       </div>
@@ -149,6 +178,8 @@ interface KanbanBoardProps {
   onTailor: (jobId: number) => void;
   /** Opens the notes editor modal for a job. */
   onSelectNotes: (job: JobSummary) => void;
+  /** Opens the recruiter outreach modal for a job. */
+  onSelectOutreach: (job: JobSummary) => void;
 }
 
 /**
@@ -159,6 +190,7 @@ export function KanbanBoard({
   onMoveStatus,
   onTailor,
   onSelectNotes,
+  onSelectOutreach,
 }: KanbanBoardProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -183,6 +215,7 @@ export function KanbanBoard({
             jobs={jobs.filter(job => job.application?.status === col.id)}
             onTailor={onTailor}
             onSelectNotes={onSelectNotes}
+            onSelectOutreach={onSelectOutreach}
           />
         ))}
       </div>

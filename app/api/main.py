@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routers import config, jobs, profile, runs, tailor
+from app.api.routers import config, jobs, outreach, profile, runs, tailor
 from app.core.config import PROJECT_ROOT
 
 WEB_DIST_DIR = PROJECT_ROOT / "web" / "dist"
@@ -30,6 +30,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(jobs.router)
+    app.include_router(outreach.router)
     app.include_router(runs.router)
     app.include_router(config.router)
     app.include_router(profile.router)

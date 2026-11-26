@@ -91,6 +91,8 @@ Build the dashboard around your actual daily workflow: **Triage → Tailor → A
 
 * `GET /api/jobs?status=NEW&provider=linkedin&min_score=70&search=...`
 * `PATCH /api/jobs/{id}/status` (move across Kanban / rescue from rejected)
+* `PATCH /api/jobs/{id}/recruiter` (persist recruiter LinkedIn URL, connection status, and outreach DM)
+* `POST /api/jobs/{id}/outreach-dm` (draft & persist a concise tailored recruiter LinkedIn DM via LLM)
 * `POST /api/runs/trigger` (starts `JobSearchMasterFacade.run()` in background, streams logs via SSE `/api/runs/{id}/stream`)
 * `POST /api/jobs/{id}/tailor` (triggers Phase 3 tailoring)
 * `GET /api/jobs/{id}/resume.pdf` (serves the generated PDF for inline preview/download)
@@ -164,7 +166,8 @@ job-search/
 │   ├── db.py                 # SQLite engine (WAL) + SQLAlchemy 2.0 models & repositories
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> PDF
 │   ├── main.py               # CLI (run, rejudge, export-pdf)
-│   ├── api/                  # Phase 2 (Implemented): FastAPI app, SSE run_manager, routers (jobs, runs, config, profile, tailor)
+│   ├── api/                  # Phase 2 (Implemented): FastAPI app, SSE run_manager, routers (jobs, outreach, runs, config, profile, tailor)
+│   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
 │   ├── tailor/               # Phase 3 (Implemented): LLM resume parser, MasterProfile, TailoredDiff, verifier, Jinja2/Chromium PDF
 │   ├── core/                 # Settings, logging, and dynamic UserSearchConfig (search_config.json)
 │   ├── providers/            # 5 providers (deterministic sha256 IDs)
