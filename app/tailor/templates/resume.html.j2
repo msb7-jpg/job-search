@@ -133,8 +133,30 @@
       <div class="entry-sub">{{ exp.location }}</div>
       {% endif %}
       <ul>
-        {% for b in exp.bullets %}
-        <li>{{ b }}</li>
+        {% for bullet_text in exp.bullets %}
+        <li>{{ bullet_text }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if academic_experiences %}
+  <section>
+    <h2>{{ labels.academic_experience }}</h2>
+    {% for academic in academic_experiences %}
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-title">{{ academic.role }} — {{ academic.company }}</span>
+        <span class="entry-meta">{{ academic.start_date }}{% if academic.end_date %} – {{ academic.end_date }}{% endif %}</span>
+      </div>
+      {% if academic.location %}
+      <div class="entry-sub">{{ academic.location }}</div>
+      {% endif %}
+      <ul>
+        {% for bullet_text in academic.bullets %}
+        <li>{{ bullet_text }}</li>
         {% endfor %}
       </ul>
     </div>
