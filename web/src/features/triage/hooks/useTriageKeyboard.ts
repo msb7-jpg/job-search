@@ -14,8 +14,66 @@ interface UseTriageKeyboardParams {
   onStatusAction: (status: Extract<JobStatus, 'SAVED' | 'IGNORED'>) => void;
 }
 
+/** Normalized keyboard event context used to resolve triage actions. */
+interface TriageKeyEventContext {
+  /** Raw `KeyboardEvent.key` value. */
+  key: string;
+  /** Event target element tag name, if present. */
+  targetTag: string | undefined;
+  /** Whether the Review Studio modal is currently open. */
+  isReviewStudioOpen: boolean;
+}
+
+/** Side-effect callbacks executed when a triage shortcut matches. */
+interface TriageKeyHandlers extends UseTriageKeyboardParams {
+  /** Opens the Review Studio modal for the given job ID. */
+  onOpenStudio: (jobId: number) => void;
+  /** Opens the external job posting URL in a new browser tab. */
+  onOpenExternalUrl: (url: string) => void;
+}
+
 /**
- * Binds `J`/`K`/`S`/`X`/`T`/`O` keyboard shortcuts for rapid inbox triage.
+ * Resolves a triage keyboard event to its corresponding action callback, or `null` when
+ * the event is ignored (input focus, open Review Studio, or unbound key).
+ */
+export function resolveTriageKeyAction(
+  context: TriageKeyEventContext,
+  handlers: TriageKeyHandlers
+): (() => void) | null {
+  const isTypingInInput = FORM_INPUT_TAGS.includes(
+    context.targetTag as (typeof FORM_INPUT_TAGS)[number]
+  );
+
+  if (isTypingInInput || context.isReviewStudioOpen) {
+    return null;
+  }
+
+  const actions = new Map<string, () => void>([
+    [KEY_NAME.NEXT, () => handlers.onMoveSelection(1)],
+    [KEY_NAME.ARROW_RIGHT, () => handlers.onMoveSelection(1)],
+    [KEY_NAME.PREV, () => handlers.onMoveSelection(-1)],
+    [KEY_NAME.ARROW_LEFT, () => handlers.onMoveSelection(-1)],
+    [KEY_NAME.SAVE, () => handlers.onStatusAction(JOB_STATUS.SAVED)],
+    [KEY_NAME.IGNORE, () => handlers.onStatusAction(JOB_STATUS.IGNORED)],
+    [
+      KEY_NAME.TAILOR,
+      () => {
+        if (handlers.selectedJobId !== null) handlers.onOpenStudio(handlers.selectedJobId);
+      },
+    ],
+    [
+      KEY_NAME.OPEN,
+      () => {
+        if (handlers.selectedJobUrl) handlers.onOpenExternalUrl(handlers.selectedJobUrl);
+      },
+    ],
+  ]);
+
+  return actions.get(context.key.toLowerCase()) ?? null;
+}
+
+/**
+ * Binds `J`/`K`/`ArrowLeft`/`ArrowRight`/`S`/`X`/`T`/`O` keyboard shortcuts for rapid inbox triage.
  */
 export function useTriageKeyboard({
   selectedJobId,
@@ -24,36 +82,26 @@ export function useTriageKeyboard({
   onStatusAction,
 }: UseTriageKeyboardParams) {
   useEventListener('keydown', (event: KeyboardEvent) => {
-    const targetTag = (event.target as HTMLElement)?.tagName;
-    const isTypingInInput = FORM_INPUT_TAGS.includes(
-      targetTag as (typeof FORM_INPUT_TAGS)[number]
+    const action = resolveTriageKeyAction(
+      {
+        key: event.key,
+        targetTag: (event.target as HTMLElement | null)?.tagName,
+        isReviewStudioOpen: studioJobIdSignal.value !== null,
+      },
+      {
+        selectedJobId,
+        selectedJobUrl,
+        onMoveSelection,
+        onStatusAction,
+        onOpenStudio: jobId => {
+          studioJobIdSignal.value = jobId;
+        },
+        onOpenExternalUrl: url => {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        },
+      }
     );
-    const isReviewStudioOpen = studioJobIdSignal.value !== null;
 
-    if (isTypingInInput || isReviewStudioOpen) {
-      return;
-    }
-
-    const actions = new Map<string, () => void>([
-      [KEY_NAME.NEXT, () => onMoveSelection(1)],
-      [KEY_NAME.PREV, () => onMoveSelection(-1)],
-      [KEY_NAME.SAVE, () => onStatusAction(JOB_STATUS.SAVED)],
-      [KEY_NAME.IGNORE, () => onStatusAction(JOB_STATUS.IGNORED)],
-      [
-        KEY_NAME.TAILOR,
-        () => {
-          if (selectedJobId !== null) studioJobIdSignal.value = selectedJobId;
-        },
-      ],
-      [
-        KEY_NAME.OPEN,
-        () => {
-          if (selectedJobUrl) window.open(selectedJobUrl, '_blank', 'noopener,noreferrer');
-        },
-      ],
-    ]);
-
-    const action = actions.get(event.key.toLowerCase());
     if (action) {
       event.preventDefault();
       action();

@@ -52,7 +52,7 @@ export function TriageToolbar({
       </div>
 
       <div className="hidden items-center gap-3 font-mono text-[11px] text-zinc-400 md:flex">
-        <span>[J/K] Navigate</span>
+        <span>[←/→] / [J/K] Navigate</span>
         <span>[S] Save</span>
         <span>[T] Tailor</span>
         <span>[X] Ignore</span>
