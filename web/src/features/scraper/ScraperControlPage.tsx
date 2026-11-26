@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LiveLogConsole } from './components/LiveLogConsole';
+import { RunAuditLogDialog } from './components/RunAuditLogDialog';
 import { RunControlsCard } from './components/RunControlsCard';
 import { ScrapeRunsTable } from './components/ScrapeRunsTable';
 import { useScraperActions } from './hooks/useScraperActions';
@@ -62,10 +63,15 @@ export function ScraperControlPage() {
       <ScrapeRunsTable
         runs={scraper.overview?.runs ?? []}
         selectedRunId={scraper.historyRunId}
+        isDeletingRun={scraper.isDeletingRun}
         onSelectRun={runId =>
           scraper.selectHistoryRun(scraper.historyRunId === runId ? null : runId)
         }
+        onViewAuditLog={scraper.openAuditLog}
+        onDeleteRun={scraper.deleteRun}
       />
+
+      <RunAuditLogDialog runId={scraper.auditRunId} onClose={scraper.closeAuditLog} />
     </div>
   );
 }

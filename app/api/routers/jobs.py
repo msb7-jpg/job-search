@@ -83,6 +83,7 @@ def api_list_jobs(
     min_score: int | None = Query(default=None, ge=0, le=100),
     discard_layer: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    scrape_run_id: int | None = Query(default=None, ge=1),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> JobListResponse:
@@ -94,6 +95,7 @@ def api_list_jobs(
         min_score=min_score,
         discard_layer=discard_layer,
         search=search,
+        scrape_run_id=scrape_run_id,
         limit=limit,
         offset=offset,
     )

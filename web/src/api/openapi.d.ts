@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Api Delete Run */
+        delete: operations["api_delete_run_api_runs__run_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/logs": {
         parameters: {
             query?: never;
@@ -318,6 +335,15 @@ export interface components {
             raw_text?: string | null;
             /** File */
             file?: string | null;
+        };
+        /** DeleteRunResponse */
+        DeleteRunResponse: {
+            /** Id */
+            id: number;
+            /** Deleted Jobs */
+            deleted_jobs: number;
+            /** Preserved Jobs */
+            preserved_jobs: number;
         };
         /** EducationEntry */
         EducationEntry: {
@@ -898,6 +924,7 @@ export interface operations {
                 min_score?: number | null;
                 discard_layer?: string | null;
                 search?: string | null;
+                scrape_run_id?: number | null;
                 limit?: number;
                 offset?: number;
             };
@@ -1066,6 +1093,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    api_delete_run_api_runs__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

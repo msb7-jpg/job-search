@@ -267,7 +267,7 @@ def run_pipeline(
                 profile=effective_profile,
                 providers_filter=providers_filter,
             )
-            pares_novos, ja_avaliadas = upsert_scraped_jobs(session, jobs_coletados)
+            pares_novos, ja_avaliadas = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
             logger.info(f"🗄️ [SQLITE] {len(pares_novos)} novas/pendentes | {len(ja_avaliadas)} já avaliadas (puladas).")
 
             aprovadas, rejeitadas, pendentes = _avaliar_e_persistir(

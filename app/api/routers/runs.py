@@ -8,8 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session, get_settings
 from app.api.run_manager import run_manager
-from app.api.schemas import RunsOverviewResponse, ScrapeRunLogsResponse, ScrapeRunSchema, TriggerRunRequest
-from app.db import count_pending_llm_jobs, get_scrape_run, list_scrape_runs
+from app.api.schemas import (
+    DeleteRunResponse,
+    RunsOverviewResponse,
+    ScrapeRunLogsResponse,
+    ScrapeRunSchema,
+    TriggerRunRequest,
+)
+from app.db import ActiveScrapeRunError, count_pending_llm_jobs, delete_scrape_run, get_scrape_run, list_scrape_runs
 from app.pipeline import rejudge_pending_jobs, run_pipeline
 from app.providers import ProviderRegistry
 
@@ -76,6 +82,23 @@ def api_trigger_rejudge() -> dict[str, str]:
     if run_id is None:
         raise HTTPException(status_code=409, detail="Já existe uma execução em andamento.")
     return {"run_id": run_id, "status": "RUNNING"}
+
+
+@router.delete("/{run_id}", response_model=DeleteRunResponse)
+def api_delete_run(
+    run_id: int,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> DeleteRunResponse:
+    try:
+        result = delete_scrape_run(session, run_id)
+    except ActiveScrapeRunError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    if result is None:
+        raise HTTPException(status_code=404, detail="Execução não encontrada.")
+
+    deleted_jobs, preserved_jobs = result
+    return DeleteRunResponse(id=run_id, deleted_jobs=deleted_jobs, preserved_jobs=preserved_jobs)
 
 
 @router.get("/{run_id}/logs", response_model=ScrapeRunLogsResponse)

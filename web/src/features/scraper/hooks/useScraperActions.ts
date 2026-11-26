@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
+import { useDeleteRun } from '@/api/mutations';
 import { runKeys, runQueries } from '@/api/queries';
 import { TOAST_VARIANT } from '@/lib/constants';
 import {
@@ -88,6 +89,7 @@ export function useScraperActions() {
   const selectedProvidersOverride = useSignal<string[] | null>(null);
   const useProxy = useSignal(true);
   const useLlm = useSignal(true);
+  const auditRunId = useSignal<number | null>(null);
 
   const { selectedProviders, effectiveActiveRunId, isRunning } = resolveScraperStatus(
     selectedProvidersOverride.value,
@@ -115,6 +117,20 @@ export function useScraperActions() {
     useLlm.value
   );
   const rejudgeMutation = useRejudgeRunMutation(startStream);
+  const deleteRunMutation = useDeleteRun();
+
+  const deleteRun = (runId: number) => {
+    deleteRunMutation.mutate(runId, {
+      onSuccess: () => {
+        if (selectedHistoryRunIdSignal.value === runId) {
+          selectedHistoryRunIdSignal.value = null;
+        }
+        if (auditRunId.value === runId) {
+          auditRunId.value = null;
+        }
+      },
+    });
+  };
 
   return {
     overview,
@@ -123,7 +139,9 @@ export function useScraperActions() {
     useLlm: useLlm.value,
     isRunning,
     isTriggerPending: triggerMutation.isPending,
+    isDeletingRun: deleteRunMutation.isPending,
     historyRunId,
+    auditRunId: auditRunId.value,
     isHistoryLoading: historyRunId !== null && historyLogsQuery.isLoading,
     consoleLogs: resolveConsoleLogs(historyRunId, historyLogsQuery.data?.logs),
     setUseProxy: (checked: boolean) => {
@@ -135,6 +153,13 @@ export function useScraperActions() {
     selectHistoryRun: (runId: number | null) => {
       selectedHistoryRunIdSignal.value = runId;
     },
+    openAuditLog: (runId: number) => {
+      auditRunId.value = runId;
+    },
+    closeAuditLog: () => {
+      auditRunId.value = null;
+    },
+    deleteRun,
     toggleProvider: (name: string) => {
       selectedProvidersOverride.value = toggleProviderName(selectedProviders, name);
     },

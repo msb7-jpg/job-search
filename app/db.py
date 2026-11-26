@@ -199,6 +199,7 @@ def init_db(db_path: Path) -> Engine:
 def upsert_scraped_jobs(
     session: Session,
     items: list[JobItem],
+    scrape_run_id: int | None = None,
 ) -> tuple[list[tuple[JobRow, JobItem]], list[JobRow]]:
     """Persiste vagas coletadas evitando duplicatas entre execuções.
 
@@ -239,6 +240,7 @@ def upsert_scraped_jobs(
             posted_at=item.data_postagem,
             first_seen_at=now,
             last_seen_at=now,
+            scrape_run_id=scrape_run_id,
         )
         row.application = ApplicationRow(status="NEW", updated_at=now)
         session.add(row)
@@ -405,6 +407,7 @@ def list_jobs(
     min_score: int | None = None,
     discard_layer: str | None = None,
     search: str | None = None,
+    scrape_run_id: int | None = None,
     limit: int = 100,
     offset: int = 0,
 ) -> tuple[list[JobRow], int]:
@@ -435,6 +438,9 @@ def list_jobs(
 
     if discard_layer:
         base_stmt = base_stmt.where(JobEvaluationRow.discard_layer.ilike(f"%{discard_layer.strip()}%"))
+
+    if scrape_run_id is not None:
+        base_stmt = base_stmt.where(JobRow.scrape_run_id == scrape_run_id)
 
     if search:
         termo = f"%{search.strip()}%"
@@ -543,6 +549,55 @@ def list_scrape_runs(session: Session, limit: int = 20) -> list[ScrapeRunRow]:
     """Lista execuções recentes do pipeline ordenadas da mais nova para a mais antiga."""
     stmt = select(ScrapeRunRow).order_by(desc(ScrapeRunRow.id)).limit(limit)
     return list(session.scalars(stmt))
+
+
+ACTIVE_WORKFLOW_STATUSES = frozenset(
+    {
+        "SAVED",
+        "TAILORING",
+        "READY_TO_APPLY",
+        "APPLIED",
+        "INTERVIEWING",
+        "OFFER",
+    }
+)
+
+
+class ActiveScrapeRunError(ValueError):
+    def __init__(self, run_id: int) -> None:
+        super().__init__(f"Execução #{run_id} ainda está em andamento e não pode ser excluída.")
+
+
+def delete_scrape_run(session: Session, run_id: int) -> tuple[int, int] | None:
+    """Remove uma execução e suas vagas rejeitadas/NEW, preservando candidaturas ativas."""
+    run_row = session.get(ScrapeRunRow, run_id)
+    if run_row is None:
+        return None
+    if run_row.status == "RUNNING":
+        raise ActiveScrapeRunError(run_id)
+
+    stmt = select(JobRow).options(joinedload(JobRow.evaluation), joinedload(JobRow.application)).where(JobRow.scrape_run_id == run_id)
+    linked_jobs = list(session.scalars(stmt).unique())
+
+    deleted_jobs = 0
+    preserved_jobs = 0
+    for job in linked_jobs:
+        app_status = job.application.status if job.application is not None else None
+        llm_status = job.evaluation.llm_status if job.evaluation is not None else None
+        is_active_workflow = app_status in ACTIVE_WORKFLOW_STATUSES
+        is_rejected_or_untriaged = llm_status in ("REJECTED", "SKIPPED") or app_status in (None, "NEW")
+
+        if not is_active_workflow and is_rejected_or_untriaged:
+            session.delete(job)
+            deleted_jobs += 1
+        else:
+            job.scrape_run_id = None
+            preserved_jobs += 1
+
+    session.flush()
+    session.delete(run_row)
+    session.commit()
+    return deleted_jobs, preserved_jobs
 
 
 def get_scrape_run(session: Session, run_id: int) -> ScrapeRunRow | None:

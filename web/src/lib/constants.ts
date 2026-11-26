@@ -4,7 +4,6 @@
 export const APP_TAB = {
   TRIAGE: 'triage',
   TRACKER: 'tracker',
-  REJECTIONS: 'rejections',
   SCRAPER: 'scraper',
   PROFILE: 'profile',
   SETTINGS: 'settings',
