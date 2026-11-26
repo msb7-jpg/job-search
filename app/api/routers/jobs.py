@@ -48,6 +48,9 @@ def _serialize_job_summary(row: JobRow) -> JobSummarySchema:
         application_schema = ApplicationSchema(
             status=app_row.status,
             notes=app_row.notes,
+            recruiter_linkedin_url=app_row.recruiter_linkedin_url or "",
+            recruiter_connected=bool(app_row.recruiter_connected),
+            outreach_dm_md=app_row.outreach_dm_md or "",
             applied_at=app_row.applied_at,
             updated_at=app_row.updated_at,
         )
@@ -163,6 +166,9 @@ def api_update_job_status(
     return ApplicationSchema(
         status=app_row.status,
         notes=app_row.notes,
+        recruiter_linkedin_url=app_row.recruiter_linkedin_url or "",
+        recruiter_connected=bool(app_row.recruiter_connected),
+        outreach_dm_md=app_row.outreach_dm_md or "",
         applied_at=app_row.applied_at,
         updated_at=app_row.updated_at,
     )

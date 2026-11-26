@@ -80,6 +80,7 @@ class JobRow(Base):
     posted_at: Mapped[str] = mapped_column(String(64), default="Recente")
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    scrape_run_id: Mapped[int | None] = mapped_column(ForeignKey("scrape_runs.id", ondelete="SET NULL"), nullable=True, index=True)
 
     evaluation: Mapped["JobEvaluationRow | None"] = relationship(
         back_populates="job",
@@ -119,6 +120,9 @@ class ApplicationRow(Base):
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True)
     status: Mapped[str] = mapped_column(String(32), default="NEW", index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
+    recruiter_linkedin_url: Mapped[str] = mapped_column(Text, default="")
+    recruiter_connected: Mapped[bool] = mapped_column(Boolean, default=False)
+    outreach_dm_md: Mapped[str] = mapped_column(Text, default="")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -176,6 +180,19 @@ def init_db(db_path: Path) -> Engine:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scrape_runs)"))}
         if "logs_text" not in cols:
             conn.execute(text("ALTER TABLE scrape_runs ADD COLUMN logs_text TEXT NOT NULL DEFAULT ''"))
+
+        job_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(jobs)"))}
+        if "scrape_run_id" not in job_cols:
+            conn.execute(text("ALTER TABLE jobs ADD COLUMN scrape_run_id INTEGER REFERENCES scrape_runs(id) ON DELETE SET NULL"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_scrape_run_id ON jobs (scrape_run_id)"))
+
+        app_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(applications)"))}
+        if "recruiter_linkedin_url" not in app_cols:
+            conn.execute(text("ALTER TABLE applications ADD COLUMN recruiter_linkedin_url TEXT NOT NULL DEFAULT ''"))
+        if "recruiter_connected" not in app_cols:
+            conn.execute(text("ALTER TABLE applications ADD COLUMN recruiter_connected BOOLEAN NOT NULL DEFAULT 0"))
+        if "outreach_dm_md" not in app_cols:
+            conn.execute(text("ALTER TABLE applications ADD COLUMN outreach_dm_md TEXT NOT NULL DEFAULT ''"))
     return engine
 
 

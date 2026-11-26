@@ -79,6 +79,8 @@ export const KEY_NAME = {
   ENTER: 'Enter',
   NEXT: 'j',
   PREV: 'k',
+  ARROW_LEFT: 'arrowleft',
+  ARROW_RIGHT: 'arrowright',
   SAVE: 's',
   IGNORE: 'x',
   TAILOR: 't',

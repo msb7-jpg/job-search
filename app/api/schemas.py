@@ -27,6 +27,9 @@ class JobEvaluationSchema(BaseModel):
 class ApplicationSchema(BaseModel):
     status: str
     notes: str
+    recruiter_linkedin_url: str = ""
+    recruiter_connected: bool = False
+    outreach_dm_md: str = ""
     applied_at: datetime | None = None
     updated_at: datetime
 
@@ -120,3 +123,20 @@ class BlacklistCompanyRequest(BaseModel):
 class BlacklistCompanyResponse(BaseModel):
     blacklisted_companies: list[str]
     ignored_jobs_count: int
+
+
+class DeleteRunResponse(BaseModel):
+    id: int
+    deleted_jobs: int
+    preserved_jobs: int
+
+
+class UpdateRecruiterRequest(BaseModel):
+    recruiter_linkedin_url: str | None = None
+    recruiter_connected: bool | None = None
+    outreach_dm_md: str | None = None
+
+
+class GenerateOutreachDmResponse(BaseModel):
+    job_id: int
+    outreach_dm_md: str
