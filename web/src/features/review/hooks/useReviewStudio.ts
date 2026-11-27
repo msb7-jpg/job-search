@@ -6,82 +6,14 @@ import { jobQueries, profileQueries } from '@/api/queries';
 import { JOB_STATUS, TOAST_VARIANT } from '@/lib/constants';
 import { showToast, studioJobIdSignal } from '@/state/signals';
 import type { JobDetail, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
+import { buildBulletLabels } from '../bulletDiff';
 import {
   buildOriginalBulletMap,
-  countAcademicExperiences,
   extractAtsBreakdown,
-  type TailorProgressStep,
-  type TailorStepStatus,
 } from '../types';
+import { buildTailoringSteps } from './tailorSteps';
 
 const STEP_STAGE_DELAYS_MS = [650, 2100, 4200] as const;
-
-/**
- * Resolves the status of a progress stage given the current active index.
- */
-function resolveStepStatus(stepIdx: number, activeIdx: number): TailorStepStatus {
-  if (stepIdx < activeIdx) return 'done';
-  if (stepIdx === activeIdx) return 'active';
-  return 'pending';
-}
-
-/**
- * Builds profile insight strings for the first live tailoring step.
- */
-function buildProfileStepInsights(profile: MasterProfile | undefined): string[] {
-  const fullName = profile?.identity.full_name || 'Master Profile';
-  const headline = profile?.identity.headline || 'Candidate Profile';
-  const roleCount = (profile?.experiences.length ?? 0) + countAcademicExperiences(profile);
-  const skillCount =
-    profile?.skill_groups.reduce((acc, group) => acc + group.skills.length, 0) ?? 0;
-  const languageCount = profile?.languages.length ?? 0;
-  return [
-    `${fullName} · ${headline}`,
-    `${roleCount} roles · ${skillCount} skills · ${languageCount} languages`,
-  ];
-}
-
-/**
- * Builds the 4 live reactive tailoring stages shown while the mutation runs.
- */
-function buildTailoringSteps(
-  activeIdx: number,
-  profile: MasterProfile | undefined,
-  detail: JobDetail | undefined
-): TailorProgressStep[] {
-  const matchedCount = detail?.evaluation?.matched_skills.length ?? 0;
-  const matchInsight =
-    matchedCount > 0
-      ? `${matchedCount} core skills aligned · checking academic & work bullets`
-      : 'Mapping skills, keywords, and academic experiences';
-
-  return [
-    {
-      id: 'read-resume',
-      label: 'Reading your resume',
-      insights: buildProfileStepInsights(profile),
-      status: resolveStepStatus(0, activeIdx),
-    },
-    {
-      id: 'analyze-job',
-      label: 'Analyzing the job offer',
-      insights: detail ? [`${detail.company} · ${detail.title}`] : ['Inspecting role requirements'],
-      status: resolveStepStatus(1, activeIdx),
-    },
-    {
-      id: 'match-profile',
-      label: 'Matching resume ↔ job',
-      insights: [matchInsight],
-      status: resolveStepStatus(2, activeIdx),
-    },
-    {
-      id: 'rewrite-resume',
-      label: 'Rewriting your resume',
-      insights: ['Applying minimal-diff edits and rendering ATS-safe PDF'],
-      status: resolveStepStatus(3, activeIdx),
-    },
-  ];
-}
 
 /**
  * Advances the reactive step index while the tailoring mutation is in flight.
@@ -152,10 +84,10 @@ export function useReviewStudio(jobId: number) {
 
   const diffOverride = useSignal<TailoredDiff | null>(null);
   const warningsOverride = useSignal<VerificationWarning[] | null>(null);
-  const pageCount = useSignal(1);
+  const pageCount = useSignal<number | null>(null);
   const pdfVersion = useSignal(1);
+  const isDirty = useSignal(false);
   const includeCoverLetter = useSignal(false);
-  const jdPopupOpen = useSignal(false);
 
   const isGenerating = tailorMutation.isPending;
   const activeStep = useTailoringStepIndex(isGenerating);
@@ -171,6 +103,7 @@ export function useReviewStudio(jobId: number) {
     warningsOverride.value = warnings;
     pageCount.value = nextPageCount;
     pdfVersion.value += 1;
+    isDirty.value = false;
   };
 
   const handleGenerate = () => {
@@ -198,7 +131,19 @@ export function useReviewStudio(jobId: number) {
     );
   };
 
-  const handleMarkReady = () => {
+  const handleMarkReady = async () => {
+    if (isDirty.value && diffState.diffDraft) {
+      try {
+        const res = await patchMutation.mutateAsync({
+          jobId,
+          diff: diffState.diffDraft,
+          coverLetterMd: diffState.diffDraft.cover_letter_md,
+        });
+        applyTailorResult(res.diff, res.verification_warnings, res.page_count);
+      } catch {
+        return;
+      }
+    }
     statusMutation.mutate(
       { jobId, status: JOB_STATUS.READY_TO_APPLY },
       {
@@ -216,22 +161,21 @@ export function useReviewStudio(jobId: number) {
     ...diffState,
     atsBreakdown: extractAtsBreakdown(diffState.diffDraft),
     originalBullets: buildOriginalBulletMap(profile),
+    bulletLabels: buildBulletLabels(profile),
     steps: buildTailoringSteps(activeStep, profile, detail),
     pageCount: pageCount.value,
     pdfVersion: pdfVersion.value,
+    isDirty: isDirty.value,
     includeCoverLetter: includeCoverLetter.value,
-    jdPopupOpen: jdPopupOpen.value,
     isGenerating,
     isRerendering: patchMutation.isPending,
-    isMarkingReady: statusMutation.isPending,
+    isMarkingReady: statusMutation.isPending || (isDirty.value && patchMutation.isPending),
     setDiffDraft: (next: TailoredDiff | null) => {
       diffOverride.value = next;
+      isDirty.value = next !== null;
     },
     setIncludeCoverLetter: (checked: boolean) => {
       includeCoverLetter.value = checked;
-    },
-    setJdPopupOpen: (open: boolean) => {
-      jdPopupOpen.value = open;
     },
     handleGenerate,
     handleRerender,

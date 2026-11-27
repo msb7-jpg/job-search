@@ -1,4 +1,4 @@
-import { CheckCircle2, FileText, RefreshCw, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -10,6 +10,8 @@ interface ReviewStudioHeaderProps {
   company: string;
   /** Whether a tailored diff has been generated yet. */
   hasDiff: boolean;
+  /** Whether manual edits exist that have not been re-rendered to PDF yet. */
+  isDirty: boolean;
   /** Whether cover letter generation is enabled. */
   includeCoverLetter: boolean;
   /** Whether the initial LLM tailoring request is running. */
@@ -18,8 +20,6 @@ interface ReviewStudioHeaderProps {
   isRerendering: boolean;
   /** Whether the Ready to Apply status transition is in flight. */
   isMarkingReady: boolean;
-  /** Opens the on-demand Job Description popup. */
-  onOpenJdPopup: () => void;
   /** Toggles cover letter generation. */
   onToggleCoverLetter: (checked: boolean) => void;
   /** Triggers LLM tailoring and PDF rendering. */
@@ -39,11 +39,11 @@ export function ReviewStudioHeader({
   title,
   company,
   hasDiff,
+  isDirty,
   includeCoverLetter,
   isGenerating,
   isRerendering,
   isMarkingReady,
-  onOpenJdPopup,
   onToggleCoverLetter,
   onGenerate,
   onRerender,
@@ -61,11 +61,6 @@ export function ReviewStudioHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onOpenJdPopup}>
-          <FileText className="h-3.5 w-3.5" />
-          Job Description
-        </Button>
-
         <label className="mr-1 inline-flex items-center gap-1.5 text-xs text-zinc-600 cursor-pointer">
           <input
             type="checkbox"
@@ -76,7 +71,16 @@ export function ReviewStudioHeader({
           Cover Letter
         </label>
 
-        <Button variant="primary" size="sm" onClick={onGenerate} disabled={isGenerating}>
+        {isDirty && !isGenerating && (
+          <Badge variant="amber">PDF outdated</Badge>
+        )}
+
+        <Button
+          variant={hasDiff ? 'outline' : 'primary'}
+          size="sm"
+          onClick={onGenerate}
+          disabled={isGenerating}
+        >
           <Sparkles className="h-3.5 w-3.5" />
           {isGenerating ? 'Tailoring...' : hasDiff ? 'Regenerate' : 'Generate Tailored Resume'}
         </Button>
@@ -87,8 +91,8 @@ export function ReviewStudioHeader({
               <RefreshCw className="h-3.5 w-3.5" />
               Re-render PDF
             </Button>
-            <Button variant="default" size="sm" onClick={onMarkReady} disabled={isMarkingReady}>
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            <Button variant="primary" size="sm" onClick={onMarkReady} disabled={isMarkingReady}>
+              <CheckCircle2 className="h-3.5 w-3.5" />
               {isMarkingReady ? 'Saving...' : 'Ready to Apply'}
             </Button>
           </>

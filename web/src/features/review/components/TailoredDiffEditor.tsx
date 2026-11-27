@@ -48,10 +48,12 @@ interface TailoredDiffEditorProps {
   originalSummary: string;
   /** Map of original bullet text keyed by deterministic bullet ID. */
   originalBullets: Record<string, string>;
+  /** Human-readable `role @ company` labels keyed by bullet ID. */
+  bulletLabels: Record<string, string>;
   /** Anti-hallucination and page-overflow warnings. */
   warnings: VerificationWarning[];
-  /** Rendered PDF page count. */
-  pageCount: number;
+  /** Rendered PDF page count, or `null` if not rendered in the current session. */
+  pageCount: number | null;
   /** Updates the tailored diff draft. */
   onChange: (next: TailoredDiff) => void;
 }
@@ -63,6 +65,7 @@ export function TailoredDiffEditor({
   diffDraft,
   originalSummary,
   originalBullets,
+  bulletLabels,
   warnings,
   pageCount,
   onChange,
@@ -98,7 +101,9 @@ export function TailoredDiffEditor({
             {overflowWarning.details}
           </Badge>
         ) : (
-          <Badge variant="mint">Pages: {pageCount} / 2 (ATS-Safe)</Badge>
+          <Badge variant="mint">
+            {pageCount !== null ? `Pages: ${pageCount} / 2 (ATS-Safe)` : 'ATS-Safe (1–2 pages)'}
+          </Badge>
         )}
       </div>
 
@@ -164,8 +169,7 @@ export function TailoredDiffEditor({
             return (
               <BeforeAfterDiffCard
                 key={bulletId}
-                label={bulletId}
-                monospaceLabel
+                label={bulletLabels[bulletId] ?? 'Experience Bullet'}
                 originalText={originalBullets[bulletId] ?? ''}
                 currentText={resolveBulletText(diffDraft, bulletId, originalBullets)}
                 rewriteReason={rewrite?.reason}

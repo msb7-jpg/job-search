@@ -1,5 +1,17 @@
 import { WARNING_TYPE } from '@/lib/constants';
-import type { BulletRewrite, TailoredDiff, VerificationWarning } from '@/types';
+import type { BulletRewrite, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
+
+/** Builds human-readable `role @ company · #N` labels keyed by deterministic bullet ID. */
+export function buildBulletLabels(profile: MasterProfile | undefined): Record<string, string> {
+  const labels: Record<string, string> = {};
+  if (!profile) return labels;
+  for (const exp of profile.experiences) {
+    exp.bullets.forEach((bullet, idx) => {
+      labels[bullet.id] = `${exp.role} @ ${exp.company} · #${idx + 1}`;
+    });
+  }
+  return labels;
+}
 
 /**
  * Resolves the effective bullet text from `bullet_rewrites` or the verbatim baseline.
