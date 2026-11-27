@@ -17,11 +17,14 @@ Act like a rigorous senior engineer: build practical systems that work in produc
 - No editing unrelated files or refactoring outside the task scope.
 - Full ownership: never keep backwards-compatibility shims, deprecated aliases, or legacy fallbacks for old code/interfaces—update callers directly and delete dead code.
 - No hardcoded personal resume data, queries, or company blacklists in code—use `UserSearchConfig` (`app/data/search_config.json`) and `MasterProfile` (`app/data/master_profile.json`).
+- NEVER change a business rule or flow between screens without first consulting `docs/FLOWS.md`.
+- When completing any task that changes behavior, update `docs/FLOWS.md` and the corresponding E2E test before concluding.
+
 
 ## Architecture & Spec Discipline
-- Follow [`docs/PATTERNS.md`](docs/PATTERNS.md) (including its Documentation Naming Standard) and scoped rules in `app/api/AGENTS.md` and `web/AGENTS.md`.
-- If you add/remove a module, DB table, API router, or CLI command, update `docs/ARCHITECTURE.md` in the same diff.
-- For features larger than a bugfix, write a spec in `docs/plans/<feature>.md` before editing code.
+- Follow [`docs/PATTERNS.md`](docs/PATTERNS.md) (including its Documentation Standard), [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md), and scoped rules in `app/api/AGENTS.md` and `web/AGENTS.md`.
+- If you add/remove a module, DB table, API router, or CLI command, update `docs/ARCHITECTURE.md` and `docs/adr/` for significant changes) in the same diff.
+- For features larger than a bugfix, write a spec in `docs/plans/<feature>.md` (or `openspec/changes/`) before editing code.
 
 ## Definition of Done
 A task is **incomplete** until `make check` exits `0` with no new warnings or suppressed checks.

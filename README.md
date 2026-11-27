@@ -35,8 +35,12 @@ job-search/
 │   └── main.py                   # CLI entry point (run, rejudge, export-pdf)
 ├── web/                          # React 19 + TypeScript + Vite + TanStack + Signals + Geist UI
 ├── docs/
-│   ├── ARCHITECTURE.md           # Local-first monolith architecture & roadmap
-│   ├── PATTERNS.md               # Rigid backend, frontend & doc naming patterns
+│   ├── ARCHITECTURE.md           # Stack, folder structure, front-back-DB comms
+│   ├── BUSINESS_RULES.md         # Canonical domain invariants & rules
+│   ├── FLOWS.md                  # Step-by-step feature flows
+│   ├── DECISIONS.md              # ADR index & authoring guide
+│   ├── PATTERNS.md               # Backend, frontend & doc standards
+│   ├── adr/                      # Milestone Architecture Decision Records
 │   ├── plans/                    # Pre-code feature specs (kebab-case.md)
 │   └── reports/                  # Historical phase reports (phase-<n>.md)
 └── tests/                        # Pytest / unittest suite

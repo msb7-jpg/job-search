@@ -1,0 +1,73 @@
+# Business Rules (`job-search`)
+
+Canonical source of domain invariants and system behavior.
+
+---
+
+## 1. Scraping & Deduplication
+
+- **Multi-Provider Concurrency:** Active providers (`linkedin`, `gupy`, `inhire`, `ciandt`, `fullstack`) implement `JobProviderStrategy`, register in `ProviderRegistry`, and run concurrently via `ThreadPoolExecutor`.
+- **HTML Structure Preservation:** Scraped job descriptions containing `<p>`, `<br>`, `<ul>`/`<li>`, or headings must preserve Markdown structure in `description_md`.
+- **Two-Key Deterministic Deduplication (`app/db.py`):**
+  - `url_hash` (**UNIQUE**, 16-char `sha256` of normalized URL with `utm_*`, `trk`, `refid`, `trackingid` stripped): prevents duplicate rows for the same posting URL.
+  - `canonical_key` (**indexed, non-unique**, 16-char `sha256` of `company|title|work_model`): groups cross-provider duplicates (e.g., LinkedIn + Gupy) while preserving each direct ATS URL.
+- **Re-Scrape Upsert:** When `upsert_scraped_jobs()` encounters an existing `url_hash`, it updates `last_seen_at` and never duplicates the row or re-runs LLM evaluation on already-evaluated jobs.
+
+---
+
+## 2. Two-Layer Job Evaluation
+
+- **Dynamic Configuration (`UserSearchConfig`):** Queries, `skills_map`, `regras_pontuacao`, filter thresholds, and `blacklisted_companies` are loaded from `app/data/search_config.json` — never hardcoded.
+- **Layer 1 Pre-Filter (`app/shared/classifiers.py`):**
+  - Rejects jobs matching `blacklisted_companies`, AI-training-only filters, restricted locations, or mismatched seniority/remote rules, recording `discard_layer` and `discard_reason`.
+  - Computes deterministic `layer1_score`, `matched_skills`, and `missing_skills`.
+- **Layer 2 Fail-Closed LLM Judge (`app/matchers/llm_matcher.py`):**
+  - Evaluates Layer 1 survivors concurrently (`ThreadPoolExecutor`).
+  - **Fail-Closed Rule:** If the LLM endpoint is unreachable, times out, or returns invalid JSON, `LlmEvaluation` defaults to `llm_approved=False` and persists `llm_status="PENDING"` (never fake-approves).
+  - `rejudge` (`make rejudge` or `POST /api/runs/rejudge`) queries only `PENDING` rows without re-running scrapers.
+
+---
+
+## 3. Application Workflow & Status Machine
+
+- **Valid Application Statuses (`VALID_APPLICATION_STATUSES` in `app/db.py`):**
+  - `NEW`, `SAVED`, `TAILORING`, `READY_TO_APPLY`, `APPLIED`, `INTERVIEWING`, `OFFER`, `REJECTED`, `IGNORED`.
+- **Active Workflow Statuses (`ACTIVE_WORKFLOW_STATUSES`):**
+  - `SAVED`, `TAILORING`, `READY_TO_APPLY`, `APPLIED`, `INTERVIEWING`, `OFFER`.
+- **Restore & Rescue:**
+  - `IGNORED` jobs can be inspected in the Inbox `Ignored` tab and restored to `NEW`.
+  - Layer 1 / Layer 2 rejected jobs in the Run Audit Log can be rescued to `SAVED` or have their company added to `blacklisted_companies`.
+
+---
+
+## 4. Scrape Run Concurrency & Deletion
+
+- **Single Active Background Run:** `BackgroundRunManager` allows only one active `scrape` or `rejudge` run at a time; concurrent triggers return HTTP `409`.
+- **Run Deletion (`DELETE /api/runs/{run_id}`):**
+  - Returns HTTP `409` if `ScrapeRunRow.status == "RUNNING"`.
+  - Returns HTTP `404` if the run does not exist.
+  - **Selective Cleanup:** Deletes jobs linked to `run_id` that are NOT in `ACTIVE_WORKFLOW_STATUSES` and are either `REJECTED`/`SKIPPED` or untriaged (`None`/`NEW`). Jobs in active workflow statuses are preserved with `scrape_run_id = NULL`.
+
+---
+
+## 5. AI CV Tailoring & Anti-Hallucination
+
+- **Master Profile Requirement (`app/data/master_profile.json`):**
+  - Candidate identity, immutable job titles/dates, `experiences`, `academic_experiences`, `projects`, `skills`, `education`, and `qa_vault` live in `MasterProfile`.
+  - Calling `POST /api/jobs/{job_id}/tailor` with an empty `MasterProfile` (no identity/experiences) MUST fail with HTTP `400`.
+- **Constrained `TailoredDiff`:**
+  - The LLM never writes a full resume; it only returns `TailoredDiff` (summary, selected skill groups, `selected_bullet_ids`, justified `bullet_rewrites`, `jd_rubric`, optional `cover_letter`, and `missing_keywords_honest_note`).
+  - Bullets are selected verbatim by default; rewrites are opt-in exceptions with `reason` and `target_term`.
+- **Deterministic Verification (`verify_tailored_diff()`):**
+  - Flags any unknown `bullet_id` not present in `MasterProfile`.
+  - Flags any newly introduced numeric metrics or percentages not present in the original bullet as `VerificationWarning`.
+- **ATS PDF Guardrail (`MAX_RESUME_PAGES = 2`):**
+  - `render_tailored_resume_pdf()` renders `resume.html.j2` via Headless Chromium and checks page count with `pypdf`.
+  - If `page_count > 2`, an overflow `VerificationWarning` is surfaced in Review Studio.
+- **Language Alignment:** Tailoring auto-detects PT vs EN from the job description and outputs section labels and text in that language.
+
+---
+
+## 6. Recruiter Outreach
+
+- Recruiter LinkedIn URL, connection state (`recruiter_connected`), and drafted DM (`outreach_dm_md`) are persisted per job on `ApplicationRow` via `PATCH /api/jobs/{job_id}/recruiter` and `POST /api/jobs/{job_id}/outreach-dm`.
