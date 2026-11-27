@@ -19,16 +19,18 @@ _jinja_env = Environment(
 
 def _select_rendered_experiences(
     entries: list[ExperienceEntry],
-    bullet_overrides: dict[str, str],
+    diff: TailoredDiff,
 ) -> list[dict[str, object]]:
-    """Seleciona entradas e bullets (tailored ou originais quando não há overrides) para o template HTML."""
+    """Seleciona entradas e bullets (verbatim por padrão ou reescritos via bullet_rewrites) para o template HTML."""
+    has_selection = bool(diff.selected_bullet_ids or diff.bullet_rewrites)
+    selected_set = set(diff.selected_bullet_ids)
     rendered: list[dict[str, object]] = []
     for entry in entries:
         selected_bullets: list[str] = []
         for bullet in entry.bullets:
-            if bullet.id in bullet_overrides:
-                selected_bullets.append(bullet_overrides[bullet.id])
-            elif not bullet_overrides:
+            if bullet.id in diff.bullet_rewrites:
+                selected_bullets.append(diff.bullet_rewrites[bullet.id].text)
+            elif not has_selection or bullet.id in selected_set:
                 selected_bullets.append(bullet.text)
         if selected_bullets:
             rendered.append(
@@ -73,8 +75,8 @@ def render_tailored_resume_pdf(
         }
     )
 
-    rendered_experiences = _select_rendered_experiences(profile.experiences, diff.bullet_overrides)
-    rendered_academic = _select_rendered_experiences(profile.academic_experiences, diff.bullet_overrides)
+    rendered_experiences = _select_rendered_experiences(profile.experiences, diff)
+    rendered_academic = _select_rendered_experiences(profile.academic_experiences, diff)
 
     contact_parts = [
         part

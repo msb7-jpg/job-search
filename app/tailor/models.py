@@ -139,6 +139,37 @@ class AtsScoreBreakdown(BaseModel):
     sections: list[AtsSectionScore] = Field(default_factory=list)
 
 
+class BulletRewrite(BaseModel):
+    """Reescrita excepcional e justificada de um bullet existente."""
+
+    text: str
+    reason: str = ""
+    target_term: str = ""
+
+
+class JdResponsibility(BaseModel):
+    """Responsabilidade da vaga mapeada para IDs de bullets que a comprovam."""
+
+    topic: str
+    evidence_bullet_ids: list[str] = Field(default_factory=list)
+
+
+class JdQualification(BaseModel):
+    """Requisito formal ou eliminatório da vaga avaliado contra o perfil."""
+
+    requirement: str
+    met: bool = False
+
+
+class JdRubric(BaseModel):
+    """Rubrica estruturada da vaga extraída na mesma chamada de tailoring."""
+
+    ats_keywords: list[str] = Field(default_factory=list)
+    required_skills: list[str] = Field(default_factory=list)
+    responsibilities: list[JdResponsibility] = Field(default_factory=list)
+    qualifications: list[JdQualification] = Field(default_factory=list)
+
+
 class TailoredDiff(BaseModel):
     """Saída estruturada e restrita do LLM para adaptação de currículo sem alucinações."""
 
@@ -146,10 +177,25 @@ class TailoredDiff(BaseModel):
     headline: str = ""
     tailored_summary: str = ""
     selected_skill_groups: list[SkillGroup] = Field(default_factory=list)
-    bullet_overrides: dict[str, str] = Field(default_factory=dict)
+    selected_bullet_ids: list[str] = Field(default_factory=list)
+    bullet_rewrites: dict[str, BulletRewrite] = Field(default_factory=dict)
+    jd_rubric: JdRubric | None = None
     cover_letter_md: str = ""
     missing_keywords_honest_note: list[str] = Field(default_factory=list)
     ats_breakdown: AtsScoreBreakdown | None = None
+
+    def effective_bullets(self, original_bullets: dict[str, str]) -> dict[str, str]:
+        """Resolve {bullet_id: texto} preservando originais verbatim quando não há reescrita."""
+        if not self.selected_bullet_ids and not self.bullet_rewrites:
+            return dict(original_bullets)
+        ordered_ids = list(dict.fromkeys([*self.selected_bullet_ids, *self.bullet_rewrites.keys()]))
+        resolved: dict[str, str] = {}
+        for bullet_id in ordered_ids:
+            if bullet_id in self.bullet_rewrites:
+                resolved[bullet_id] = self.bullet_rewrites[bullet_id].text
+            elif bullet_id in original_bullets:
+                resolved[bullet_id] = original_bullets[bullet_id]
+        return resolved
 
 
 class VerificationWarning(BaseModel):

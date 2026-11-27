@@ -4,16 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from fastapi.testclient import TestClient
 from pypdf import PdfWriter
-from sqlalchemy.orm import Session
 
-from app.api.deps import get_db_session
-from app.api.main import create_app
-from app.db import init_db, save_evaluation, upsert_scraped_jobs
-from app.models.enums import SeniorityEnum, WorkModelEnum
-from app.models.job import JobItem
 from app.tailor.models import (
+    BulletRewrite,
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,
@@ -25,7 +19,6 @@ from app.tailor.models import (
 )
 from app.tailor.parser import parse_resume_with_llm
 from app.tailor.renderer import render_tailored_resume_pdf
-from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.service import verify_tailored_diff
 
 
@@ -102,18 +95,30 @@ class TestTailorStudioV2(unittest.TestCase):
             language="en",
             headline="Python Software Engineer",
             tailored_summary="Python and FastAPI engineer with teaching experience in algorithms and SQL.",
-            bullet_overrides={
-                "exp_acme_1": "Engineered Python and FastAPI services cutting query latency by 40%.",
-                "acad_cin_1": "Guided 60 undergraduate students in Python algorithms and SQL query tuning.",
+            selected_bullet_ids=["exp_acme_1", "acad_cin_1"],
+            bullet_rewrites={
+                "exp_acme_1": BulletRewrite(
+                    text="Engineered Python and FastAPI services cutting query latency by 40%.",
+                    reason="Service ownership",
+                    target_term="services",
+                ),
+                "acad_cin_1": BulletRewrite(
+                    text="Guided 60 undergraduate students in Python algorithms and SQL query tuning.",
+                    reason="Query tuning",
+                    target_term="query tuning",
+                ),
             },
         )
         warnings = verify_tailored_diff(self.profile, diff_valid)
         self.assertEqual(warnings, [])
 
         diff_hallucinated = TailoredDiff(
-            bullet_overrides={
-                "acad_cin_1": "Guided 120 undergraduate students in Python algorithms.",
-            }
+            selected_bullet_ids=["acad_cin_1"],
+            bullet_rewrites={
+                "acad_cin_1": BulletRewrite(
+                    text="Guided 120 undergraduate students in Python algorithms.", reason="Scale", target_term="mentoring"
+                )
+            },
         )
         hallucinated_warnings = verify_tailored_diff(self.profile, diff_hallucinated)
         self.assertEqual(len(hallucinated_warnings), 1)
@@ -169,7 +174,7 @@ class TestTailorStudioV2(unittest.TestCase):
             language="en",
             headline="Python Engineer",
             tailored_summary="Python developer.",
-            bullet_overrides={"exp_acme_1": "Built Python services reducing latency by 40%."},
+            selected_bullet_ids=["exp_acme_1"],
         )
 
         def _fake_two_page_pdf(_html: str, pdf_path: Path) -> None:
@@ -206,9 +211,18 @@ class TestTailorStudioV2(unittest.TestCase):
             language="pt",
             headline="Engenheira de Software Python",
             tailored_summary="Engenheira Python com monitoria universitária.",
-            bullet_overrides={
-                "exp_acme_1": "Construiu microsserviços Python e FastAPI reduzindo latência em 40%.",
-                "acad_cin_1": "Orientou 60 estudantes em algoritmos Python e otimização SQL.",
+            selected_bullet_ids=["exp_acme_1", "acad_cin_1"],
+            bullet_rewrites={
+                "exp_acme_1": BulletRewrite(
+                    text="Construiu microsserviços Python e FastAPI reduzindo latência em 40%.",
+                    reason="Tradução PT-BR",
+                    target_term="microsserviços",
+                ),
+                "acad_cin_1": BulletRewrite(
+                    text="Orientou 60 estudantes em algoritmos Python e otimização SQL.",
+                    reason="Tradução PT-BR",
+                    target_term="otimização SQL",
+                ),
             },
         )
         with patch("app.tailor.renderer.render_html_to_pdf", side_effect=_capture_html):
@@ -217,70 +231,3 @@ class TestTailorStudioV2(unittest.TestCase):
         self.assertEqual(len(captured_html), 1)
         self.assertIn("Experiência Acadêmica & Monitorias", captured_html[0])
         self.assertIn("Monitoria de Algoritmos e Estruturas de Dados", captured_html[0])
-
-    def test_deterministic_ats_breakdown_sections_and_api_response(self) -> None:
-        job_description = (
-            "Looking for a Backend Engineer with strong Python, FastAPI, Docker, SQL, and Kubernetes skills. "
-            "Computer Science degree and fluent English required."
-        )
-        diff = TailoredDiff(
-            language="en",
-            headline="Backend Python & FastAPI Engineer",
-            tailored_summary="Backend engineer experienced in Python, FastAPI, Docker, and SQL APIs.",
-            selected_skill_groups=[SkillGroup(category="Backend", skills=["Python", "FastAPI", "Docker", "SQL"])],
-            bullet_overrides={
-                "exp_acme_1": "Built Python, FastAPI, and Docker microservices reducing SQL query latency by 40%.",
-                "acad_cin_1": "Mentored 60 undergraduate students in Python algorithms and SQL optimization.",
-            },
-            missing_keywords_honest_note=["Kubernetes"],
-        )
-
-        breakdown = compute_ats_breakdown(
-            profile=self.profile, diff=diff, job_title="Backend Python Engineer", description_md=job_description, page_count=2, warnings=[]
-        )
-        self.assertGreaterEqual(breakdown.overall_score, 0)
-        self.assertLessEqual(breakdown.overall_score, 100)
-        expected_labels = [
-            "Keyword Match",
-            "Skills Alignment",
-            "Experience Relevance",
-            "Qualifications Match",
-            "Formatting & Readability",
-        ]
-        self.assertEqual([section.label for section in breakdown.sections], expected_labels)
-
-        engine = init_db(self.tmp_path / "tailor_api.db")
-        with Session(engine) as session:
-            job_item = JobItem(
-                job_id="501",
-                provider="LinkedIn",
-                titulo="Backend Python Engineer",
-                empresa="Acme",
-                localizacao="Remote",
-                senioridade=SeniorityEnum.JUNIOR,
-                modelo_trabalho=WorkModelEnum.REMOTO,
-                link="https://example.com/jobs/501",
-                descricao_completa=job_description,
-            )
-            pairs, _ = upsert_scraped_jobs(session, [job_item])
-            save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
-            session.commit()
-            job_db_id = pairs[0][0].id
-
-        app = create_app()
-        app.dependency_overrides[get_db_session] = lambda: (yield from [Session(engine)])
-        client = TestClient(app)
-
-        with (
-            patch("app.api.routers.tailor.load_master_profile", return_value=self.profile),
-            patch("app.api.routers.tailor.generate_tailored_diff", return_value=(diff, [])),
-            patch("app.tailor.renderer.render_html_to_pdf", side_effect=lambda _html, path: _write_blank_pdf(path, 2)),
-        ):
-            response = client.post(f"/api/jobs/{job_db_id}/tailor", json={"include_cover_letter": False})
-
-        self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertEqual(body["page_count"], 2)
-        self.assertEqual(body["verification_warnings"], [])
-        self.assertIsNotNone(body["diff"]["ats_breakdown"])
-        self.assertEqual(len(body["diff"]["ats_breakdown"]["sections"]), 5)

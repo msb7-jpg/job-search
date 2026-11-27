@@ -22,7 +22,7 @@ function SectionDetailChips({ matchedItems, missingItems }: SectionDetailChipsPr
       {matchedItems.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {matchedItems.map(item => (
-            <Badge key={item} variant="mint" className="text-[10px]">
+            <Badge key={item} variant="mint" className="whitespace-normal text-left text-[10px]">
               {item}
             </Badge>
           ))}
@@ -31,13 +31,35 @@ function SectionDetailChips({ matchedItems, missingItems }: SectionDetailChipsPr
       {missingItems.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {missingItems.map(item => (
-            <Badge key={item} variant="amber" className="text-[10px]">
+            <Badge key={item} variant="amber" className="whitespace-normal text-left text-[10px]">
               {item}
             </Badge>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/** Props for the signed score delta badge on a section card. */
+interface SectionDeltaBadgeProps {
+  /** Signed score difference relative to baseline. */
+  delta: number;
+}
+
+/**
+ * Displays a compact signed improvement or regression badge when delta is non-zero.
+ */
+function SectionDeltaBadge({ delta }: SectionDeltaBadgeProps) {
+  if (delta === 0) return null;
+  const isGain = delta > 0;
+  return (
+    <Badge
+      variant={isGain ? 'mint' : 'amber'}
+      className="px-1.5 py-0 font-mono text-[10px]"
+    >
+      {isGain ? `+${delta}` : delta}
+    </Badge>
   );
 }
 
@@ -92,11 +114,7 @@ function SectionScoreCard({ section, isExpanded, onToggle }: SectionScoreCardPro
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-xs font-semibold text-zinc-900">{section.label}</span>
-            {section.delta > 0 && (
-              <Badge variant="mint" className="px-1.5 py-0 font-mono text-[10px]">
-                +{section.delta}
-              </Badge>
-            )}
+            <SectionDeltaBadge delta={section.delta} />
           </div>
           <div className="truncate text-[11px] text-zinc-500">{section.summary}</div>
         </div>
@@ -135,7 +153,7 @@ export function AtsScoreSidebar({ breakdown, missingKeywords }: AtsScoreSidebarP
           <AtsGaugeCard breakdown={breakdown} />
 
           <div className="space-y-2">
-            <div className="px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
               Section Breakdown
             </div>
             {breakdown.sections.map(section => (

@@ -427,6 +427,24 @@ export interface components {
             /** File */
             file?: string | null;
         };
+        /**
+         * BulletRewrite
+         * @description Reescrita excepcional e justificada de um bullet existente.
+         */
+        BulletRewrite: {
+            /** Text */
+            text: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Target Term
+             * @default
+             */
+            target_term: string;
+        };
         /** DeleteRunResponse */
         DeleteRunResponse: {
             /** Id */
@@ -506,6 +524,43 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * JdQualification
+         * @description Requisito formal ou eliminatório da vaga avaliado contra o perfil.
+         */
+        JdQualification: {
+            /** Requirement */
+            requirement: string;
+            /**
+             * Met
+             * @default false
+             */
+            met: boolean;
+        };
+        /**
+         * JdResponsibility
+         * @description Responsabilidade da vaga mapeada para IDs de bullets que a comprovam.
+         */
+        JdResponsibility: {
+            /** Topic */
+            topic: string;
+            /** Evidence Bullet Ids */
+            evidence_bullet_ids?: string[];
+        };
+        /**
+         * JdRubric
+         * @description Rubrica estruturada da vaga extraída na mesma chamada de tailoring.
+         */
+        JdRubric: {
+            /** Ats Keywords */
+            ats_keywords?: string[];
+            /** Required Skills */
+            required_skills?: string[];
+            /** Responsibilities */
+            responsibilities?: components["schemas"]["JdResponsibility"][];
+            /** Qualifications */
+            qualifications?: components["schemas"]["JdQualification"][];
         };
         /** JobDetailSchema */
         JobDetailSchema: {
@@ -881,10 +936,13 @@ export interface components {
             tailored_summary: string;
             /** Selected Skill Groups */
             selected_skill_groups?: components["schemas"]["SkillGroup"][];
-            /** Bullet Overrides */
-            bullet_overrides?: {
-                [key: string]: string;
+            /** Selected Bullet Ids */
+            selected_bullet_ids?: string[];
+            /** Bullet Rewrites */
+            bullet_rewrites?: {
+                [key: string]: components["schemas"]["BulletRewrite"];
             };
+            jd_rubric?: components["schemas"]["JdRubric"] | null;
             /**
              * Cover Letter Md
              * @default

@@ -69,6 +69,7 @@ export const WARNING_TYPE = {
   OVERFLOW_PAGES: 'overflow_pages',
   NEW_NUMBER: 'new_number',
   UNKNOWN_BULLET_ID: 'unknown_bullet_id',
+  REDUNDANT_REWRITE: 'redundant_rewrite',
 } as const;
 
 /**

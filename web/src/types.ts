@@ -30,6 +30,9 @@ export type JobSummary = Omit<Required<Schemas['JobSummarySchema']>, 'applicatio
 /** Skill category and its associated skill names. */
 export type SkillGroup = Required<Schemas['SkillGroup']>;
 
+/** Justified exception rewrite for an existing bullet. */
+export type BulletRewrite = Required<Schemas['BulletRewrite']>;
+
 /** Constrained LLM diff output for tailoring a resume to a job. */
 export type TailoredDiff = Required<Schemas['TailoredDiff']>;
 

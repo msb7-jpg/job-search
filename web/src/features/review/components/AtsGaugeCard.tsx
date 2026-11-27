@@ -26,7 +26,7 @@ export function AtsGaugeCard({ breakdown }: AtsGaugeCardProps) {
         </span>
         <div>
           <div className="text-xs font-semibold text-zinc-900">Tailored ATS Score</div>
-          <div className="text-[11px] text-zinc-500">Deterministic resume match</div>
+          <div className="text-[11px] text-zinc-500">Hybrid rubric ATS match</div>
         </div>
       </div>
 
@@ -74,7 +74,11 @@ export function AtsGaugeCard({ breakdown }: AtsGaugeCardProps) {
           <div
             className={cn(
               'font-mono text-sm font-semibold',
-              breakdown.improvement > 0 ? 'text-emerald-600' : 'text-zinc-600'
+              breakdown.improvement > 0
+                ? 'text-emerald-600'
+                : breakdown.improvement < 0
+                  ? 'text-amber-600'
+                  : 'text-zinc-600'
             )}
           >
             {improvementSign}

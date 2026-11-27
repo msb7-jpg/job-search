@@ -6,7 +6,39 @@ import { Textarea } from '@/components/ui/textarea';
 import { WARNING_TYPE } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import type { TailoredDiff, VerificationWarning } from '@/types';
+import {
+  resolveBulletText,
+  resolveBulletWarningLabel,
+  selectDisplayBullets,
+  updateBulletText,
+} from '../bulletDiff';
 import { BeforeAfterDiffCard } from './BeforeAfterDiffCard';
+
+/** Props for the verification warnings banner above the diff editor. */
+interface BulletWarningsBannerProps {
+  /** Non-overflow verification warnings to surface. */
+  warnings: VerificationWarning[];
+}
+
+/**
+ * Displays verification warnings (invented metrics, unknown IDs, redundant rewrites).
+ */
+function BulletWarningsBanner({ warnings }: BulletWarningsBannerProps) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="space-y-1.5 rounded-xl border border-amber-300 bg-amber-50 p-3">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+        <AlertTriangle className="h-3.5 w-3.5" />
+        Verification Check ({warnings.length})
+      </div>
+      {warnings.map(warn => (
+        <div key={`${warn.bullet_id}-${warn.warning_type}`} className="text-[11px] text-amber-800">
+          <span className="font-mono font-semibold">{warn.bullet_id}:</span> {warn.details}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** Props for the middle editable tailored diff and verification warning pane. */
 interface TailoredDiffEditorProps {
@@ -40,7 +72,7 @@ export function TailoredDiffEditor({
   if (!diffDraft) {
     return (
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5 lg:col-span-5">
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-zinc-400">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-zinc-600">
           <FileText className="h-8 w-8 text-zinc-300" />
           <p>Click "Generate Tailored Resume" to create a minimal diff and 1–2 page ATS PDF.</p>
         </div>
@@ -54,19 +86,7 @@ export function TailoredDiffEditor({
   const bulletWarnings = warnings.filter(
     warn => warn.warning_type !== WARNING_TYPE.OVERFLOW_PAGES
   );
-
-  const bulletEntries = Object.entries(diffDraft.bullet_overrides);
-  const modifiedBulletCount = bulletEntries.filter(([bulletId, bulletText]) => {
-    const baseline = (originalBullets[bulletId] ?? '').trim();
-    return baseline.length > 0 && baseline !== bulletText.trim();
-  }).length;
-
-  const visibleBullets = showModifiedOnly.value
-    ? bulletEntries.filter(([bulletId, bulletText]) => {
-        const baseline = (originalBullets[bulletId] ?? '').trim();
-        return baseline.length > 0 && baseline !== bulletText.trim();
-      })
-    : bulletEntries;
+  const bullets = selectDisplayBullets(diffDraft, originalBullets, showModifiedOnly.value);
 
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto bg-white/75 p-5 lg:col-span-5">
@@ -82,22 +102,7 @@ export function TailoredDiffEditor({
         )}
       </div>
 
-      {bulletWarnings.length > 0 && (
-        <div className="space-y-1.5 rounded-xl border border-amber-300 bg-amber-50 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Anti-Hallucination Check ({bulletWarnings.length})
-          </div>
-          {bulletWarnings.map(warn => (
-            <div
-              key={`${warn.bullet_id}-${warn.warning_type}`}
-              className="text-[11px] text-amber-800"
-            >
-              <span className="font-mono font-semibold">{warn.bullet_id}:</span> {warn.details}
-            </div>
-          ))}
-        </div>
-      )}
+      <BulletWarningsBanner warnings={bulletWarnings} />
 
       <div className="space-y-1.5">
         <label className="text-[11px] font-medium text-zinc-500">Headline</label>
@@ -119,7 +124,7 @@ export function TailoredDiffEditor({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <label className="text-[11px] font-medium text-zinc-500">
-            Selected Bullets ({bulletEntries.length} total · {modifiedBulletCount} modified)
+            Selected Bullets ({bullets.totalCount} total · {bullets.modifiedCount} modified)
           </label>
           <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 text-[11px]">
             <button
@@ -132,7 +137,7 @@ export function TailoredDiffEditor({
                 !showModifiedOnly.value ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500'
               )}
             >
-              All ({bulletEntries.length})
+              All ({bullets.totalCount})
             </button>
             <button
               type="button"
@@ -144,35 +149,31 @@ export function TailoredDiffEditor({
                 showModifiedOnly.value ? 'bg-white text-emerald-700 shadow-xs' : 'text-zinc-500'
               )}
             >
-              Modified ({modifiedBulletCount})
+              Modified ({bullets.modifiedCount})
             </button>
           </div>
         </div>
 
-        {visibleBullets.length === 0 ? (
+        {bullets.visibleIds.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-400">
             All selected bullets match your original Master Profile verbatim.
           </div>
         ) : (
-          visibleBullets.map(([bulletId, bulletText]) => {
-            const hasWarn = bulletWarnings.some(warn => warn.bullet_id === bulletId);
+          bullets.visibleIds.map(bulletId => {
+            const rewrite = diffDraft.bullet_rewrites[bulletId];
             return (
               <BeforeAfterDiffCard
                 key={bulletId}
                 label={bulletId}
                 monospaceLabel
                 originalText={originalBullets[bulletId] ?? ''}
-                currentText={bulletText}
-                hasWarning={hasWarn}
+                currentText={resolveBulletText(diffDraft, bulletId, originalBullets)}
+                rewriteReason={rewrite?.reason}
+                targetTerm={rewrite?.target_term}
+                warningLabel={resolveBulletWarningLabel(bulletWarnings, bulletId)}
                 rows={2}
                 onChange={nextText =>
-                  onChange({
-                    ...diffDraft,
-                    bullet_overrides: {
-                      ...diffDraft.bullet_overrides,
-                      [bulletId]: nextText,
-                    },
-                  })
+                  onChange(updateBulletText(diffDraft, bulletId, nextText, originalBullets))
                 }
               />
             );

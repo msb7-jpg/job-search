@@ -19,6 +19,7 @@ from app.models.match import LlmEvaluation, MatchLevelEnum, ProfileMatch, Resume
 from app.shared.classifiers import avaliar_pre_filtro_job_bruto
 from app.shared.html_formatter import html_to_markdown
 from app.tailor.models import (
+    BulletRewrite,
     ExperienceBullet,
     ExperienceEntry,
     MasterProfile,
@@ -184,9 +185,14 @@ class TestApiConfigAndTailor(unittest.TestCase):
             language="en",
             headline="Senior Python Engineer",
             tailored_summary="Experienced backend engineer.",
-            bullet_overrides={
-                "exp_acme_1": "Reduced API latency by 85% using FastAPI and Redis caching.",
-                "exp_fake_99": "Invented bullet",
+            selected_bullet_ids=["exp_acme_1", "exp_fake_99"],
+            bullet_rewrites={
+                "exp_acme_1": BulletRewrite(
+                    text="Reduced API latency by 85% using FastAPI and Redis caching.",
+                    reason="Aligns with performance focus.",
+                    target_term="API latency",
+                ),
+                "exp_fake_99": BulletRewrite(text="Invented bullet", reason="Test", target_term="Test"),
             },
         )
         warnings = verify_tailored_diff(profile, bad_diff)
@@ -198,9 +204,7 @@ class TestApiConfigAndTailor(unittest.TestCase):
             language="en",
             headline="Python Backend Engineer",
             tailored_summary="Backend engineer specializing in FastAPI and Redis.",
-            bullet_overrides={
-                "exp_acme_1": "Cut API latency by 40% with FastAPI and Redis caching.",
-            },
+            selected_bullet_ids=["exp_acme_1"],
         )
         pdf_path, pages, overflow = render_tailored_resume_pdf(
             job_id=999,

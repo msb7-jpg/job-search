@@ -34,8 +34,8 @@ function WordDiffPreview({ segments }: WordDiffPreviewProps) {
 
 /** Props for the status badges and revert action on a diff card. */
 interface DiffStatusBadgesProps {
-  /** Whether an anti-hallucination warning applies. */
-  hasWarning: boolean;
+  /** Optional warning badge label when a verification check applies. */
+  warningLabel?: string;
   /** Whether the text has an original baseline in `MasterProfile`. */
   hasBaseline: boolean;
   /** Whether the tailored text differs from the original baseline. */
@@ -45,17 +45,17 @@ interface DiffStatusBadgesProps {
 }
 
 /**
- * Displays Modified, Unchanged, and Check metric badges plus a 1-click Reset trigger.
+ * Displays Modified, Unchanged, and verification warning badges plus a 1-click Reset trigger.
  */
 function DiffStatusBadges({
-  hasWarning,
+  warningLabel,
   hasBaseline,
   isModified,
   onReset,
 }: DiffStatusBadgesProps) {
   return (
     <div className="flex items-center gap-1.5">
-      {hasWarning && <Badge variant="amber">Check metric</Badge>}
+      {warningLabel && <Badge variant="amber">{warningLabel}</Badge>}
       {isModified ? (
         <>
           <Badge variant="mint">Modified</Badge>
@@ -76,6 +76,46 @@ function DiffStatusBadges({
   );
 }
 
+/** Props for displaying the rewrite target term and justification strip. */
+interface RewriteJustificationProps {
+  /** Whether the bullet text currently differs from baseline. */
+  isModified: boolean;
+  /** Target JD term surfaced by the rewrite. */
+  targetTerm?: string;
+  /** Justification explaining why this bullet was rewritten. */
+  rewriteReason?: string;
+}
+
+/**
+ * Displays the target term chip and justification message for a modified bullet.
+ */
+function RewriteJustificationStrip({
+  isModified,
+  targetTerm,
+  rewriteReason,
+}: RewriteJustificationProps) {
+  if (!isModified || (!targetTerm && !rewriteReason)) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-900/90">
+      {targetTerm && (
+        <Badge variant="mint" className="font-mono text-[10px]">
+          +{targetTerm}
+        </Badge>
+      )}
+      {rewriteReason && <span>{rewriteReason}</span>}
+    </div>
+  );
+}
+
+/**
+ * Resolves the card border styling from warning and modification states.
+ */
+function resolveDiffCardBorder(hasWarning: boolean, isModified: boolean): string {
+  if (hasWarning) return 'border-amber-300 bg-amber-50/40';
+  if (isModified) return 'border-emerald-200/90 bg-emerald-50/25';
+  return 'border-zinc-200/80 bg-white/90';
+}
+
 /** Props for an editable summary or bullet card with inline before/after diff highlighting. */
 interface BeforeAfterDiffCardProps {
   /** Identifier or heading shown in the card header. */
@@ -86,8 +126,12 @@ interface BeforeAfterDiffCardProps {
   originalText: string;
   /** Current tailored text in the draft. */
   currentText: string;
-  /** Whether an anti-hallucination warning applies to this item. */
-  hasWarning?: boolean;
+  /** Justification explaining why this bullet was rewritten. */
+  rewriteReason?: string;
+  /** Target JD term surfaced by the rewrite. */
+  targetTerm?: string;
+  /** Optional warning badge label surfaced for this item. */
+  warningLabel?: string;
   /** Visible textarea row count. */
   rows?: number;
   /** Called whenever the user edits the text. */
@@ -102,7 +146,9 @@ export function BeforeAfterDiffCard({
   monospaceLabel = false,
   originalText,
   currentText,
-  hasWarning = false,
+  rewriteReason,
+  targetTerm,
+  warningLabel,
   rows = 2,
   onChange,
 }: BeforeAfterDiffCardProps) {
@@ -110,15 +156,16 @@ export function BeforeAfterDiffCard({
   const normalizedCurrent = currentText.trim();
   const hasBaseline = normalizedOriginal.length > 0;
   const isModified = hasBaseline && normalizedOriginal !== normalizedCurrent;
+  const hasWarning = Boolean(warningLabel);
   const diffSegments = isModified ? computeWordDiff(normalizedOriginal, normalizedCurrent) : [];
-  const cardBorder = hasWarning
-    ? 'border-amber-300 bg-amber-50/40'
-    : isModified
-      ? 'border-emerald-200/90 bg-emerald-50/25'
-      : 'border-zinc-200/80 bg-white/90';
 
   return (
-    <div className={cn('space-y-2 rounded-xl border p-3 transition-colors', cardBorder)}>
+    <div
+      className={cn(
+        'space-y-2 rounded-xl border p-3 transition-colors',
+        resolveDiffCardBorder(hasWarning, isModified)
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
@@ -131,12 +178,18 @@ export function BeforeAfterDiffCard({
         </span>
 
         <DiffStatusBadges
-          hasWarning={hasWarning}
+          warningLabel={warningLabel}
           hasBaseline={hasBaseline}
           isModified={isModified}
           onReset={() => onChange(originalText)}
         />
       </div>
+
+      <RewriteJustificationStrip
+        isModified={isModified}
+        targetTerm={targetTerm}
+        rewriteReason={rewriteReason}
+      />
 
       {diffSegments.length > 0 && <WordDiffPreview segments={diffSegments} />}
 

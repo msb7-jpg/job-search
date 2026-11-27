@@ -22,6 +22,7 @@ from app.db import (
     list_jobs,
     update_application_status,
 )
+from app.tailor.models import TailoredDiff
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -117,16 +118,19 @@ def api_get_job(job_id: int, session: Annotated[Session, Depends(get_db_session)
     latest_tailored = get_latest_tailored_resume(session, job_id)
     tailored_schema = None
     if latest_tailored is not None:
-        tailored_schema = TailoredResumeSummarySchema(
-            id=latest_tailored.id,
-            base_profile_version=latest_tailored.base_profile_version,
-            diff=json.loads(latest_tailored.diff_json or "{}"),
-            cover_letter_md=latest_tailored.cover_letter_md,
-            qa_answers=json.loads(latest_tailored.qa_answers_json or "{}"),
-            pdf_path=latest_tailored.pdf_path,
-            verification_warnings=json.loads(latest_tailored.verification_warnings_json or "[]"),
-            created_at=latest_tailored.created_at,
-        )
+        raw_diff = json.loads(latest_tailored.diff_json or "{}")
+        if isinstance(raw_diff, dict) and "selected_bullet_ids" in raw_diff:
+            validated_diff = TailoredDiff.model_validate(raw_diff).model_dump(mode="json")
+            tailored_schema = TailoredResumeSummarySchema(
+                id=latest_tailored.id,
+                base_profile_version=latest_tailored.base_profile_version,
+                diff=validated_diff,
+                cover_letter_md=latest_tailored.cover_letter_md,
+                qa_answers=json.loads(latest_tailored.qa_answers_json or "{}"),
+                pdf_path=latest_tailored.pdf_path,
+                verification_warnings=json.loads(latest_tailored.verification_warnings_json or "[]"),
+                created_at=latest_tailored.created_at,
+            )
 
     return JobDetailSchema(
         **summary.model_dump(),
