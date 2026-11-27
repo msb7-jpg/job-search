@@ -1,4 +1,6 @@
-import { Search } from 'lucide-react';
+import { useSignal } from '@preact/signals-react';
+import { HelpCircle, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { JobSummary } from '@/types';
 
@@ -37,8 +39,10 @@ export function TriageToolbar({
   onSearchChange,
   onProviderChange,
 }: TriageToolbarProps) {
+  const showShortcuts = useSignal(false);
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="relative flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
         <div className="relative w-64">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
@@ -64,13 +68,39 @@ export function TriageToolbar({
         </select>
       </div>
 
-      <div className="hidden items-center gap-3 font-mono text-[11px] text-zinc-600 md:flex">
-        <span>[←/→] / [J/K] Navigate</span>
-        <span>[S] Save</span>
-        <span>[T] Tailor</span>
-        <span>[X] Ignore</span>
-        <span>[O] Open</span>
-      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label="Toggle keyboard shortcuts"
+        onClick={() => {
+          showShortcuts.value = !showShortcuts.value;
+        }}
+        className="hidden text-zinc-500 md:inline-flex"
+      >
+        <HelpCircle className="h-3.5 w-3.5" />
+        Shortcuts
+      </Button>
+
+      {showShortcuts.value && (
+        <div className="absolute top-10 right-0 z-20 rounded-xl border border-zinc-200 bg-white p-3 font-mono text-[11px] text-zinc-700 shadow-lg">
+          <div className="mb-1.5 font-sans text-[11px] font-semibold text-zinc-900">
+            Keyboard Shortcuts
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+            <span>[J / K] or [← / →]</span>
+            <span className="text-zinc-500">Navigate</span>
+            <span>[S]</span>
+            <span className="text-zinc-500">Save to Tracker</span>
+            <span>[T]</span>
+            <span className="text-zinc-500">Tailor Resume</span>
+            <span>[X]</span>
+            <span className="text-zinc-500">Ignore Job</span>
+            <span>[O]</span>
+            <span className="text-zinc-500">Open Posting</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

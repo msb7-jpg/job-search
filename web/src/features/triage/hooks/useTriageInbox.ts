@@ -82,12 +82,34 @@ export function useTriageInbox() {
   const handleStatusAction = (status: TriageActionStatus) => {
     const targetId = activeSelectedId.value;
     if (!targetId) return;
+    const previousStatus =
+      detailQuery.data?.application?.status ??
+      (isViewingIgnored ? JOB_STATUS.IGNORED : JOB_STATUS.NEW);
     const nextId = resolveNeighborJobId(jobsSignal.value, targetId);
     statusMutation.mutate(
       { jobId: targetId, status },
       {
         onSuccess: () => {
-          showToast(TRIAGE_STATUS_TOAST[status]);
+          const canUndo = status === JOB_STATUS.SAVED || status === JOB_STATUS.IGNORED;
+          showToast(
+            TRIAGE_STATUS_TOAST[status],
+            undefined,
+            canUndo
+              ? {
+                  undoLabel: 'Undo',
+                  onUndo: () => {
+                    statusMutation.mutate(
+                      { jobId: targetId, status: previousStatus },
+                      {
+                        onSuccess: () => {
+                          selectedJobIdSignal.value = targetId;
+                        },
+                      }
+                    );
+                  },
+                }
+              : undefined
+          );
           selectedJobIdSignal.value = nextId;
         },
       }
@@ -118,6 +140,7 @@ export function useTriageInbox() {
     isLoading: listQuery.isLoading,
     selectedId: activeSelectedId.value,
     detail: detailQuery.data,
+    isDetailLoading: activeSelectedId.value !== null && detailQuery.isLoading,
     setStatusFilter: (nextStatus: InboxStatusFilter) => {
       statusFilter.value = nextStatus;
       selectedJobIdSignal.value = null;

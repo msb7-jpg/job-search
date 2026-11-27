@@ -32,12 +32,14 @@ export function TriageInboxPage() {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         <InboxList
           jobs={triage.jobs}
+          totalCount={triage.totalCount}
           isLoading={triage.isLoading}
           selectedId={triage.selectedId}
           onSelectJob={triage.selectJob}
         />
         <JobDetailPane
           detail={triage.detail}
+          isLoading={triage.isDetailLoading}
           onTailor={jobId => {
             studioJobIdSignal.value = jobId;
           }}

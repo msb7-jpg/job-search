@@ -7,6 +7,8 @@ import type { JobSummary } from '@/types';
 interface InboxListProps {
   /** Qualified `NEW` jobs to render. */
   jobs: JobSummary[];
+  /** Total matching jobs reported by the backend. */
+  totalCount: number;
   /** Whether the initial inbox query is loading. */
   isLoading: boolean;
   /** Currently selected job ID. */
@@ -18,15 +20,16 @@ interface InboxListProps {
 /**
  * Compact scrollable list of qualified jobs in the Triage Inbox split pane.
  */
-export function InboxList({ jobs, isLoading, selectedId, onSelectJob }: InboxListProps) {
+export function InboxList({ jobs, totalCount, isLoading, selectedId, onSelectJob }: InboxListProps) {
+  const isTruncated = totalCount > jobs.length;
+
   return (
     <Card className="flex min-h-0 flex-col overflow-hidden lg:col-span-5">
-      <div className="flex items-center justify-between border-b border-zinc-100 px-3.5 py-2.5">
-        <span className="text-xs font-medium text-zinc-700">Qualified Inbox</span>
-        <Badge variant="mint" className="font-mono">
-          {jobs.length} new
-        </Badge>
-      </div>
+      {isTruncated && (
+        <div className="border-b border-amber-200 bg-amber-50/70 px-3.5 py-1.5 text-[11px] text-amber-900">
+          Showing first {jobs.length} of {totalCount} jobs — refine search or provider filter.
+        </div>
+      )}
       <div className="flex-1 divide-y divide-zinc-100 overflow-y-auto">
         {isLoading ? (
           <div className="p-6 text-center text-xs text-zinc-400">Loading inbox...</div>
