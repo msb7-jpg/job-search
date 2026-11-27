@@ -22,9 +22,9 @@ def _serialize_application(app_row: ApplicationRow) -> ApplicationSchema:
     return ApplicationSchema(
         status=app_row.status,
         notes=app_row.notes,
-        recruiter_linkedin_url=app_row.recruiter_linkedin_url or "",
+        recruiter_linkedin_url=app_row.recruiter_linkedin_url,
         recruiter_connected=bool(app_row.recruiter_connected),
-        outreach_dm_md=app_row.outreach_dm_md or "",
+        outreach_dm_md=app_row.outreach_dm_md,
         applied_at=app_row.applied_at,
         updated_at=app_row.updated_at,
     )

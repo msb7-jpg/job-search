@@ -109,12 +109,12 @@ def api_get_run_logs(
     run_row = get_scrape_run(session, run_id)
     if run_row is None:
         raise HTTPException(status_code=404, detail="Execução não encontrada.")
-    logs = [line for line in (run_row.logs_text or "").splitlines() if line]
+    logs = [line for line in (run_row.logs_text).splitlines() if line]
     return ScrapeRunLogsResponse(
         id=run_row.id,
         status=run_row.status,
         logs=logs,
-        error_log=run_row.error_log or "",
+        error_log=run_row.error_log,
     )
 
 

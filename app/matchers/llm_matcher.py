@@ -175,11 +175,6 @@ def avaliar_vaga_com_llm(
                 if any(termo in nivel_str.lower() for termo in ["pleno", "sênior", "senior", "lider", "líder"]):
                     aprovado_bool = False
 
-                empresa_nome = (vaga.empresa or "").lower()
-                if "micro1" in empresa_nome or "micro 1" in empresa_nome:
-                    aprovado_bool = False
-                    json_extraido["justificativa"] = "Empresa Micro1 descartada por política do candidato (modelo de AI training)."
-
                 score_val = int(json_extraido.get("score_llm", 75 if aprovado_bool else 25))
                 score_val = max(0, min(100, score_val))
 
