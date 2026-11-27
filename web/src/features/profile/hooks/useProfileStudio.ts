@@ -6,7 +6,6 @@ import {
   profileDraftSignal,
   profileParsedPreviewSignal,
   settingsDraftSignal,
-  settingsSkillsTextSignal,
   showToast,
 } from '@/state/signals';
 import type { MasterProfile } from '@/types';
@@ -71,7 +70,6 @@ export function useProfileStudio() {
       {
         onSuccess: () => {
           settingsDraftSignal.value = null;
-          settingsSkillsTextSignal.value = null;
         },
       }
     );
@@ -88,9 +86,10 @@ export function useProfileStudio() {
 
   return {
     draft,
+    isDirty: profileDraftSignal.value !== null,
     isParsing: parseResume.isPending,
     isSaving: updateProfile.isPending,
-    hasParsedPreview: Boolean(profileParsedPreviewSignal.value),
+    parsedPreview: profileParsedPreviewSignal.value,
     setDraft: (next: MasterProfile) => {
       profileDraftSignal.value = next;
     },

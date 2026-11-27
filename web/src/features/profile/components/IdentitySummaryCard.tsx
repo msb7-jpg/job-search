@@ -11,6 +11,19 @@ interface IdentitySummaryCardProps {
   onChange: (next: MasterProfile) => void;
 }
 
+const IDENTITY_FIELDS: ReadonlyArray<{
+  key: keyof MasterProfile['identity'];
+  label: string;
+  placeholder: string;
+}> = [
+  { key: 'full_name', label: 'Full Name', placeholder: 'Jane Doe' },
+  { key: 'headline', label: 'Headline', placeholder: 'Senior Python Engineer' },
+  { key: 'email', label: 'Email', placeholder: 'jane@example.com' },
+  { key: 'location', label: 'Location', placeholder: 'São Paulo, Brazil' },
+  { key: 'linkedin_url', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/in/...' },
+  { key: 'github_url', label: 'GitHub URL', placeholder: 'https://github.com/...' },
+];
+
 /**
  * Editable form card for immutable candidate contact facts and base summary.
  */
@@ -22,37 +35,17 @@ export function IdentitySummaryCard({ draft, onChange }: IdentitySummaryCardProp
   return (
     <Card className="p-4 space-y-3">
       <div className="text-xs font-semibold text-zinc-800">Identity</div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Input
-          placeholder="Full Name"
-          value={draft.identity.full_name}
-          onChange={event => updateIdentity('full_name', event.target.value)}
-        />
-        <Input
-          placeholder="Headline"
-          value={draft.identity.headline}
-          onChange={event => updateIdentity('headline', event.target.value)}
-        />
-        <Input
-          placeholder="Email"
-          value={draft.identity.email}
-          onChange={event => updateIdentity('email', event.target.value)}
-        />
-        <Input
-          placeholder="Location"
-          value={draft.identity.location}
-          onChange={event => updateIdentity('location', event.target.value)}
-        />
-        <Input
-          placeholder="LinkedIn URL"
-          value={draft.identity.linkedin_url}
-          onChange={event => updateIdentity('linkedin_url', event.target.value)}
-        />
-        <Input
-          placeholder="GitHub URL"
-          value={draft.identity.github_url}
-          onChange={event => updateIdentity('github_url', event.target.value)}
-        />
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {IDENTITY_FIELDS.map(field => (
+          <label key={field.key} className="space-y-1">
+            <span className="block text-[11px] font-medium text-zinc-500">{field.label}</span>
+            <Input
+              placeholder={field.placeholder}
+              value={draft.identity[field.key]}
+              onChange={event => updateIdentity(field.key, event.target.value)}
+            />
+          </label>
+        ))}
       </div>
       <div className="space-y-1">
         <label htmlFor="default-summary" className="block text-[11px] font-medium text-zinc-500">
