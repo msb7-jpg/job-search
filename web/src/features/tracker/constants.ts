@@ -12,3 +12,9 @@ export const KANBAN_COLUMNS: { id: ApplicationStatus; label: string }[] = [
   { id: JOB_STATUS.INTERVIEWING, label: 'Interviewing' },
   { id: JOB_STATUS.OFFER, label: 'Offer' },
 ];
+
+/** Ordered status options including `Rejected` for table dropdowns and optional Kanban column. */
+export const TRACKER_STATUS_OPTIONS: { id: ApplicationStatus; label: string }[] = [
+  ...KANBAN_COLUMNS,
+  { id: JOB_STATUS.REJECTED, label: 'Rejected' },
+];

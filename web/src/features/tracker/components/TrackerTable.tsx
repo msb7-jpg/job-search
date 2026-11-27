@@ -1,10 +1,11 @@
 import type { ColumnDef } from '@tanstack/react-table';
+import { ExternalLink } from 'lucide-react';
 import { DataTable } from '@/components/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { JOB_STATUS } from '@/lib/constants';
 import type { ApplicationStatus, JobSummary } from '@/types';
-import { KANBAN_COLUMNS } from '../constants';
+import { TRACKER_STATUS_OPTIONS } from '../constants';
 
 /** Props for the tabular view of tracked applications. */
 interface TrackerTableProps {
@@ -36,7 +37,14 @@ export function TrackerTable({
       header: 'Role',
       cell: ({ row }) => (
         <div>
-          <div className="font-medium text-zinc-900">{row.original.title}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium text-zinc-900">{row.original.title}</span>
+            {row.original.has_tailored_resume && (
+              <Badge variant="mint" className="text-[10px]" title="Tailored PDF ready">
+                PDF
+              </Badge>
+            )}
+          </div>
           <div className="text-[11px] text-zinc-500">{row.original.company}</div>
         </div>
       ),
@@ -45,6 +53,14 @@ export function TrackerTable({
       accessorKey: 'provider',
       header: 'Source',
       cell: ({ row }) => <Badge variant="outline">{row.original.provider}</Badge>,
+    },
+    {
+      id: 'score',
+      header: 'Match',
+      cell: ({ row }) => {
+        const score = row.original.evaluation?.llm_score || row.original.evaluation?.layer1_score || 0;
+        return <Badge variant={score >= 80 ? 'mint' : 'neutral'} className="font-mono">{score}%</Badge>;
+      },
     },
     {
       id: 'status',
@@ -57,7 +73,7 @@ export function TrackerTable({
           }
           className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-xs"
         >
-          {KANBAN_COLUMNS.map(col => (
+          {TRACKER_STATUS_OPTIONS.map(col => (
             <option key={col.id} value={col.id}>
               {col.label}
             </option>
@@ -99,18 +115,16 @@ export function TrackerTable({
             <Button variant="outline" size="sm" onClick={() => onTailor(row.original.id)}>
               Tailor
             </Button>
+            <Button variant="ghost" size="icon-sm" asChild>
+              <a href={row.original.url} target="_blank" rel="noreferrer" aria-label={`Open ${row.original.title} posting`}>
+                <ExternalLink className="h-3.5 w-3.5 text-zinc-500" />
+              </a>
+            </Button>
           </div>
         );
       },
     },
   ];
 
-  return (
-    <DataTable
-      columns={columns}
-      data={jobs}
-      searchColumn="title"
-      searchPlaceholder="Filter tracked applications..."
-    />
-  );
+  return <DataTable columns={columns} data={jobs} />;
 }
