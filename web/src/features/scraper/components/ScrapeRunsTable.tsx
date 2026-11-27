@@ -140,15 +140,6 @@ export function ScrapeRunsTable({
                     onClick={event => event.stopPropagation()}
                   >
                     <div className="inline-flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => onViewAuditLog(run.id)}
-                      >
-                        <FileSearch className="h-3 w-3" />
-                        Audit ({run.total_rejected})
-                      </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -163,7 +154,7 @@ export function ScrapeRunsTable({
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onSelect={() => onViewAuditLog(run.id)}>
                             <FileSearch />
-                            View Audit Log
+                            View Rejections Log
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
