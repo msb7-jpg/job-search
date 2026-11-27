@@ -113,3 +113,8 @@ def test_tailor_keeps_new_job_in_inbox_and_promotes_saved_to_tailoring(tmp_path:
         detail_saved = client.get(f"/api/jobs/{saved_id}").json()
         assert detail_new["application"]["status"] == "NEW"
         assert detail_saved["application"]["status"] == "TAILORING"
+        assert detail_new["has_tailored_resume"] is True
+        assert detail_saved["has_tailored_resume"] is True
+
+        listed = client.get("/api/jobs").json()["items"]
+        assert all(item["has_tailored_resume"] is True for item in listed)

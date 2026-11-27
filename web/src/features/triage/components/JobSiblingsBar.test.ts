@@ -41,6 +41,7 @@ function makeJobDetail(provider: string, siblings: SiblingJob[]): JobDetail {
     description_md: 'Role description',
     siblings,
     application: null,
+    has_tailored_resume: false,
     tailored_resume: null,
   };
 }
