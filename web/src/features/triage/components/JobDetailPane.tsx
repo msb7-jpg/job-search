@@ -139,7 +139,7 @@ export function JobDetailPane({
             </DropdownMenu>
           </div>
         </div>
-        <JobSiblingsBar detail={detail} />
+        <JobSiblingsBar key={detail.id} detail={detail} />
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">

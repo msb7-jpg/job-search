@@ -50,68 +50,61 @@ describe('summarizeSiblings', () => {
   it('returns an empty duplicate summary when there are zero siblings', () => {
     const summary: SiblingsSummary = summarizeSiblings({
       provider: 'FullStack',
+      location: 'São Paulo, Brazil',
+      url: 'https://example.com/jobs/1',
       siblings: [],
     });
 
     assert.equal(summary.totalOccurrences, 1);
     assert.equal(summary.duplicateCount, 0);
     assert.deepEqual(summary.otherProviders, []);
+    assert.deepEqual(summary.providerBreakdown, [
+      {
+        provider: 'FullStack',
+        count: 1,
+        representativeUrl: 'https://example.com/jobs/1',
+        representativeLocation: 'São Paulo, Brazil',
+      },
+    ]);
+    assert.deepEqual(summary.uniqueLocations, ['São Paulo, Brazil']);
   });
 
-  it('counts same-provider location duplicates without emitting other-provider links', () => {
-    const cities = [
-      'Bogotá',
-      'Buenos Aires',
-      'Lima',
-      'Medellín',
-      'Mexico City',
-      'Montevideo',
-      'Santiago',
-    ];
-    const siblings = cities.map((city, index) =>
-      makeSibling({
-        id: index + 2,
-        provider: 'FullStack',
-        location: city,
-      })
-    );
-
+  it('counts same-provider location duplicates and tracks distinct locations', () => {
+    const cities = ['Bogotá', 'Buenos Aires', 'Lima', 'Medellín', 'Mexico City', 'Montevideo', 'Santiago'];
+    const siblings = cities.map((city, index) => makeSibling({ id: index + 2, provider: 'FullStack', location: city }));
     const summary = summarizeSiblings({
       provider: 'FullStack',
+      location: 'São Paulo, Brazil',
+      url: 'https://example.com/jobs/1',
       siblings,
     });
 
     assert.equal(summary.totalOccurrences, 8);
     assert.equal(summary.duplicateCount, 7);
     assert.equal(summary.otherProviders.length, 0);
+    assert.deepEqual(summary.providerBreakdown, [
+      {
+        provider: 'FullStack',
+        count: 8,
+        representativeUrl: 'https://example.com/jobs/1',
+        representativeLocation: 'São Paulo, Brazil',
+      },
+    ]);
+    assert.equal(summary.uniqueLocations.length, 8);
   });
 
-  it('counts all postings and deduplicates other providers preserving the first entry per provider', () => {
+  it('counts all postings per provider and deduplicates other providers preserving the first entry', () => {
     const siblings: SiblingJob[] = [
       makeSibling({ id: 2, provider: 'FullStack', location: 'Bogotá' }),
-      makeSibling({
-        id: 3,
-        provider: 'LinkedIn',
-        location: 'São Paulo',
-        url: 'https://linkedin.com/jobs/newest',
-      }),
+      makeSibling({ id: 3, provider: 'LinkedIn', location: 'São Paulo', url: 'https://linkedin.com/jobs/newest' }),
       makeSibling({ id: 4, provider: 'FullStack', location: 'Lima' }),
-      makeSibling({
-        id: 5,
-        provider: 'LinkedIn',
-        location: 'Remote',
-        url: 'https://linkedin.com/jobs/older',
-      }),
-      makeSibling({
-        id: 6,
-        provider: 'Workday',
-        location: 'LATAM',
-        url: 'https://acme.wd1.myworkdayjobs.com/job-6',
-      }),
+      makeSibling({ id: 5, provider: 'LinkedIn', location: 'Remote', url: 'https://linkedin.com/jobs/older' }),
+      makeSibling({ id: 6, provider: 'Workday', location: 'LATAM', url: 'https://acme.wd1.myworkdayjobs.com/job-6' }),
     ];
-
     const summary = summarizeSiblings({
       provider: 'FullStack',
+      location: 'São Paulo, Brazil',
+      url: 'https://example.com/jobs/1',
       siblings,
     });
 
@@ -121,70 +114,53 @@ describe('summarizeSiblings', () => {
     assert.equal(summary.otherProviders[0]?.provider, 'LinkedIn');
     assert.equal(summary.otherProviders[0]?.url, 'https://linkedin.com/jobs/newest');
     assert.equal(summary.otherProviders[1]?.provider, 'Workday');
-    assert.equal(
-      summary.otherProviders[1]?.url,
-      'https://acme.wd1.myworkdayjobs.com/job-6'
+    assert.equal(summary.otherProviders[1]?.url, 'https://acme.wd1.myworkdayjobs.com/job-6');
+    assert.deepEqual(
+      summary.providerBreakdown.map(entry => [entry.provider, entry.count]),
+      [
+        ['FullStack', 3],
+        ['LinkedIn', 2],
+        ['Workday', 1],
+      ]
     );
   });
 });
 
 describe('JobSiblingsBar', () => {
   it('renders nothing when detail has zero siblings', () => {
-    const html = renderToStaticMarkup(
-      createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', []) })
-    );
-
+    const html = renderToStaticMarkup(createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', []) }));
     assert.equal(html, '');
   });
 
-  it('renders only the repetition badge for same-provider location duplicates', () => {
+  it('renders location summary and details toggle for same-provider location duplicates', () => {
     const siblings = Array.from({ length: 7 }, (_item, index) =>
-      makeSibling({
-        id: index + 2,
-        provider: 'FullStack',
-        location: `City ${index + 1}`,
-      })
+      makeSibling({ id: index + 2, provider: 'FullStack', location: `City ${index + 1}` })
     );
-    const html = renderToStaticMarkup(
-      createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) })
-    );
+    const html = renderToStaticMarkup(createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) }));
 
-    assert.match(html, /Repeated 8x/);
+    assert.match(html, /8 postings/);
+    assert.match(html, /All on FullStack · 8 locations/);
+    assert.match(html, /aria-expanded="false"/);
+    assert.match(html, /aria-label="Toggle posting details"/);
+    assert.doesNotMatch(html, />Details</);
     assert.doesNotMatch(html, /Also on:/);
-    assert.doesNotMatch(html, /<a /);
     assert.doesNotMatch(html, /City 1/);
   });
 
-  it('renders the repetition badge and one link per distinct other provider', () => {
+  it('renders provider counts and links for distinct other providers', () => {
     const siblings: SiblingJob[] = [
       makeSibling({ id: 2, provider: 'FullStack', location: 'Bogotá' }),
-      makeSibling({
-        id: 3,
-        provider: 'LinkedIn',
-        location: 'São Paulo',
-        url: 'https://linkedin.com/jobs/newest',
-      }),
-      makeSibling({
-        id: 4,
-        provider: 'LinkedIn',
-        location: 'Remote',
-        url: 'https://linkedin.com/jobs/older',
-      }),
-      makeSibling({
-        id: 5,
-        provider: 'Workday',
-        location: 'LATAM',
-        url: 'https://acme.wd1.myworkdayjobs.com/job-5',
-      }),
+      makeSibling({ id: 3, provider: 'LinkedIn', location: 'São Paulo', url: 'https://linkedin.com/jobs/newest' }),
+      makeSibling({ id: 4, provider: 'LinkedIn', location: 'Remote', url: 'https://linkedin.com/jobs/older' }),
+      makeSibling({ id: 5, provider: 'Workday', location: 'LATAM', url: 'https://acme.wd1.myworkdayjobs.com/job-5' }),
     ];
-    const html = renderToStaticMarkup(
-      createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) })
-    );
+    const html = renderToStaticMarkup(createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) }));
 
-    assert.match(html, /Repeated 5x/);
+    assert.match(html, /5 postings/);
     assert.match(html, /Also on:/);
-    assert.match(html, /href="https:\/\/linkedin\.com\/jobs\/newest"[^>]*title="LinkedIn — São Paulo"[^>]*>LinkedIn<\/a>/);
+    assert.match(html, /href="https:\/\/linkedin\.com\/jobs\/newest"[^>]*title="LinkedIn — São Paulo"[^>]*>LinkedIn \(2\)<\/a>/);
     assert.match(html, /href="https:\/\/acme\.wd1\.myworkdayjobs\.com\/job-5"[^>]*title="Workday — LATAM"[^>]*>Workday<\/a>/);
+    assert.match(html, /aria-expanded="false"/);
     assert.doesNotMatch(html, /https:\/\/linkedin\.com\/jobs\/older/);
     assert.doesNotMatch(html, /Bogotá/);
   });
