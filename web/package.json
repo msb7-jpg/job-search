@@ -30,7 +30,9 @@
     "tailwind-merge": "^3.3.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@preact/signals-react-transform": "^0.8.3",
     "@tailwindcss/vite": "^4.1.4",
     "@types/node": "^26.6.10",

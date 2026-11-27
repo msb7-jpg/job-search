@@ -29,3 +29,5 @@ packages/*/node_modules/
 web/dist/
 .fallow/
 web/.fallow/
+web/test-results/
+web/playwright-report/

@@ -2,7 +2,7 @@
 PYTHON := uv run python
 RUFF := uv run ruff
 
-.PHONY: help run all rejudge export-pdf harvest api web dev build-web serve gen-api-types check test test-llm lint format sync clean
+.PHONY: help run all rejudge export-pdf harvest api web dev build-web serve gen-api-types check test test-e2e test-evals test-llm lint format sync clean
 
 help: ## Exibe esta lista de ajuda com todos os comandos disponíveis
 	@echo "======================================================================="
@@ -58,6 +58,12 @@ check: ## Executa todos os gates mecânicos (ruff, hygiene AST, pyright, import-
 
 test: ## Executa a suíte de testes unitários do projeto
 	$(PYTHON) -m unittest discover tests
+
+test-e2e: ## Executa os testes E2E Playwright (Front + Back + SQLite real + Fake LLM)
+	bunx --cwd web playwright test
+
+test-evals: ## Executa a suíte de Evals reais de IA sob demanda (tests/evals/)
+	uv run pytest tests/evals -m eval -v
 
 test-llm: ## Testa o avaliador semântico OpenAI Compatible com vaga de amostra
 	$(PYTHON) -m app.matchers.llm_smoke

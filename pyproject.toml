@@ -80,6 +80,10 @@ max-complexity = 15
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = [
+    "eval: on-demand real LLM evaluation tests (excluded from default pytest & make check)",
+]
+addopts = "-m 'not eval'"
 
 [tool.importlinter]
 root_packages = ["app", "proxy_pool"]

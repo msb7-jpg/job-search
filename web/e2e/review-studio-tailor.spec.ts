@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+import { getRecordedLlmRequests, resetAndSeedE2E } from './helpers';
+
+test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transitions', () => {
+  test('Given a SAVED job, When tailoring via Fake LLM and marking Ready to Apply, Then PDF renders and Tracker updates to READY_TO_APPLY', async ({
+    page,
+    request,
+  }) => {
+    const { job_ids } = await resetAndSeedE2E(request, {
+      jobs: [
+        {
+          title: 'Junior Full-Stack Engineer',
+          company: 'TailorWorks',
+          url: 'https://example.com/jobs/tailor-1',
+          app_status: 'SAVED',
+        },
+      ],
+    });
+    const jobId = job_ids[0];
+
+    await page.goto('/?tab=tracker');
+    await expect(page.getByText('Junior Full-Stack Engineer')).toBeVisible();
+
+    // When: open Review Studio from Tracker card
+    await page.getByRole('button', { name: /^Tailor$/i }).click();
+    await expect(page.getByText('Tailor Studio', { exact: true })).toBeVisible();
+
+    // When: click Generate Tailored Resume (hits real FastAPI -> Fake LLM -> real PDF renderer)
+    const tailorPost = page.waitForResponse(
+      res =>
+        res.url().includes(`/api/jobs/${jobId}/tailor`) &&
+        res.request().method() === 'POST' &&
+        res.status() === 200
+    );
+    await page.getByRole('button', { name: /Generate Tailored Resume/i }).click();
+    await tailorPost;
+
+    // Then: Fake LLM was called once and PDF preview iframe + Re-render + Ready to Apply appear
+    const llmLog = await getRecordedLlmRequests(request);
+    expect(llmLog.count).toBe(1);
+    await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
+    await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
+
+    // When: click Re-render PDF (exercises PATCH /api/jobs/{id}/tailor)
+    const tailorPatch = page.waitForResponse(
+      res =>
+        res.url().includes(`/api/jobs/${jobId}/tailor`) &&
+        res.request().method() === 'PATCH' &&
+        res.status() === 200
+    );
+    await page.getByRole('button', { name: /Re-render PDF/i }).click();
+    await tailorPatch;
+
+    // When: click Ready to Apply (exercises PATCH /api/jobs/{id}/status -> READY_TO_APPLY)
+    const readyPatch = page.waitForResponse(
+      res =>
+        res.url().includes(`/api/jobs/${jobId}/status`) &&
+        res.request().method() === 'PATCH' &&
+        res.status() === 200
+    );
+    await page.getByRole('button', { name: /Ready to Apply/i }).click();
+    await readyPatch;
+
+    // Then: modal closes and job persists in Ready to Apply column across reload
+    await expect(page.getByText('Tailor Studio', { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('Junior Full-Stack Engineer')).toBeVisible();
+    const detailRes = await request.get(`http://127.0.0.1:18000/api/jobs/${jobId}`);
+    const detailJson = (await detailRes.json()) as { application: { status: string } };
+    expect(detailJson.application.status).toBe('READY_TO_APPLY');
+  });
+});
