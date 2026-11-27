@@ -55,8 +55,11 @@ export function IdentitySummaryCard({ draft, onChange }: IdentitySummaryCardProp
         />
       </div>
       <div className="space-y-1">
-        <span className="text-[11px] font-medium text-zinc-500">Default Summary</span>
+        <label htmlFor="default-summary" className="block text-[11px] font-medium text-zinc-500">
+          Default Summary
+        </label>
         <Textarea
+          id="default-summary"
           rows={3}
           value={draft.default_summary}
           onChange={event => onChange({ ...draft, default_summary: event.target.value })}

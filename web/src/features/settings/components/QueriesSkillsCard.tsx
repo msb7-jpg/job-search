@@ -32,10 +32,11 @@ export function QueriesSkillsCard({
   return (
     <>
       <Card className="p-4 space-y-2">
-        <div className="text-xs font-semibold text-zinc-800">
+        <label htmlFor="settings-queries-jobs" className="block text-xs font-semibold text-zinc-800">
           Job Board Queries (LinkedIn / etc., 1 per line)
-        </div>
+        </label>
         <Textarea
+          id="settings-queries-jobs"
           rows={6}
           className="font-mono text-[11px]"
           value={draft.queries_jobs.join('\n')}
@@ -46,10 +47,11 @@ export function QueriesSkillsCard({
       </Card>
 
       <Card className="p-4 space-y-2">
-        <div className="text-xs font-semibold text-zinc-800">
+        <label htmlFor="settings-queries-ats" className="block text-xs font-semibold text-zinc-800">
           ATS Queries (Gupy / etc., 1 per line)
-        </div>
+        </label>
         <Textarea
+          id="settings-queries-ats"
           rows={6}
           className="font-mono text-[11px]"
           value={draft.queries_ats.join('\n')}
@@ -60,10 +62,11 @@ export function QueriesSkillsCard({
       </Card>
 
       <Card className="p-4 space-y-2 lg:col-span-2">
-        <div className="text-xs font-semibold text-zinc-800">
+        <label htmlFor="settings-skills-map" className="block text-xs font-semibold text-zinc-800">
           Skills Normalization Map (JSON)
-        </div>
+        </label>
         <Textarea
+          id="settings-skills-map"
           rows={8}
           className="font-mono text-[11px]"
           value={skillsText}

@@ -78,6 +78,7 @@ export function ExperiencePoolCard({ experiences, onChange }: ExperiencePoolCard
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={`Remove experience ${exp.role || exp.company || expIndex + 1}`}
                   onClick={() => onChange(experiences.filter((_exp, idx) => idx !== expIndex))}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-red-500" />
@@ -92,6 +93,7 @@ export function ExperiencePoolCard({ experiences, onChange }: ExperiencePoolCard
                     {bullet.id}
                   </Badge>
                   <Input
+                    aria-label={`Bullet ${bullet.id}`}
                     value={bullet.text}
                     onChange={event => {
                       const nextBullets = [...exp.bullets];

@@ -162,7 +162,7 @@ export function JobDetailPane({
         )}
 
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Job Description
           </h3>
           <FormattedDescription text={detail.description_md} />

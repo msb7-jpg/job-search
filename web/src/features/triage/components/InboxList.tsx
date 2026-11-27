@@ -63,7 +63,7 @@ export function InboxList({ jobs, isLoading, selectedId, onSelectJob }: InboxLis
                     {score}%
                   </Badge>
                 </div>
-                <div className="mt-2 flex items-center gap-2 text-[11px] text-zinc-400">
+                <div className="mt-2 flex items-center gap-2 text-[11px] text-zinc-500">
                   <span>{job.work_model}</span>
                   <span>•</span>
                   <span>{job.seniority}</span>

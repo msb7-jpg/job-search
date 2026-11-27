@@ -36,10 +36,14 @@ export function QaVaultCard({ qaVault, onChange }: QaVaultCardProps) {
       <div className="space-y-2">
         {Object.entries(qaVault).map(([fieldKey, fieldValue]) => (
           <div key={fieldKey} className="grid grid-cols-12 items-center gap-2">
-            <span className="col-span-5 truncate font-mono text-[11px] text-zinc-500">
+            <label
+              htmlFor={`qa-${fieldKey}`}
+              className="col-span-5 truncate font-mono text-[11px] text-zinc-500"
+            >
               {fieldKey}
-            </span>
+            </label>
             <Input
+              id={`qa-${fieldKey}`}
               className="col-span-7"
               value={fieldValue}
               onChange={event => onChange({ ...qaVault, [fieldKey]: event.target.value })}
