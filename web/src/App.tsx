@@ -104,7 +104,7 @@ export default function App() {
         {renderTabContent(activeTab)}
       </main>
 
-      {studioJobId !== null && <ReviewStudioModal jobId={studioJobId} />}
+      {studioJobId !== null && <ReviewStudioModal key={studioJobId} jobId={studioJobId} />}
       <ToastBanner
         toast={toastSignal.value}
         onDismiss={() => {

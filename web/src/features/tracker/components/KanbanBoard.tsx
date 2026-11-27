@@ -65,14 +65,16 @@ function DraggableJobCard({
     <div
       ref={setNodeRef}
       style={style}
-      {...attributes}
-      {...listeners}
       className={cn(
-        'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-shadow hover:border-emerald-300 cursor-grab active:cursor-grabbing',
+        'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-shadow hover:border-emerald-300',
         isDragging && 'opacity-50 shadow-md'
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div
+        {...attributes}
+        {...listeners}
+        className="flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing"
+      >
         <div className="min-w-0">
           <div className="truncate text-xs font-semibold text-zinc-900">{job.title}</div>
           <div className="truncate text-[11px] text-zinc-500">{job.company}</div>
@@ -109,8 +111,9 @@ function DraggableJobCard({
           href={job.url}
           target="_blank"
           rel="noreferrer"
+          aria-label={`Open ${job.title} posting`}
           onPointerDown={event => event.stopPropagation()}
-          className="text-zinc-400 hover:text-zinc-700"
+          className="text-zinc-500 hover:text-zinc-700"
         >
           <ExternalLink className="h-3 w-3" />
         </a>
@@ -198,9 +201,10 @@ export function KanbanBoard({
     const { active, over } = event;
     if (!over) return;
     const jobId = Number(active.id);
-    const targetStatus = String(over.id) as ApplicationStatus;
+    const colMatch = KANBAN_COLUMNS.find(col => col.id === String(over.id))?.id;
+    const targetStatus = (colMatch ?? jobs.find(item => item.id === Number(over.id))?.application?.status) as ApplicationStatus | undefined;
     const job = jobs.find(item => item.id === jobId);
-    if (!job || job.application?.status === targetStatus) return;
+    if (!job || !targetStatus || job.application?.status === targetStatus) return;
     onMoveStatus(jobId, targetStatus);
   };
 

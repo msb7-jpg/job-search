@@ -58,6 +58,13 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
     }
   };
 
+  const visibleRows = (query.data?.items ?? []).filter(
+    item =>
+      !item.application ||
+      item.application.status === JOB_STATUS.NEW ||
+      item.application.status === JOB_STATUS.IGNORED
+  );
+
   return (
     <Dialog open={runId !== null} onOpenChange={handleOpenChange}>
       <DialogContent className="flex max-h-[85vh] w-full flex-col gap-4 sm:max-w-5xl">
@@ -91,7 +98,7 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
           ) : (
             <DataTable
               columns={columns}
-              data={query.data?.items ?? []}
+              data={visibleRows}
               searchColumn="title"
               searchPlaceholder="Search rejected roles or companies..."
             />

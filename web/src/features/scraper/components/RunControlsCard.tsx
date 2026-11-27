@@ -57,7 +57,7 @@ export function RunControlsCard({
       </div>
 
       <div className="space-y-2">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+        <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
           Providers
         </div>
         <div className="flex flex-wrap gap-2">
@@ -103,7 +103,11 @@ export function RunControlsCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Button variant="primary" disabled={isRunning || isTriggerPending} onClick={onTriggerRun}>
+        <Button
+          variant="primary"
+          disabled={isRunning || isTriggerPending || selectedProviders.length === 0}
+          onClick={onTriggerRun}
+        >
           <Play className="h-3.5 w-3.5" />
           {isRunning ? 'Running...' : 'Run Scrape Now'}
         </Button>

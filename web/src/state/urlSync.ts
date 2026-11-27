@@ -88,9 +88,14 @@ function buildSearchString(state: UrlNavigationState): string {
 /**
  * Synchronizes the browser query string with the current navigation signals without reloading.
  */
-export function syncUrlState(state: UrlNavigationState): void {
+export function syncUrlState(state: UrlNavigationState, pushHistory = true): void {
   if (typeof window === 'undefined') return;
   const nextSearch = buildSearchString(state);
   if (window.location.search === nextSearch) return;
-  window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}${window.location.hash}`);
+  const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+  if (pushHistory) {
+    window.history.pushState(null, '', nextUrl);
+    return;
+  }
+  window.history.replaceState(null, '', nextUrl);
 }

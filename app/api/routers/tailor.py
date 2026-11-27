@@ -91,7 +91,7 @@ def api_tailor_job(
     session.commit()
     session.refresh(row)
 
-    if job_row.application and job_row.application.status in ("NEW", "SAVED"):
+    if job_row.application and job_row.application.status == "SAVED":
         update_application_status(session, job_id=job_id, status="TAILORING")
 
     return TailorResponse(
@@ -113,6 +113,7 @@ def api_update_tailor(
     session: Annotated[Session, Depends(get_db_session)],
 ) -> TailorResponse:
     job_row = session.get(JobRow, job_id)
+
     if job_row is None:
         raise HTTPException(status_code=404, detail="Vaga não encontrada.")
 

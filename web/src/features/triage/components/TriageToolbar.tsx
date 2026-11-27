@@ -1,5 +1,17 @@
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import type { JobSummary } from '@/types';
+
+/** Merges known available providers with loaded job providers and the active filter. */
+export function mergeProviderOptions(
+  available: string[] | undefined,
+  jobs: JobSummary[],
+  activeFilter: string
+): string[] {
+  const merged = new Set([...(available ?? []), ...jobs.map(job => job.provider)]);
+  if (activeFilter) merged.add(activeFilter);
+  return Array.from(merged).sort();
+}
 
 /** Props for the Triage Inbox search and provider filter toolbar. */
 interface TriageToolbarProps {
@@ -38,6 +50,7 @@ export function TriageToolbar({
           />
         </div>
         <select
+          aria-label="Filter by provider"
           value={providerFilter}
           onChange={event => onProviderChange(event.target.value)}
           className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-700 focus:border-emerald-500 focus:outline-none"
@@ -51,7 +64,7 @@ export function TriageToolbar({
         </select>
       </div>
 
-      <div className="hidden items-center gap-3 font-mono text-[11px] text-zinc-400 md:flex">
+      <div className="hidden items-center gap-3 font-mono text-[11px] text-zinc-600 md:flex">
         <span>[←/→] / [J/K] Navigate</span>
         <span>[S] Save</span>
         <span>[T] Tailor</span>

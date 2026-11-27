@@ -223,6 +223,7 @@ export function useReviewStudio(jobId: number) {
     jdPopupOpen: jdPopupOpen.value,
     isGenerating,
     isRerendering: patchMutation.isPending,
+    isMarkingReady: statusMutation.isPending,
     setDiffDraft: (next: TailoredDiff | null) => {
       diffOverride.value = next;
     },

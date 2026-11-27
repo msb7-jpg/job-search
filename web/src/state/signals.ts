@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals-react';
 import { APP_TAB, TOAST_VARIANT } from '@/lib/constants';
+import type { MasterProfile, ParsedResumeResult, UserSearchConfig } from '@/types';
 import { readUrlState, syncUrlState, type TrackerViewMode } from './urlSync';
 
 /** Union of valid top-level navigation tab identifiers. */
@@ -42,24 +43,57 @@ export const sseLogsSignal = signal<string[]>([]);
 /** Transient toast notification shown at the top-right corner. */
 export const toastSignal = signal<ToastPayload | null>(null);
 
-effect(() => {
-  syncUrlState({
-    tab: activeTabSignal.value,
-    selectedJobId: selectedJobIdSignal.value,
-    studioJobId: studioJobIdSignal.value,
-    trackerView: trackerViewSignal.value,
-    historyRunId: selectedHistoryRunIdSignal.value,
+/** Unsaved Settings draft persisted across tab switches. */
+export const settingsDraftSignal = signal<UserSearchConfig | null>(null);
+
+/** Unsaved Settings Skills Map JSON draft persisted across tab switches. */
+export const settingsSkillsTextSignal = signal<string | null>(null);
+
+/** Unsaved Master Profile draft persisted across tab switches. */
+export const profileDraftSignal = signal<MasterProfile | null>(null);
+
+/** Parsed resume preview persisted across tab switches until saved or replaced. */
+export const profileParsedPreviewSignal = signal<ParsedResumeResult | null>(null);
+
+let isApplyingPopState = false;
+let toastTimerId: number | undefined;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    isApplyingPopState = true;
+    const restored = readUrlState();
+    activeTabSignal.value = restored.tab;
+    selectedJobIdSignal.value = restored.selectedJobId;
+    studioJobIdSignal.value = restored.studioJobId;
+    trackerViewSignal.value = restored.trackerView;
+    selectedHistoryRunIdSignal.value = restored.historyRunId;
+    isApplyingPopState = false;
   });
+}
+
+effect(() => {
+  syncUrlState(
+    {
+      tab: activeTabSignal.value,
+      selectedJobId: selectedJobIdSignal.value,
+      studioJobId: studioJobIdSignal.value,
+      trackerView: trackerViewSignal.value,
+      historyRunId: selectedHistoryRunIdSignal.value,
+    },
+    !isApplyingPopState
+  );
 });
 
 /**
  * Displays a transient toast notification for 4.5 seconds.
  */
 export function showToast(message: string, variant: ToastVariant = TOAST_VARIANT.SUCCESS) {
+  if (toastTimerId !== undefined) {
+    window.clearTimeout(toastTimerId);
+  }
   toastSignal.value = { message, variant };
-  window.setTimeout(() => {
-    if (toastSignal.value?.message === message) {
-      toastSignal.value = null;
-    }
+  toastTimerId = window.setTimeout(() => {
+    toastSignal.value = null;
+    toastTimerId = undefined;
   }, 4500);
 }

@@ -76,34 +76,37 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
   const isConnected = useSignal(Boolean(initialApp?.recruiter_connected));
   const outreachDm = useSignal(initialApp?.outreach_dm_md ?? '');
   const copiedRecently = useSignal(false);
+  const draftedInSession = useSignal(false);
 
   const updateRecruiter = useUpdateRecruiter();
   const generateDm = useGenerateOutreachDm();
 
   const handleToggleConnected = () => {
-    const nextConnected = !isConnected.value;
-    isConnected.value = nextConnected;
-    const toastMessage = nextConnected
-      ? 'Marked recruiter as connected'
-      : 'Marked recruiter as not connected';
-    updateRecruiter.mutate(
-      { jobId: job.id, recruiterConnected: nextConnected },
-      {
-        onSuccess: () => showToast(toastMessage),
-        onError: () => {
-          isConnected.value = !nextConnected;
-        },
-      }
-    );
+    isConnected.value = !isConnected.value;
   };
 
   const handleDraftDm = () => {
     generateDm.mutate(job.id, {
       onSuccess: response => {
         outreachDm.value = response.outreach_dm_md;
+        draftedInSession.value = true;
         showToast('Tailored outreach DM drafted');
       },
     });
+  };
+
+  const handleCancel = () => {
+    if (draftedInSession.value) {
+      updateRecruiter.mutate(
+        {
+          jobId: job.id,
+          outreachDmMd: initialApp?.outreach_dm_md ?? '',
+        },
+        { onSettled: onClose }
+      );
+      return;
+    }
+    onClose();
   };
 
   const handleCopyDm = () => {
@@ -133,7 +136,7 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
   };
 
   return (
-    <Dialog open onOpenChange={isOpen => !isOpen && onClose()}>
+    <Dialog open onOpenChange={isOpen => !isOpen && handleCancel()}>
       <DialogContent className="sm:max-w-lg">
         <OutreachModalHeader
           title={job.title}
@@ -162,7 +165,7 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
           />
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" onClick={handleCancel}>
             Cancel
           </Button>
           <Button

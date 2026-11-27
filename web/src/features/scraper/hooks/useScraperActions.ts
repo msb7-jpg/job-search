@@ -25,19 +25,13 @@ function toggleProviderName(current: string[], name: string): string[] {
 /** Hooks the scrape trigger mutation with stream startup and toast feedback. */
 function useTriggerRunMutation(
   onStarted: (runId: string, label: string) => void,
-  selectedProviders: string[],
-  useProxy: boolean,
-  useLlm: boolean
+  getTriggerPayload: () => { providers: string[] | null; use_proxy: boolean; use_llm: boolean }
 ) {
   return useMutation({
     mutationFn: () =>
       apiFetch<{ run_id: string }>('/api/runs/trigger', {
         method: 'POST',
-        body: JSON.stringify({
-          providers: selectedProviders.length > 0 ? selectedProviders : null,
-          use_proxy: useProxy,
-          use_llm: useLlm,
-        }),
+        body: JSON.stringify(getTriggerPayload()),
       }),
     onSuccess: res => onStarted(res.run_id, 'Started scrape run'),
     onError: err =>
@@ -60,13 +54,16 @@ function resolveScraperStatus(
   override: string[] | null,
   availableProviders: string[] | undefined,
   overviewActiveRunId: string | null | undefined,
-  overviewRunning: boolean | undefined
+  overviewRunning: boolean | undefined,
+  finishedRunId: string | null
 ) {
   const activeSignalRunId = activeRunIdSignal.value;
+  const fallbackRunId =
+    overviewActiveRunId && overviewActiveRunId !== finishedRunId ? overviewActiveRunId : null;
   return {
     selectedProviders: override ?? availableProviders ?? [],
-    effectiveActiveRunId: activeSignalRunId ?? overviewActiveRunId ?? null,
-    isRunning: Boolean(overviewRunning || activeSignalRunId),
+    effectiveActiveRunId: activeSignalRunId ?? fallbackRunId,
+    isRunning: Boolean(activeSignalRunId || (overviewRunning && fallbackRunId !== null)),
   };
 }
 
@@ -90,19 +87,24 @@ export function useScraperActions() {
   const useProxy = useSignal(true);
   const useLlm = useSignal(true);
   const auditRunId = useSignal<number | null>(null);
+  const finishedRunId = useSignal<string | null>(null);
 
   const { selectedProviders, effectiveActiveRunId, isRunning } = resolveScraperStatus(
     selectedProvidersOverride.value,
     overview?.available_providers,
     overview?.active_run_id,
-    overview?.is_running
+    overview?.is_running,
+    finishedRunId.value
   );
-  useRunStream(effectiveActiveRunId);
+  useRunStream(effectiveActiveRunId, runId => {
+    finishedRunId.value = runId;
+  });
 
   const historyRunId = selectedHistoryRunIdSignal.value;
   const historyLogsQuery = useQuery(runQueries.logs(historyRunId));
 
   const startStream = (runId: string, label: string) => {
+    finishedRunId.value = null;
     selectedHistoryRunIdSignal.value = null;
     sseLogsSignal.value = [`${label} ${runId}...`];
     activeRunIdSignal.value = runId;
@@ -110,12 +112,14 @@ export function useScraperActions() {
     queryClient.invalidateQueries({ queryKey: runKeys.overview() });
   };
 
-  const triggerMutation = useTriggerRunMutation(
-    startStream,
-    selectedProviders,
-    useProxy.value,
-    useLlm.value
-  );
+  const triggerMutation = useTriggerRunMutation(startStream, () => {
+    const currentProviders = selectedProvidersOverride.value ?? overview?.available_providers ?? [];
+    return {
+      providers: currentProviders.length > 0 ? currentProviders : null,
+      use_proxy: useProxy.value,
+      use_llm: useLlm.value,
+    };
+  });
   const rejudgeMutation = useRejudgeRunMutation(startStream);
   const deleteRunMutation = useDeleteRun();
 

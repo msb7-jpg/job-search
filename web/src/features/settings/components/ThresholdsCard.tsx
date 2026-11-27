@@ -10,6 +10,13 @@ interface ThresholdsCardProps {
   onChange: (next: UserSearchConfig) => void;
 }
 
+/** Clamps a numeric input value into `[min, max]`, falling back to `fallback` on `NaN`. */
+function clampNumber(rawValue: string, min: number, max: number, fallback: number): number {
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(parsed)));
+}
+
 /**
  * Form card for editing seniority, remote-only, minimum match threshold, and max years experience.
  */
@@ -39,7 +46,15 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
             max={100}
             value={draft.threshold_minimo_match}
             onChange={event =>
-              onChange({ ...draft, threshold_minimo_match: Number(event.target.value) })
+              onChange({
+                ...draft,
+                threshold_minimo_match: clampNumber(
+                  event.target.value,
+                  0,
+                  100,
+                  draft.threshold_minimo_match
+                ),
+              })
             }
           />
         </label>
@@ -51,7 +66,15 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
             max={20}
             value={draft.max_anos_experiencia}
             onChange={event =>
-              onChange({ ...draft, max_anos_experiencia: Number(event.target.value) })
+              onChange({
+                ...draft,
+                max_anos_experiencia: clampNumber(
+                  event.target.value,
+                  0,
+                  20,
+                  draft.max_anos_experiencia
+                ),
+              })
             }
           />
         </label>

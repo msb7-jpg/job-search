@@ -8,6 +8,8 @@ interface UseTriageKeyboardParams {
   selectedJobId: number | null;
   /** External posting URL of the selected job. */
   selectedJobUrl: string | undefined;
+  /** Whether the Ignored tab is currently active (disables the `X` ignore shortcut). */
+  isIgnoredTab?: boolean;
   /** Callback to move selection up (`-1`) or down (`+1`). */
   onMoveSelection: (delta: number) => void;
   /** Callback to save or ignore the currently selected job. */
@@ -54,7 +56,12 @@ export function resolveTriageKeyAction(
     [KEY_NAME.PREV, () => handlers.onMoveSelection(-1)],
     [KEY_NAME.ARROW_LEFT, () => handlers.onMoveSelection(-1)],
     [KEY_NAME.SAVE, () => handlers.onStatusAction(JOB_STATUS.SAVED)],
-    [KEY_NAME.IGNORE, () => handlers.onStatusAction(JOB_STATUS.IGNORED)],
+    [
+      KEY_NAME.IGNORE,
+      () => {
+        if (!handlers.isIgnoredTab) handlers.onStatusAction(JOB_STATUS.IGNORED);
+      },
+    ],
     [
       KEY_NAME.TAILOR,
       () => {
@@ -78,6 +85,7 @@ export function resolveTriageKeyAction(
 export function useTriageKeyboard({
   selectedJobId,
   selectedJobUrl,
+  isIgnoredTab = false,
   onMoveSelection,
   onStatusAction,
 }: UseTriageKeyboardParams) {
@@ -91,6 +99,7 @@ export function useTriageKeyboard({
       {
         selectedJobId,
         selectedJobUrl,
+        isIgnoredTab,
         onMoveSelection,
         onStatusAction,
         onOpenStudio: jobId => {

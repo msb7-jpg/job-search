@@ -16,6 +16,8 @@ interface ReviewStudioHeaderProps {
   isGenerating: boolean;
   /** Whether the PDF re-render request is running. */
   isRerendering: boolean;
+  /** Whether the Ready to Apply status transition is in flight. */
+  isMarkingReady: boolean;
   /** Opens the on-demand Job Description popup. */
   onOpenJdPopup: () => void;
   /** Toggles cover letter generation. */
@@ -40,6 +42,7 @@ export function ReviewStudioHeader({
   includeCoverLetter,
   isGenerating,
   isRerendering,
+  isMarkingReady,
   onOpenJdPopup,
   onToggleCoverLetter,
   onGenerate,
@@ -84,9 +87,9 @@ export function ReviewStudioHeader({
               <RefreshCw className="h-3.5 w-3.5" />
               Re-render PDF
             </Button>
-            <Button variant="default" size="sm" onClick={onMarkReady}>
+            <Button variant="default" size="sm" onClick={onMarkReady} disabled={isMarkingReady}>
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              Ready to Apply
+              {isMarkingReady ? 'Saving...' : 'Ready to Apply'}
             </Button>
           </>
         )}

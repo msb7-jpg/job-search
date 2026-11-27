@@ -50,6 +50,7 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             includeCoverLetter={studio.includeCoverLetter}
             isGenerating={studio.isGenerating}
             isRerendering={studio.isRerendering}
+            isMarkingReady={studio.isMarkingReady}
             onOpenJdPopup={() => studio.setJdPopupOpen(true)}
             onToggleCoverLetter={studio.setIncludeCoverLetter}
             onGenerate={studio.handleGenerate}

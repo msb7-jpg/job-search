@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { jobKeys, runKeys } from '@/api/queries';
 import { SSE_EVENT_TYPE } from '@/lib/constants';
@@ -8,13 +8,17 @@ import { activeRunIdSignal, sseLogsSignal } from '@/state/signals';
  * Subscribes to the FastAPI SSE log stream for an active background run,
  * replaying buffered lines on reconnect after page reloads.
  */
-export function useRunStream(activeRunId: string | null) {
+export function useRunStream(activeRunId: string | null, onDone?: (runId: string) => void) {
   const queryClient = useQueryClient();
+  const onDoneRef = useRef(onDone);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     if (!activeRunId) return;
 
-    sseLogsSignal.value = [];
     const eventSource = new EventSource(`/api/runs/${activeRunId}/stream`);
     eventSource.onmessage = event => {
       try {
@@ -24,6 +28,7 @@ export function useRunStream(activeRunId: string | null) {
         } else if (parsed.type === SSE_EVENT_TYPE.DONE) {
           eventSource.close();
           activeRunIdSignal.value = null;
+          onDoneRef.current?.(activeRunId);
           queryClient.invalidateQueries({ queryKey: runKeys.overview() });
           queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
         }

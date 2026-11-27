@@ -34,6 +34,9 @@ export function useUpdateJobStatus() {
         queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
       ]);
     },
+    onError: err => {
+      showToast(err instanceof Error ? err.message : 'Failed to update job status', TOAST_VARIANT.ERROR);
+    },
   });
 }
 
@@ -64,6 +67,9 @@ export function useBlacklistCompany() {
         queryClient.invalidateQueries({ queryKey: configKeys.all }),
         queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
       ]);
+    },
+    onError: err => {
+      showToast(err instanceof Error ? err.message : 'Failed to blacklist company', TOAST_VARIANT.ERROR);
     },
   });
 }
@@ -180,6 +186,9 @@ export function usePatchTailor() {
     onSuccess: async (_data, vars) => {
       showToast('PDF re-rendered');
       await queryClient.invalidateQueries({ queryKey: jobKeys.detail(vars.jobId) });
+    },
+    onError: err => {
+      showToast(err instanceof Error ? err.message : 'Failed to re-render PDF', TOAST_VARIANT.ERROR);
     },
   });
 }
