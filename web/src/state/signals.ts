@@ -15,6 +15,10 @@ export interface ToastPayload {
   message: string;
   /** Visual variant controlling color and icon. */
   variant: ToastVariant;
+  /** Optional label for an inline undo action button. */
+  undoLabel?: string;
+  /** Optional callback invoked when the user clicks Undo. */
+  onUndo?: () => void;
 }
 
 const initialUrlState = readUrlState();
@@ -45,9 +49,6 @@ export const toastSignal = signal<ToastPayload | null>(null);
 
 /** Unsaved Settings draft persisted across tab switches. */
 export const settingsDraftSignal = signal<UserSearchConfig | null>(null);
-
-/** Unsaved Settings Skills Map JSON draft persisted across tab switches. */
-export const settingsSkillsTextSignal = signal<string | null>(null);
 
 /** Unsaved Master Profile draft persisted across tab switches. */
 export const profileDraftSignal = signal<MasterProfile | null>(null);
@@ -84,14 +85,31 @@ effect(() => {
   );
 });
 
+/** Optional action configuration for a transient toast notification. */
+export interface ToastOptions {
+  /** Label for an inline undo button (defaults to `Undo`). */
+  undoLabel?: string;
+  /** Callback invoked when the user clicks the undo button. */
+  onUndo?: () => void;
+}
+
 /**
  * Displays a transient toast notification for 4.5 seconds.
  */
-export function showToast(message: string, variant: ToastVariant = TOAST_VARIANT.SUCCESS) {
+export function showToast(
+  message: string,
+  variant: ToastVariant = TOAST_VARIANT.SUCCESS,
+  options?: ToastOptions
+) {
   if (toastTimerId !== undefined) {
     window.clearTimeout(toastTimerId);
   }
-  toastSignal.value = { message, variant };
+  toastSignal.value = {
+    message,
+    variant,
+    undoLabel: options?.undoLabel,
+    onUndo: options?.onUndo,
+  };
   toastTimerId = window.setTimeout(() => {
     toastSignal.value = null;
     toastTimerId = undefined;

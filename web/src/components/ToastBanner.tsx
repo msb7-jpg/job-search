@@ -33,6 +33,18 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
       )}
       <span className="leading-relaxed">{toast.message}</span>
+      {toast.onUndo && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.onUndo?.();
+            onDismiss();
+          }}
+          className="ml-1 shrink-0 rounded border border-emerald-400/70 bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+        >
+          {toast.undoLabel ?? 'Undo'}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}
