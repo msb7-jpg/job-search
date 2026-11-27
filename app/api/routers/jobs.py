@@ -19,6 +19,7 @@ from app.db import (
     JobRow,
     get_job_detail,
     get_latest_tailored_resume,
+    get_tailored_job_ids,
     list_jobs,
     update_application_status,
 )
@@ -27,7 +28,7 @@ from app.tailor.models import TailoredDiff
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 
-def _serialize_job_summary(row: JobRow) -> JobSummarySchema:
+def _serialize_job_summary(row: JobRow, *, has_tailored_resume: bool = False) -> JobSummarySchema:
     evaluation_schema = None
     if row.evaluation is not None:
         ev = row.evaluation
@@ -72,6 +73,7 @@ def _serialize_job_summary(row: JobRow) -> JobSummarySchema:
         last_seen_at=row.last_seen_at,
         evaluation=evaluation_schema,
         application=application_schema,
+        has_tailored_resume=has_tailored_resume,
     )
 
 
@@ -100,8 +102,9 @@ def api_list_jobs(
         limit=limit,
         offset=offset,
     )
+    tailored_ids = get_tailored_job_ids(session, [row.id for row in rows])
     return JobListResponse(
-        items=[_serialize_job_summary(row) for row in rows],
+        items=[_serialize_job_summary(row, has_tailored_resume=row.id in tailored_ids) for row in rows],
         total=total,
         limit=limit,
         offset=offset,
@@ -114,8 +117,8 @@ def api_get_job(job_id: int, session: Annotated[Session, Depends(get_db_session)
     if row is None:
         raise HTTPException(status_code=404, detail="Vaga não encontrada.")
 
-    summary = _serialize_job_summary(row)
     latest_tailored = get_latest_tailored_resume(session, job_id)
+    summary = _serialize_job_summary(row, has_tailored_resume=latest_tailored is not None)
     tailored_schema = None
     if latest_tailored is not None:
         raw_diff = json.loads(latest_tailored.diff_json or "{}")

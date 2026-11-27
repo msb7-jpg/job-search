@@ -50,6 +50,7 @@ class JobSummarySchema(BaseModel):
     last_seen_at: datetime
     evaluation: JobEvaluationSchema | None = None
     application: ApplicationSchema | None = None
+    has_tailored_resume: bool = False
 
 
 class TailoredResumeSummarySchema(BaseModel):

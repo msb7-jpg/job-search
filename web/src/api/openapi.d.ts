@@ -598,6 +598,11 @@ export interface components {
             last_seen_at: string;
             evaluation?: components["schemas"]["JobEvaluationSchema"] | null;
             application?: components["schemas"]["ApplicationSchema"] | null;
+            /**
+             * Has Tailored Resume
+             * @default false
+             */
+            has_tailored_resume: boolean;
             /** Description Md */
             description_md: string;
             /** Siblings */
@@ -672,6 +677,11 @@ export interface components {
             last_seen_at: string;
             evaluation?: components["schemas"]["JobEvaluationSchema"] | null;
             application?: components["schemas"]["ApplicationSchema"] | null;
+            /**
+             * Has Tailored Resume
+             * @default false
+             */
+            has_tailored_resume: boolean;
         };
         /** LanguageEntry */
         LanguageEntry: {

@@ -625,3 +625,11 @@ def get_latest_tailored_resume(session: Session, job_id: int) -> TailoredResumeR
     """Retorna o currículo adaptado mais recente para uma vaga, se existir."""
     stmt = select(TailoredResumeRow).where(TailoredResumeRow.job_id == job_id).order_by(desc(TailoredResumeRow.id)).limit(1)
     return session.scalar(stmt)
+
+
+def get_tailored_job_ids(session: Session, job_ids: list[int]) -> set[int]:
+    """Retorna o conjunto de `job_id` que possuem ao menos um currículo adaptado."""
+    if not job_ids:
+        return set()
+    stmt = select(TailoredResumeRow.job_id).where(TailoredResumeRow.job_id.in_(job_ids)).distinct()
+    return set(session.scalars(stmt))
