@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals-react';
 import { useQuery } from '@tanstack/react-query';
 import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries } from '@/api/queries';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTable } from '@/components/DataTable';
 import {
   Dialog,
@@ -28,6 +29,7 @@ interface RunAuditLogDialogProps {
  */
 export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
   const layerFilter = useSignal('');
+  const pendingBlacklistCompany = useSignal<string | null>(null);
   const listOptions = jobQueries.list({
     scrape_run_id: runId ?? undefined,
     llm_status: `${LLM_STATUS.REJECTED},${LLM_STATUS.SKIPPED}`,
@@ -48,7 +50,9 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
         { jobId, status: JOB_STATUS.SAVED },
         { onSuccess: () => showToast('Job rescued to Saved') }
       ),
-    companyName => blacklistMutation.mutate({ companyName })
+    companyName => {
+      pendingBlacklistCompany.value = companyName;
+    }
   );
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -75,8 +79,7 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
                 Run #{runId} — Rejection Audit Log
               </DialogTitle>
               <DialogDescription className="mt-1 text-xs text-zinc-500">
-                Inspect Layer 1 heuristics and Layer 2 LLM rejections from this scrape run. Rescue
-                false negatives in 1 click.
+                Inspect filtered and AI-rejected jobs from this scrape run. Rescue false negatives in 1 click.
               </DialogDescription>
             </div>
             <Input
@@ -105,6 +108,21 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
           )}
         </div>
       </DialogContent>
+
+      <ConfirmDialog
+        open={pendingBlacklistCompany.value !== null}
+        title={`Blacklist "${pendingBlacklistCompany.value ?? ''}"?`}
+        description="All existing jobs from this company will be ignored and future scrapes will skip it."
+        confirmLabel="Blacklist Company"
+        onCancel={() => {
+          pendingBlacklistCompany.value = null;
+        }}
+        onConfirm={() => {
+          const company = pendingBlacklistCompany.value;
+          pendingBlacklistCompany.value = null;
+          if (company) blacklistMutation.mutate({ companyName: company });
+        }}
+      />
     </Dialog>
   );
 }

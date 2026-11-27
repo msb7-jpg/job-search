@@ -40,16 +40,15 @@ export function ScraperControlPage() {
         <RunControlsCard
           availableProviders={scraper.overview?.available_providers ?? []}
           selectedProviders={scraper.selectedProviders}
+          activeConfig={scraper.activeConfig}
           useProxy={scraper.useProxy}
           useLlm={scraper.useLlm}
           isRunning={scraper.isRunning}
           isTriggerPending={scraper.isTriggerPending}
-          pendingLlmCount={pendingCount}
           onToggleProvider={scraper.toggleProvider}
           onToggleProxy={scraper.setUseProxy}
           onToggleLlm={scraper.setUseLlm}
           onTriggerRun={scraper.triggerRun}
-          onTriggerRejudge={scraper.triggerRejudge}
         />
         <LiveLogConsole
           logs={scraper.consoleLogs}

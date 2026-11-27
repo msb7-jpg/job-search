@@ -2,7 +2,7 @@ import { useSignal } from '@preact/signals-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
 import { useDeleteRun } from '@/api/mutations';
-import { runKeys, runQueries } from '@/api/queries';
+import { configQueries, runKeys, runQueries } from '@/api/queries';
 import { TOAST_VARIANT } from '@/lib/constants';
 import {
   activeRunIdSignal,
@@ -82,6 +82,7 @@ function resolveConsoleLogs(historyRunId: number | null, historyLogs: string[] |
 export function useScraperActions() {
   const queryClient = useQueryClient();
   const overview = useQuery(runQueries.overview()).data;
+  const activeConfig = useQuery(configQueries.get()).data;
 
   const selectedProvidersOverride = useSignal<string[] | null>(null);
   const useProxy = useSignal(true);
@@ -138,6 +139,7 @@ export function useScraperActions() {
 
   return {
     overview,
+    activeConfig,
     selectedProviders,
     useProxy: useProxy.value,
     useLlm: useLlm.value,
