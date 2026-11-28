@@ -1,17 +1,20 @@
-import json
+import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings as default_settings
-from app.core.logging import logger
+from app.core.logging import log_context, logger, redact_sensitive_text, run_id_var, timed_stage
 from app.core.user_config import load_search_config
 from app.db import (
     JobRow,
     KnownEvaluatedJobs,
     ScrapeRunRow,
+    complete_scrape_run,
     deduplicate_job_items,
+    fail_scrape_run,
     get_jobs_for_pdf,
     get_pending_llm_jobs,
     init_db,
@@ -21,13 +24,11 @@ from app.db import (
 )
 from app.exporters.pdf_exporter import gerar_relatorio_qualificadas_pdf, gerar_relatorio_rejeitadas_pdf
 from app.matchers.llm_matcher import filtrar_vagas_com_llm_em_lote
-from app.matchers.resume_matcher import avaliar_compatibilidade, gerar_diagnostico_descarte_keywords
-from app.models.enums import SeniorityEnum, WorkModelEnum
+from app.matchers.resume_matcher import aplicar_camada_1
 from app.models.job import JobItem
 from app.profiles.base import Profile
 from app.profiles.predefined import DEFAULT_PROFILE
 from app.providers import ProviderContext, ProviderRegistry
-from app.shared.classifiers import avaliar_pre_filtro_job_bruto, classificar_modelo_trabalho, classificar_senioridade
 from proxy_pool import rotator
 
 
@@ -80,80 +81,6 @@ def _coletar_vagas_concorrente(
     return jobs_coletados, nomes_provedores, erros
 
 
-def _aplicar_camada_1(
-    pares: list[tuple[JobRow, JobItem]],
-    settings: Settings,
-    profile: Profile,
-    blacklisted_companies: list[str] | None = None,
-) -> tuple[list[tuple[JobRow, JobItem]], list[tuple[JobRow, JobItem]]]:
-    """Aplica pré-filtro heurístico, senioridade, modalidade e score de keywords."""
-    threshold = settings.threshold_minimo_match
-    aprovados: list[tuple[JobRow, JobItem]] = []
-    rejeitados: list[tuple[JobRow, JobItem]] = []
-
-    for row, job_item in pares:
-        if job_item.camada_descarte or job_item.motivo_descarte:
-            rejeitados.append((row, job_item))
-            continue
-
-        aprovado_pre, motivo_pre = avaliar_pre_filtro_job_bruto(
-            titulo=job_item.titulo,
-            localizacao=job_item.localizacao,
-            apenas_remoto=settings.apenas_remoto,
-            senioridade_filtro=settings.senioridade_filtro,
-            empresa=job_item.empresa,
-            descricao=job_item.descricao_completa or job_item.descricao_resumida,
-            blacklisted_companies=blacklisted_companies,
-        )
-        if not aprovado_pre:
-            job_item.camada_descarte = "Camada 1 - Pré-Filtro Heurístico"
-            job_item.motivo_descarte = f"Descarte no pré-filtro inicial: {motivo_pre}."
-            rejeitados.append((row, job_item))
-            continue
-
-        texto_descricao = job_item.descricao_completa or job_item.descricao_resumida
-        if texto_descricao:
-            job_item.senioridade = classificar_senioridade(
-                titulo=job_item.titulo,
-                descricao=texto_descricao,
-                padrao_junior=False,
-            )
-            job_item.modelo_trabalho = classificar_modelo_trabalho(
-                titulo=job_item.titulo,
-                localizacao=job_item.localizacao,
-                descricao=texto_descricao,
-                padrao_remoto=(job_item.modelo_trabalho == WorkModelEnum.REMOTO),
-            )
-
-        if settings.senioridade_filtro == "JUNIOR" and job_item.senioridade in (SeniorityEnum.SENIOR, SeniorityEnum.PLENO):
-            job_item.camada_descarte = "Camada 1 - Heurística de Senioridade"
-            job_item.motivo_descarte = (
-                f"Senioridade classificada como {job_item.senioridade.value} (excede o limite de Júnior/Entry-Level)."
-            )
-            rejeitados.append((row, job_item))
-            continue
-
-        if settings.apenas_remoto and job_item.modelo_trabalho != WorkModelEnum.REMOTO:
-            job_item.camada_descarte = "Camada 1 - Heurística de Local/Modelo"
-            job_item.motivo_descarte = f"Modelo de trabalho classificado como {job_item.modelo_trabalho.value} (não é 100% remoto viável)."
-            rejeitados.append((row, job_item))
-            continue
-
-        job_item.match_curriculo = avaliar_compatibilidade(job_item, perfil=profile)
-        if job_item.match_curriculo.score_maximo >= threshold:
-            aprovados.append((row, job_item))
-        else:
-            job_item.camada_descarte = "Camada 1 - Score de Keywords"
-            job_item.motivo_descarte = gerar_diagnostico_descarte_keywords(
-                item=job_item,
-                match_curriculo=job_item.match_curriculo,
-                threshold=threshold,
-            )
-            rejeitados.append((row, job_item))
-
-    return aprovados, rejeitados
-
-
 def _avaliar_e_persistir(
     session: Session,
     pares: list[tuple[JobRow, JobItem]],
@@ -163,7 +90,7 @@ def _avaliar_e_persistir(
     blacklisted_companies: list[str] | None = None,
 ) -> tuple[int, int, int]:
     """Executa Camada 1 + Camada 2 (LLM) e persiste os resultados no SQLite."""
-    aprovados_c1, rejeitados_c1 = _aplicar_camada_1(pares, settings, profile, blacklisted_companies=blacklisted_companies)
+    aprovados_c1, rejeitados_c1 = aplicar_camada_1(pares, settings, profile, blacklisted_companies=blacklisted_companies)
 
     for row, item in rejeitados_c1:
         save_evaluation(session, row, item, llm_status="SKIPPED")
@@ -218,21 +145,28 @@ def rejudge_pending_jobs(
     effective_settings = user_config.apply_to_settings(settings)
     effective_profile = profile or user_config.to_profile()
 
-    engine = init_db(effective_settings.database_path)
-    with Session(engine) as session:
-        pendentes = get_pending_llm_jobs(session)
-        if not pendentes:
-            logger.info("✅ Nenhuma vaga com avaliação LLM pendente no banco.")
-            return 0, 0, 0
+    with log_context(run_id=run_id_var.get() or "rejudge", stage="rejudge"):
+        started = time.perf_counter()
+        engine = init_db(effective_settings.database_path)
+        with Session(engine) as session:
+            pendentes = get_pending_llm_jobs(session)
+            if not pendentes:
+                logger.info("✅ Nenhuma vaga com avaliação LLM pendente no banco.")
+                return 0, 0, 0
 
-        logger.info(f"🔄 Reavaliando {len(pendentes)} vagas pendentes...")
-        aprovadas, rejeitadas, ainda_pendentes = _avaliar_e_persistir(
-            session, pendentes, effective_settings, effective_profile, "Rejudge Pendentes", user_config.blacklisted_companies
+            logger.info(f"🔄 Reavaliando {len(pendentes)} vagas pendentes...")
+            aprovadas, rejeitadas, ainda_pendentes = _avaliar_e_persistir(
+                session, pendentes, effective_settings, effective_profile, "Rejudge Pendentes", user_config.blacklisted_companies
+            )
+
+        if not skip_pdf:
+            export_pdfs_from_db(effective_settings)
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        logger.info(
+            f"Rejudge finalizado (aprovadas={aprovadas}, rejeitadas={rejeitadas}, pendentes={ainda_pendentes})",
+            extra={"event": "pipeline_rejudge", "duration_ms": duration_ms, "status": "ok"},
         )
-
-    if not skip_pdf:
-        export_pdfs_from_db(effective_settings)
-    return aprovadas, rejeitadas, ainda_pendentes
+        return aprovadas, rejeitadas, ainda_pendentes
 
 
 def run_pipeline(
@@ -248,51 +182,62 @@ def run_pipeline(
     effective_profile = profile or (user_config.to_profile() if user_config else DEFAULT_PROFILE)
     blacklisted = user_config.blacklisted_companies if user_config else None
 
+    pipeline_started = time.perf_counter()
     engine = init_db(effective_settings.database_path)
-    _inicializar_proxy_pool(effective_settings)
 
     with Session(engine) as session:
         run_row = ScrapeRunRow(started_at=datetime.now(UTC), status="RUNNING")
         session.add(run_row)
         session.commit()
 
-        try:
-            known_evaluated = load_evaluated_job_keys(session)
-            jobs_coletados, nomes_provedores, erros = _coletar_vagas_concorrente(
-                effective_settings, effective_profile, providers_filter, known_evaluated
-            )
-            upsert_result = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
-            novas_count = len(upsert_result.newly_inserted)
-            requeued_count, puladas_count = len(upsert_result.requeued_existing), len(upsert_result.already_evaluated)
+        with log_context(run_id=run_id_var.get() or f"cli-{run_row.id}"):
+            with timed_stage("proxy_init"):
+                _inicializar_proxy_pool(effective_settings)
+            try:
+                known_evaluated = load_evaluated_job_keys(session)
+                with timed_stage("provider_fetch"):
+                    jobs_coletados, nomes_provedores, erros = _coletar_vagas_concorrente(
+                        effective_settings, effective_profile, providers_filter, known_evaluated
+                    )
+                with timed_stage("sqlite_upsert"):
+                    upsert_result = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
+                    novas_count = len(upsert_result.newly_inserted)
+                    requeued_count, puladas_count = len(upsert_result.requeued_existing), len(upsert_result.already_evaluated)
+                    logger.info(
+                        f"🗄️ [SQLITE] {novas_count} novas | {requeued_count} existentes sem avaliação/pendentes | {puladas_count} já avaliadas (puladas)."
+                    )
+                with timed_stage("evaluation"):
+                    aprovadas, rejeitadas, pendentes = _avaliar_e_persistir(
+                        session, upsert_result.to_evaluate, effective_settings, effective_profile, "Pipeline Unificado", blacklisted
+                    )
+                complete_scrape_run(
+                    session,
+                    run_row,
+                    providers=nomes_provedores,
+                    total_fetched=len(jobs_coletados),
+                    total_new=novas_count,
+                    total_approved=aprovadas,
+                    total_rejected=rejeitadas,
+                    error_log=redact_sensitive_text("\n".join(erros)),
+                )
+            except Exception:
+                fail_scrape_run(session, run_row, redact_sensitive_text(traceback.format_exc()))
+                raise
+            if not skip_pdf:
+                with timed_stage("pdf_export"):
+                    export_pdfs_from_db(effective_settings)
+            total_ms = round((time.perf_counter() - pipeline_started) * 1000, 2)
             logger.info(
-                f"🗄️ [SQLITE] {novas_count} novas | {requeued_count} existentes sem avaliação/pendentes | {puladas_count} já avaliadas (puladas)."
+                f"✨ Pipeline finalizado! Aprovadas: {aprovadas} | Rejeitadas: {rejeitadas} | Pendentes: {pendentes}",
+                extra={"event": "pipeline_complete", "duration_ms": total_ms, "status": "COMPLETED"},
             )
-
-            aprovadas, rejeitadas, pendentes = _avaliar_e_persistir(
-                session, upsert_result.to_evaluate, effective_settings, effective_profile, "Pipeline Unificado", blacklisted
-            )
-
-            run_row.finished_at, run_row.status = datetime.now(UTC), "COMPLETED"
-            run_row.providers_json = json.dumps(nomes_provedores, ensure_ascii=False)
-            run_row.total_fetched, run_row.total_new = len(jobs_coletados), novas_count
-            run_row.total_approved, run_row.total_rejected = aprovadas, rejeitadas
-            run_row.error_log = "\n".join(erros)
-            session.commit()
-        except Exception as erro:
-            run_row.finished_at, run_row.status, run_row.error_log = datetime.now(UTC), "FAILED", str(erro)
-            session.commit()
-            raise
-
-    if not skip_pdf:
-        export_pdfs_from_db(effective_settings)
-    logger.info(f"✨ Pipeline finalizado! Aprovadas: {aprovadas} | Rejeitadas: {rejeitadas} | Pendentes: {pendentes}")
-    return {
-        "fetched": len(jobs_coletados),
-        "new": novas_count,
-        "requeued_existing": requeued_count,
-        "new_or_pending": len(upsert_result.to_evaluate),
-        "skipped_existing": puladas_count,
-        "approved": aprovadas,
-        "rejected": rejeitadas,
-        "pending_llm": pendentes,
-    }
+            return {
+                "fetched": len(jobs_coletados),
+                "new": novas_count,
+                "requeued_existing": requeued_count,
+                "new_or_pending": len(upsert_result.to_evaluate),
+                "skipped_existing": puladas_count,
+                "approved": aprovadas,
+                "rejected": rejeitadas,
+                "pending_llm": pendentes,
+            }

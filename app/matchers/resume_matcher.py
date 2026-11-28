@@ -1,9 +1,11 @@
 import re
 
-from app.models.enums import MatchLevelEnum
+from app.core.config import Settings
+from app.models.enums import MatchLevelEnum, SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.models.match import ProfileMatch, ResumeMatch
 from app.profiles.base import Profile
+from app.shared.classifiers import avaliar_pre_filtro_job_bruto, classificar_modelo_trabalho, classificar_senioridade
 
 
 def calcular_nivel_match(score: int) -> MatchLevelEnum:
@@ -122,3 +124,77 @@ def gerar_diagnostico_descarte_keywords(
         partes.append(f"Foco técnico da vaga identificado em outra stack: {', '.join(sorted(concorrentes_detectadas))}.")
 
     return " ".join(partes)
+
+
+def aplicar_camada_1[RowT](
+    pares: list[tuple[RowT, JobItem]],
+    settings: Settings,
+    profile: Profile,
+    blacklisted_companies: list[str] | None = None,
+) -> tuple[list[tuple[RowT, JobItem]], list[tuple[RowT, JobItem]]]:
+    """Aplica pré-filtro heurístico, senioridade, modalidade e score de keywords."""
+    threshold = settings.threshold_minimo_match
+    aprovados: list[tuple[RowT, JobItem]] = []
+    rejeitados: list[tuple[RowT, JobItem]] = []
+
+    for row, job_item in pares:
+        if job_item.camada_descarte or job_item.motivo_descarte:
+            rejeitados.append((row, job_item))
+            continue
+
+        aprovado_pre, motivo_pre = avaliar_pre_filtro_job_bruto(
+            titulo=job_item.titulo,
+            localizacao=job_item.localizacao,
+            apenas_remoto=settings.apenas_remoto,
+            senioridade_filtro=settings.senioridade_filtro,
+            empresa=job_item.empresa,
+            descricao=job_item.descricao_completa or job_item.descricao_resumida,
+            blacklisted_companies=blacklisted_companies,
+        )
+        if not aprovado_pre:
+            job_item.camada_descarte = "Camada 1 - Pré-Filtro Heurístico"
+            job_item.motivo_descarte = f"Descarte no pré-filtro inicial: {motivo_pre}."
+            rejeitados.append((row, job_item))
+            continue
+
+        texto_descricao = job_item.descricao_completa or job_item.descricao_resumida
+        if texto_descricao:
+            job_item.senioridade = classificar_senioridade(
+                titulo=job_item.titulo,
+                descricao=texto_descricao,
+                padrao_junior=False,
+            )
+            job_item.modelo_trabalho = classificar_modelo_trabalho(
+                titulo=job_item.titulo,
+                localizacao=job_item.localizacao,
+                descricao=texto_descricao,
+                padrao_remoto=(job_item.modelo_trabalho == WorkModelEnum.REMOTO),
+            )
+
+        if settings.senioridade_filtro == "JUNIOR" and job_item.senioridade in (SeniorityEnum.SENIOR, SeniorityEnum.PLENO):
+            job_item.camada_descarte = "Camada 1 - Heurística de Senioridade"
+            job_item.motivo_descarte = (
+                f"Senioridade classificada como {job_item.senioridade.value} (excede o limite de Júnior/Entry-Level)."
+            )
+            rejeitados.append((row, job_item))
+            continue
+
+        if settings.apenas_remoto and job_item.modelo_trabalho != WorkModelEnum.REMOTO:
+            job_item.camada_descarte = "Camada 1 - Heurística de Local/Modelo"
+            job_item.motivo_descarte = f"Modelo de trabalho classificado como {job_item.modelo_trabalho.value} (não é 100% remoto viável)."
+            rejeitados.append((row, job_item))
+            continue
+
+        job_item.match_curriculo = avaliar_compatibilidade(job_item, perfil=profile)
+        if job_item.match_curriculo.score_maximo >= threshold:
+            aprovados.append((row, job_item))
+        else:
+            job_item.camada_descarte = "Camada 1 - Score de Keywords"
+            job_item.motivo_descarte = gerar_diagnostico_descarte_keywords(
+                item=job_item,
+                match_curriculo=job_item.match_curriculo,
+                threshold=threshold,
+            )
+            rejeitados.append((row, job_item))
+
+    return aprovados, rejeitados

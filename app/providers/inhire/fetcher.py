@@ -47,7 +47,8 @@ def _verificar_recencia(
         data_publicacao = datetime.fromisoformat(data_limpa)
         agora = datetime.now(UTC)
         dias_diferenca = (agora - data_publicacao).total_seconds() / 86400.0
-    except Exception:
+    except (ValueError, TypeError) as exc:
+        logger.debug(f"[INHIRE] Failed to parse posted date '{data_iso}': {type(exc).__name__}")
         return True
     else:
         return dias_diferenca <= dias_limite
@@ -60,7 +61,8 @@ def _formatar_data_postagem(data_iso: str | None) -> str:
         data_limpa = data_iso.replace("Z", "+00:00")
         data_obj = datetime.fromisoformat(data_limpa)
         return data_obj.strftime("%d/%m/%Y")
-    except Exception:
+    except (ValueError, TypeError) as exc:
+        logger.debug(f"[INHIRE] Failed to format posted date '{data_iso}': {type(exc).__name__}")
         return data_iso[:10] if len(data_iso) >= 10 else "Recente"
 
 
@@ -174,7 +176,8 @@ def _consultar_tenant_inhire(
             )
             if item_aprovado:
                 vagas_aprovadas.append(item_aprovado)
-    except Exception:
+    except Exception as exc:
+        logger.warning(f"⚠️ [INHIRE] Falha ao consultar tenant '{slug}': {type(exc).__name__}")
         return []
     else:
         return vagas_aprovadas

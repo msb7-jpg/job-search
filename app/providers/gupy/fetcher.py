@@ -32,7 +32,8 @@ def _verificar_recencia(
         data_publicacao = datetime.fromisoformat(data_limpa)
         agora = datetime.now(UTC)
         dias_diferenca = (agora - data_publicacao).total_seconds() / 86400.0
-    except Exception:
+    except (ValueError, TypeError) as exc:
+        logger.debug(f"[GUPY] Failed to parse posted date '{data_iso}': {type(exc).__name__}")
         return True
     else:
         return dias_diferenca <= dias_limite
@@ -45,7 +46,8 @@ def _formatar_data_postagem(data_iso: str | None) -> str:
         data_limpa = data_iso.replace("Z", "+00:00")
         data_obj = datetime.fromisoformat(data_limpa)
         return data_obj.strftime("%d/%m/%Y")
-    except Exception:
+    except (ValueError, TypeError) as exc:
+        logger.debug(f"[GUPY] Failed to format posted date '{data_iso}': {type(exc).__name__}")
         return data_iso[:10] if len(data_iso) >= 10 else "Recente"
 
 

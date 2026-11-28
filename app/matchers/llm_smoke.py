@@ -1,6 +1,7 @@
 import time
 
 from app.core.config import Settings
+from app.core.logging import logger
 from app.llm.client import check_llm_health
 from app.matchers.llm_matcher import (
     avaliar_vaga_com_llm,
@@ -12,18 +13,14 @@ from app.models.job import JobItem
 def executar_teste_llm() -> None:
     """Função standalone para testar conexão e avaliação com o endpoint configurado."""
     cfg = Settings()
-    print("=" * 80)
-    print("🧠 TESTE DE CONEXÃO E AVALIAÇÃO COM LLM JUDGE (OPENAI-COMPATIBLE)")
-    print(f"🔗 Endpoint Base URL: {cfg.llm_base_url}")
-    print(f"🤖 Modelo Configurado: {cfg.llm_model_name}")
-    print("=" * 80)
+    logger.info(f"Iniciando smoke test LLM Judge (base_url={cfg.llm_base_url}, model={cfg.llm_model_name})")
 
     ativo, modelo_detectado = check_llm_health(cfg.llm_base_url, cfg.llm_api_key, timeout=4)
     if not ativo:
-        print(f"❌ Erro: O servidor em {cfg.llm_base_url} não respondeu ao endpoint /models.")
+        logger.error(f"Servidor LLM em {cfg.llm_base_url} não respondeu ao endpoint /models.")
         return
 
-    print(f"✅ Conexão bem-sucedida! Servidor ativo (Modelo detectado: {modelo_detectado}).")
+    logger.info(f"Conexão LLM bem-sucedida (modelo detectado: {modelo_detectado}).")
 
     vaga_teste = JobItem(
         job_id="test_001",
@@ -38,9 +35,7 @@ def executar_teste_llm() -> None:
     )
 
     curriculo = carregar_texto_curriculo(cfg.caminho_curriculo_md)
-    print("\n🔍 Avaliando vaga de teste:")
-    print(f"   Título: {vaga_teste.titulo} ({vaga_teste.empresa})")
-    print("\n⏳ Enviando requisição para o LLM Judge...")
+    logger.info(f"Avaliando vaga de teste: {vaga_teste.titulo} ({vaga_teste.empresa})")
 
     inicio = time.perf_counter()
     resultado = avaliar_vaga_com_llm(
@@ -52,13 +47,13 @@ def executar_teste_llm() -> None:
         max_anos_experiencia=cfg.max_anos_experiencia,
         timeout=cfg.llm_timeout,
     )
-    tempo_total = time.perf_counter() - inicio
+    duration_ms = round((time.perf_counter() - inicio) * 1000, 2)
 
-    print("=" * 80)
-    print(f"📊 Aprovado: {'✅ SIM' if resultado.aprovado else '❌ NÃO'} | Score: {resultado.score_llm}/100")
-    print(f"   Nível: {resultado.nivel_detectado} | Justificativa: {resultado.justificativa}")
-    print(f"   Tempo de Resposta: {tempo_total:.2f}s")
-    print("=" * 80)
+    logger.info(
+        f"Resultado smoke test: aprovado={resultado.aprovado} score={resultado.score_llm}/100 "
+        f"nivel={resultado.nivel_detectado} status={resultado.status}",
+        extra={"event": "llm_smoke", "duration_ms": duration_ms, "status": resultado.status},
+    )
 
 
 if __name__ == "__main__":

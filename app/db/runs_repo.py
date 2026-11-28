@@ -1,5 +1,7 @@
 """Scrape run history, deletion, log persistence, and pending-job counts."""
 
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import desc, func, select
@@ -84,3 +86,30 @@ def count_pending_llm_jobs(session: Session) -> int:
     """Count jobs awaiting LLM evaluation (PENDING)."""
     stmt = select(func.count(JobEvaluationRow.id)).where(JobEvaluationRow.llm_status == "PENDING")
     return int(session.scalar(stmt) or 0)
+
+
+def complete_scrape_run(
+    session: Session,
+    run_row: ScrapeRunRow,
+    *,
+    providers: list[str],
+    total_fetched: int,
+    total_new: int,
+    total_approved: int,
+    total_rejected: int,
+    error_log: str,
+) -> None:
+    """Mark a ScrapeRunRow as COMPLETED with summary counters and commit."""
+    run_row.finished_at, run_row.status = datetime.now(UTC), "COMPLETED"
+    run_row.providers_json = json.dumps(providers, ensure_ascii=False)
+    run_row.total_fetched, run_row.total_new = total_fetched, total_new
+    run_row.total_approved, run_row.total_rejected = total_approved, total_rejected
+    run_row.error_log = error_log
+    session.commit()
+
+
+def fail_scrape_run(session: Session, run_row: ScrapeRunRow, error_log: str) -> None:
+    """Mark a ScrapeRunRow as FAILED with redacted error context and commit."""
+    run_row.finished_at, run_row.status = datetime.now(UTC), "FAILED"
+    run_row.error_log = error_log
+    session.commit()

@@ -1,12 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-import requests
 from tqdm import tqdm
 
 from app.core.config import Settings
 from app.core.logging import logger
-from app.llm.client import build_llm_headers, check_llm_health, extract_json_payload
+from app.llm.client import check_llm_health, extract_json_payload, post_chat_completion
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation
 from app.models.profile import DEFAULT_MASTER_PROFILE_PATH, load_master_profile
@@ -106,45 +105,48 @@ def avaliar_vaga_com_llm(
         "response_format": {"type": "json_object"},
     }
 
-    url_chat = f"{base_url.rstrip('/')}/chat/completions"
-    headers = build_llm_headers(api_key)
-
     try:
-        resposta = requests.post(url_chat, headers=headers, json=payload, timeout=timeout)
-        if resposta.status_code == 200:
-            dados_resp = resposta.json()
-            conteudo = dados_resp.get("choices", [{}])[0].get("message", {}).get("content", "")
-            json_extraido = extract_json_payload(conteudo)
-            if json_extraido:
-                aprovado_bool = bool(json_extraido.get("aprovado", False))
-                remoto_bool = bool(json_extraido.get("remoto_viavel_brasil", True))
-                anos_exigidos = json_extraido.get("anos_experiencia_exigidos")
-                anos_int = int(anos_exigidos) if isinstance(anos_exigidos, int | float) else None
-
-                # Trava de segurança determinística sobre o output do LLM
-                if not remoto_bool:
-                    aprovado_bool = False
-                if anos_int is not None and anos_int > max_anos_experiencia:
-                    aprovado_bool = False
-
-                nivel_str = str(json_extraido.get("nivel_detectado") or "Não Identificado")
-                if any(termo in nivel_str.lower() for termo in ["pleno", "sênior", "senior", "lider", "líder"]):
-                    aprovado_bool = False
-
-                score_val = int(json_extraido.get("score_llm", 75 if aprovado_bool else 25))
-                score_val = max(0, min(100, score_val))
-
-                return LlmEvaluation(
-                    aprovado=aprovado_bool,
-                    score_llm=score_val,
-                    nivel_detectado=nivel_str,
-                    anos_experiencia_exigidos=anos_int,
-                    remoto_viavel_brasil=remoto_bool,
-                    justificativa=str(json_extraido.get("justificativa") or ""),
-                    status="APPROVED" if aprovado_bool else "REJECTED",
-                )
+        conteudo = post_chat_completion(
+            base_url=base_url,
+            api_key=api_key,
+            payload=payload,
+            timeout=timeout,
+        )
     except Exception as erro:
-        logger.warning(f"⚠️ [LLM-JUDGE] Erro ao avaliar vaga '{vaga.titulo}': {erro}")
+        logger.warning(f"⚠️ [LLM-JUDGE] Erro ao avaliar vaga '{vaga.titulo}': {type(erro).__name__}: {erro}")
+        conteudo = ""
+
+    if conteudo:
+        json_extraido = extract_json_payload(conteudo)
+        if json_extraido:
+            aprovado_bool = bool(json_extraido.get("aprovado", False))
+            remoto_bool = bool(json_extraido.get("remoto_viavel_brasil", True))
+            anos_exigidos = json_extraido.get("anos_experiencia_exigidos")
+            anos_int = int(anos_exigidos) if isinstance(anos_exigidos, int | float) else None
+
+            # Trava de segurança determinística sobre o output do LLM
+            if not remoto_bool:
+                aprovado_bool = False
+            if anos_int is not None and anos_int > max_anos_experiencia:
+                aprovado_bool = False
+
+            nivel_str = str(json_extraido.get("nivel_detectado") or "Não Identificado")
+            if any(termo in nivel_str.lower() for termo in ["pleno", "sênior", "senior", "lider", "líder"]):
+                aprovado_bool = False
+
+            score_val = int(json_extraido.get("score_llm", 75 if aprovado_bool else 25))
+            score_val = max(0, min(100, score_val))
+
+            return LlmEvaluation(
+                aprovado=aprovado_bool,
+                score_llm=score_val,
+                nivel_detectado=nivel_str,
+                anos_experiencia_exigidos=anos_int,
+                remoto_viavel_brasil=remoto_bool,
+                justificativa=str(json_extraido.get("justificativa") or ""),
+                status="APPROVED" if aprovado_bool else "REJECTED",
+            )
+        logger.warning(f"⚠️ [LLM-JUDGE] Resposta JSON inválida ou vazia para '{vaga.titulo}' (len={len(conteudo)}).")
 
     return LlmEvaluation(
         aprovado=False,
