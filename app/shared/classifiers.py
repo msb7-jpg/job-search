@@ -150,29 +150,29 @@ def pre_filtrar_post_bruto(
     return True
 
 
+def _classify_title_seniority(titulo_minusculo: str) -> SeniorityEnum | None:
+    if any(palavra_chave in titulo_minusculo for palavra_chave in ["estágio", "estagio", "intern", "trainee"]):
+        return SeniorityEnum.ESTAGIO
+    if PADRAO_SENIORIDADE_BLOQUEADA_TITULO.search(titulo_minusculo):
+        if re.search(r"\b(?:pleno|pl|middle|mid-level|ii|engineer\s+2|developer\s+2|desenvolvedor\s+2)\b", titulo_minusculo):
+            return SeniorityEnum.PLENO
+        return SeniorityEnum.SENIOR
+    if re.search(r"\b(?:júnior|junior|jr|entry\s+level|nivel\s+1|nível\s+1|desenvolvedor\s+1|associate)\b", titulo_minusculo):
+        return SeniorityEnum.JUNIOR
+    return None
+
+
 def classificar_senioridade(titulo: str, descricao: str, padrao_junior: bool) -> SeniorityEnum:
-    titulo_minusculo = titulo.lower()
-    descricao_minusculo = descricao.lower()
+    title_match = _classify_title_seniority(titulo.lower())
+    if title_match is not None:
+        return title_match
 
     # Remover falsos positivos onde vaga Sênior/Pleno menciona mentoria a juniores
     descricao_sem_mentoria = re.sub(
         r"\b(?:mentor(?:ing|ar)?|orientar|apoiar|coach(?:ing)?)\s+(?:desenvolvedores\s+|engenheiros\s+)?(?:júnior|junior|juniores|jr)\b",
         "",
-        descricao_minusculo,
+        descricao.lower(),
     )
-
-    if any(palavra_chave in titulo_minusculo for palavra_chave in ["estágio", "estagio", "intern", "trainee"]):
-        return SeniorityEnum.ESTAGIO
-
-    if PADRAO_SENIORIDADE_BLOQUEADA_TITULO.search(titulo_minusculo):
-        if re.search(r"\b(?:pleno|pl|middle|mid-level|ii|engineer\s+2|developer\s+2|desenvolvedor\s+2)\b", titulo_minusculo):
-            return SeniorityEnum.PLENO
-        return SeniorityEnum.SENIOR
-
-    if re.search(r"\b(?:júnior|junior|jr|entry\s+level|nivel\s+1|nível\s+1|desenvolvedor\s+1|associate)\b", titulo_minusculo):
-        return SeniorityEnum.JUNIOR
-
-    # Avaliar descrição: checar exigências de Pleno/Sênior ANTES de assumir Júnior
     correspondencia_anos = PADRAO_ANOS_EXPERIENCIA_ALTA.search(descricao_sem_mentoria)
     if correspondencia_anos:
         anos_str = correspondencia_anos.group(1) or correspondencia_anos.group(2)
@@ -210,20 +210,18 @@ def classificar_senioridade(titulo: str, descricao: str, padrao_junior: bool) ->
     if any(palavra_chave in descricao_sem_mentoria for palavra_chave in indicadores_pleno_desc):
         return SeniorityEnum.PLENO
 
-    if any(
-        palavra_chave in descricao_sem_mentoria
-        for palavra_chave in [
-            "nível júnior",
-            "nivel junior",
-            "vaga júnior",
-            "vaga junior",
-            "perfil júnior",
-            "entry-level",
-            "entry level",
-            "sem experiência prévia",
-            "recém-formado",
-        ]
-    ):
+    junior_indicators = [
+        "nível júnior",
+        "nivel junior",
+        "vaga júnior",
+        "vaga junior",
+        "perfil júnior",
+        "entry-level",
+        "entry level",
+        "sem experiência prévia",
+        "recém-formado",
+    ]
+    if any(palavra_chave in descricao_sem_mentoria for palavra_chave in junior_indicators):
         return SeniorityEnum.JUNIOR
 
     return SeniorityEnum.JUNIOR if padrao_junior else SeniorityEnum.NAO_ESPECIFICADO

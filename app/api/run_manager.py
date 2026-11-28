@@ -1,3 +1,4 @@
+import contextlib
 import logging
 import queue
 import threading
@@ -19,11 +20,9 @@ class _QueueLogHandler(logging.Handler):
         self.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-7s | %(message)s", datefmt="%H:%M:%S"))
 
     def emit(self, record: logging.LogRecord) -> None:
-        try:
+        with contextlib.suppress(queue.Full):
             msg = self.format(record)
             self.target_queue.put_nowait(msg)
-        except Exception:
-            pass
 
 
 @dataclass
@@ -77,6 +76,41 @@ class BackgroundRunManager:
         thread.start()
         return run_id
 
+    def _pump_log_queue(
+        self,
+        run_id: str,
+        log_queue: queue.Queue[str | None],
+        stop_pump: threading.Event,
+    ) -> None:
+        while not stop_pump.is_set() or not log_queue.empty():
+            try:
+                line = log_queue.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            with self._lock:
+                state = self._runs[run_id]
+                state.logs.append(line)
+                for sub in state.subscribers:
+                    sub.put_nowait(line)
+
+    def _finalize_run(self, run_id: str, final_status: str, db_path: Path | None) -> None:
+        with self._lock:
+            state = self._runs[run_id]
+            state.status = final_status
+            logs_snapshot = "\n".join(state.logs)
+            for sub in state.subscribers:
+                sub.put_nowait(None)
+            if self._active_run_id == run_id:
+                self._active_run_id = None
+
+        if db_path is not None and state.kind == "scrape" and logs_snapshot:
+            try:
+                save_latest_scrape_run_logs(db_path, logs_snapshot)
+            except Exception:
+                app_logger.exception(f"Falha ao persistir logs do scrape ({run_id})")
+
     def _execute(self, run_id: str, target_fn: Callable[[], object], db_path: Path | None) -> None:
         proxy_logger = logging.getLogger("proxy_pool")
         log_queue: queue.Queue[str | None] = queue.Queue()
@@ -85,22 +119,7 @@ class BackgroundRunManager:
         proxy_logger.addHandler(handler)
 
         stop_pump = threading.Event()
-
-        def _pump_logs() -> None:
-            while not stop_pump.is_set() or not log_queue.empty():
-                try:
-                    line = log_queue.get(timeout=0.1)
-                except queue.Empty:
-                    continue
-                if line is None:
-                    break
-                with self._lock:
-                    state = self._runs[run_id]
-                    state.logs.append(line)
-                    for sub in state.subscribers:
-                        sub.put_nowait(line)
-
-        pump_thread = threading.Thread(target=_pump_logs, daemon=True)
+        pump_thread = threading.Thread(target=self._pump_log_queue, args=(run_id, log_queue, stop_pump), daemon=True)
         pump_thread.start()
 
         final_status = "COMPLETED"
@@ -115,21 +134,7 @@ class BackgroundRunManager:
             pump_thread.join(timeout=2.0)
             app_logger.removeHandler(handler)
             proxy_logger.removeHandler(handler)
-
-            with self._lock:
-                state = self._runs[run_id]
-                state.status = final_status
-                logs_snapshot = "\n".join(state.logs)
-                for sub in state.subscribers:
-                    sub.put_nowait(None)
-                if self._active_run_id == run_id:
-                    self._active_run_id = None
-
-            if db_path is not None and state.kind == "scrape" and logs_snapshot:
-                try:
-                    save_latest_scrape_run_logs(db_path, logs_snapshot)
-                except Exception:
-                    app_logger.exception(f"Falha ao persistir logs do scrape ({run_id})")
+            self._finalize_run(run_id, final_status, db_path)
 
     def subscribe(self, run_id: str) -> tuple[list[str], queue.Queue[str | None], bool] | None:
         """Retorna (logs_existentes, fila_live, ja_finalizado) ou None se run_id não existir."""

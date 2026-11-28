@@ -88,8 +88,8 @@ def _validar_slug_tenant(slug: str, timeout: int) -> dict[str, str | int] | None
                 "tenantName": tenant_nome.strip(),
                 "jobsCount": jobs_count,
             }
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug(f"[HARVESTER] Slug '{slug}' validation failed: {exc}")
     return None
 
 
@@ -107,8 +107,8 @@ def colher_e_validar_novos_tenants(
             with open(arquivo_destino, encoding="utf-8") as arquivo:
                 tenants_existentes = json.load(arquivo)
                 slugs_existentes = {str(item["slug"]).lower() for item in tenants_existentes if "slug" in item}
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug(f"[HARVESTER] Could not read existing tenants file: {exc}")
 
     logger.info(f"📁 [HARVESTER] Tenants já conhecidos no arquivo: {len(slugs_existentes)}")
 
@@ -129,8 +129,8 @@ def colher_e_validar_novos_tenants(
                     resultado = futuro.result()
                     if resultado:
                         novos_confirmados.append(resultado)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug(f"[HARVESTER] Tenant future failed: {exc}")
                 finally:
                     barra.update(1)
 

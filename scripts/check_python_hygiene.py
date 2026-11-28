@@ -1,32 +1,61 @@
-"""Deterministic AST & line-count hygiene gate for Python files."""
+"""Deterministic AST, structural-budget, and line-count hygiene gate for Python files."""
 
 import ast
 import sys
 from pathlib import Path
 
 MAX_FILE_LINES = 300
-EXCLUDED_LINE_LIMIT_FILES = {
-    Path("app/db.py"),
-    Path("app/exporters/pdf_exporter.py"),
-    Path("proxy_pool/rotator.py"),
-}
+MAX_PUBLIC_METHODS = 15
+MAX_STATEMENTS_PER_FUNC = 50
 TARGET_DIRS = ("app", "proxy_pool", "tests", "scripts")
+STRUCTURAL_BUDGET_DIRS = ("app", "proxy_pool")
 
 
-class _SingleLetterVisitor(ast.NodeVisitor):
-    def __init__(self) -> None:
+class _HygieneVisitor(ast.NodeVisitor):
+    """AST visitor enforcing single-letter var ban, method/statement budgets, and private import ban."""
+
+    def __init__(self, *, rel_path: Path, enforce_budgets: bool) -> None:
+        self.rel_path = rel_path
+        self.enforce_budgets = enforce_budgets
         self.violations: list[tuple[int, str]] = []
+        self._package_prefix = rel_path.parts[:2] if len(rel_path.parts) >= 2 else rel_path.parts
 
     def _check_name(self, name: str, lineno: int) -> None:
         if len(name) == 1 and name.isalpha():
-            self.violations.append((lineno, name))
+            self.violations.append((lineno, f"single-letter variable '{name}' is forbidden"))
 
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+    def _check_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         self._check_arguments(node.args)
+        if self.enforce_budgets:
+            stmt_count = sum(1 for child in ast.walk(node) if isinstance(child, ast.stmt))
+            if stmt_count > MAX_STATEMENTS_PER_FUNC:
+                self.violations.append((node.lineno, f"function '{node.name}' has {stmt_count} statements (max {MAX_STATEMENTS_PER_FUNC})"))
         self.generic_visit(node)
 
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._check_function(node)
+
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        self._check_arguments(node.args)
+        self._check_function(node)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        if self.enforce_budgets:
+            public_methods = [
+                item for item in node.body if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef) and not item.name.startswith("_")
+            ]
+            if len(public_methods) > MAX_PUBLIC_METHODS:
+                self.violations.append(
+                    (node.lineno, f"class '{node.name}' has {len(public_methods)} public methods (max {MAX_PUBLIC_METHODS})")
+                )
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if self.enforce_budgets and node.module and node.module.startswith(("app.", "proxy_pool.")):
+            imported_prefix = tuple(node.module.split(".")[:2])
+            if imported_prefix != self._package_prefix:
+                for alias in node.names:
+                    if alias.name.startswith("_") and not alias.name.startswith("__"):
+                        self.violations.append((node.lineno, f"cross-module private import '{node.module}.{alias.name}' is forbidden"))
         self.generic_visit(node)
 
     def _check_arguments(self, args: ast.arguments) -> None:
@@ -61,26 +90,27 @@ def main() -> int:
         base = root / folder
         if not base.exists():
             continue
+        enforce_budgets = folder in STRUCTURAL_BUDGET_DIRS
         for py_file in sorted(base.rglob("*.py")):
             rel = py_file.relative_to(root)
             source = py_file.read_text(encoding="utf-8")
             line_count = len(source.splitlines())
 
-            if rel not in EXCLUDED_LINE_LIMIT_FILES and line_count > MAX_FILE_LINES:
+            if line_count > MAX_FILE_LINES:
                 errors.append(f"{rel}: {line_count} lines exceeds max {MAX_FILE_LINES} lines (god-file ban)")
 
             tree = ast.parse(source, filename=str(rel))
-            visitor = _SingleLetterVisitor()
+            visitor = _HygieneVisitor(rel_path=rel, enforce_budgets=enforce_budgets)
             visitor.visit(tree)
-            for lineno, ident in visitor.violations:
-                errors.append(f"{rel}:{lineno}: single-letter variable '{ident}' is forbidden")
+            for lineno, message in visitor.violations:
+                errors.append(f"{rel}:{lineno}: {message}")
 
     if errors:
         for err in errors:
             print(err, file=sys.stderr)
         return 1
 
-    print("Python hygiene check passed (0 single-letter vars, 0 oversized files).")
+    print("Python hygiene check passed (0 single-letter vars, 0 oversized files, 0 structural violations).")
     return 0
 
 

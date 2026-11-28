@@ -47,11 +47,9 @@ select = [
 ]
 
 ignore = [
-    "PLR0911", # Allow multiple return statements in complex classification logic
-    "PLR0913", # Allow functions with multiple configuration parameters
-    "PLR0917", # Allow multiple positional parameters in helper functions
+    "PLR0913", # Allow FastAPI Query(...) & multi-param builders (capped via hygiene gate)
+    "PLR0917", # Allow positional parameters in helper functions
     "PLR2004", # Allow literal numeric comparisons in thresholds
-    "S110",    # Allow silent exception handling in network fallback loops
     "E501",    # Line length warning (handled by formatter or multi-line strings)
 ]
 
@@ -75,7 +73,7 @@ include = ["app", "proxy_pool", "scripts"]
 typeCheckingMode = "standard"
 
 [tool.ruff.lint.mccabe]
-max-complexity = 15
+max-complexity = 10
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -95,13 +93,16 @@ source_modules = ["proxy_pool"]
 forbidden_modules = ["app"]
 
 [[tool.importlinter.contracts]]
-name = "app.db must not depend on api or tailor"
-type = "forbidden"
-source_modules = ["app.db"]
-forbidden_modules = ["app.api", "app.tailor"]
-
-[[tool.importlinter.contracts]]
-name = "app.providers must not depend on api or tailor"
-type = "forbidden"
-source_modules = ["app.providers"]
-forbidden_modules = ["app.api", "app.tailor"]
+name = "Layered modular monolith architecture"
+type = "layers"
+layers = [
+    "app.api | app.main",
+    "app.pipeline",
+    "app.matchers | app.tailor | app.outreach | app.exporters",
+    "app.providers",
+    "app.db | app.llm",
+    "app.core",
+    "app.shared",
+    "app.models",
+    "app.profiles",
+]

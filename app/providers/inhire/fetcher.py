@@ -94,15 +94,12 @@ def _avaliar_vaga_tenant(
     senioridade_filtro: str,
 ) -> dict[str, str] | None:
     status_vaga = str(vaga.get("status") or "").lower()
-    if status_vaga and status_vaga != "published":
-        return None
-
     titulo_vaga = (vaga.get("displayName") or "").strip()
-    if not titulo_vaga:
+    job_id = str(vaga.get("jobId") or "")
+    if (status_vaga and status_vaga != "published") or not titulo_vaga or not job_id:
         return None
 
-    titulo_minusculo = titulo_vaga.lower()
-    if not any(termo in titulo_minusculo for termo in termos_cargo_inhire):
+    if not any(termo in titulo_vaga.lower() for termo in termos_cargo_inhire):
         return None
 
     localizacao = vaga.get("location") or "Brasil"
@@ -125,10 +122,6 @@ def _avaliar_vaga_tenant(
         modelo_trabalho = WorkModelEnum.PRESENCIAL
 
     if apenas_remoto and modelo_trabalho != WorkModelEnum.REMOTO:
-        return None
-
-    job_id = str(vaga.get("jobId") or "")
-    if not job_id:
         return None
 
     slug_titulo = slugificar_titulo(titulo_vaga)
@@ -214,8 +207,8 @@ def enriquecer_vaga_inhire(
                 descricao_limpa = _limpar_html_descricao(descricao_bruta)
                 vaga.descricao_completa = descricao_limpa
                 vaga.descricao_resumida = descricao_limpa[:300]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug(f"[INHIRE] Failed to enrich job {vaga.job_id}: {exc}")
 
     return vaga
 
@@ -253,8 +246,8 @@ def buscar_vagas_candidatas_inhire(
                     resultado = futuro.result()
                     if resultado:
                         vagas_candidatas.extend(resultado)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug(f"[INHIRE] Tenant query failed: {exc}")
                 finally:
                     barra_progresso.update(1)
 

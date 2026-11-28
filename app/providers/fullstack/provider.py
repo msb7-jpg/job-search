@@ -166,6 +166,6 @@ class FullStackProvider(JobProviderStrategy):
                     texto_completo = "\n\n".join(partes_texto)
                     job.descricao_completa = texto_completo
                     job.descricao_resumida = texto_completo[:300]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug(f"[FULLSTACK] Failed to enrich job {job.job_id}: {exc}")
         return job
