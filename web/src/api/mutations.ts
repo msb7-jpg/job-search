@@ -7,7 +7,6 @@ import type {
   ApplicationStatus,
   DeleteRunResponse,
   MasterProfile,
-  ParsedResumeResult,
   TailoredDiff,
   TailorResponse,
   UserSearchConfig,
@@ -114,56 +113,6 @@ export function useUpdateProfile() {
     },
     onError: err => {
       showToast(err instanceof Error ? err.message : 'Failed to save profile', TOAST_VARIANT.ERROR);
-    },
-  });
-}
-
-/**
- * Sends an uploaded resume file or raw text to the LLM parser endpoint.
- */
-export function useParseResume() {
-  return useMutation({
-    mutationFn: ({ file, rawText }: { file?: File; rawText?: string }) => {
-      const form = new FormData();
-      if (file) form.append('file', file);
-      if (rawText) form.append('raw_text', rawText);
-      return apiFetch<ParsedResumeResult>('/api/profile/parse', {
-        method: 'POST',
-        body: form,
-      });
-    },
-  });
-}
-
-/**
- * Generates a constrained `TailoredDiff` and ATS PDF for a job.
- */
-export function useTailorJob() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({
-      jobId,
-      includeCoverLetter = false,
-      templateId,
-    }: {
-      jobId: number;
-      includeCoverLetter?: boolean;
-      templateId?: string;
-    }) =>
-      apiFetch<TailorResponse>(`/api/jobs/${jobId}/tailor`, {
-        method: 'POST',
-        body: JSON.stringify({
-          include_cover_letter: includeCoverLetter,
-          template_id: templateId ?? null,
-        }),
-      }),
-    onSuccess: async (_data, vars) => {
-      showToast('Resume tailored & PDF generated');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: jobKeys.detail(vars.jobId) }),
-        queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
-      ]);
     },
   });
 }

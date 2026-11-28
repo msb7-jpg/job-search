@@ -1,6 +1,5 @@
 import { useSignal } from '@preact/signals-react';
 import { Sparkles } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { JobDetail } from '@/types';
@@ -13,8 +12,6 @@ import { SidebarJobDescription } from './SidebarJobDescription';
 interface AtsScoreSidebarProps {
   /** Deterministic ATS score breakdown, or `null` prior to generation. */
   breakdown: AtsScoreBreakdown | null;
-  /** Honest missing keywords reported by the LLM. */
-  missingKeywords: string[];
   /** Full job detail payload for the inline Job Description tab. */
   detail: JobDetail | undefined;
 }
@@ -22,7 +19,7 @@ interface AtsScoreSidebarProps {
 /**
  * Left-hand sidebar presenting ATS match scores, honest gaps, and an inline Job Description tab.
  */
-export function AtsScoreSidebar({ breakdown, missingKeywords, detail }: AtsScoreSidebarProps) {
+export function AtsScoreSidebar({ breakdown, detail }: AtsScoreSidebarProps) {
   const expandedSectionKey = useSignal<string | null>(null);
   const activeTab = useSignal<'ats' | 'jd'>('ats');
 
@@ -83,21 +80,6 @@ export function AtsScoreSidebar({ breakdown, missingKeywords, detail }: AtsScore
                 Generate a tailored resume to inspect overall ATS score and section-by-section coverage.
               </p>
             </Card>
-          )}
-
-          {missingKeywords.length > 0 && (
-            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-              <div className="text-[11px] font-semibold text-amber-900">
-                Honest Missing Keywords (not faked)
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {missingKeywords.map(keyword => (
-                  <Badge key={keyword} variant="amber" className="text-[10px]">
-                    {keyword}
-                  </Badge>
-                ))}
-              </div>
-            </div>
           )}
         </>
       )}

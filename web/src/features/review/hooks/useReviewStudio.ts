@@ -1,46 +1,24 @@
-import { useEffect } from 'react';
 import { useSignal } from '@preact/signals-react';
-import { useQuery } from '@tanstack/react-query';
-import { usePatchTailor, useTailorJob, useUpdateJobStatus } from '@/api/mutations';
-import { configQueries, jobQueries, profileQueries, tailorQueries } from '@/api/queries';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePatchTailor, useUpdateJobStatus } from '@/api/mutations';
+import { configQueries, jobKeys, jobQueries, profileQueries, tailorQueries } from '@/api/queries';
+import { readSseStream } from '@/api/sse';
 import { DEFAULT_RESUME_TEMPLATE_ID, JOB_STATUS, TOAST_VARIANT } from '@/lib/constants';
 import { showToast, studioJobIdSignal } from '@/state/signals';
-import type { JobDetail, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
+import type {
+  JobDetail,
+  MasterProfile,
+  TailoredDiff,
+  TailorResponse,
+  VerificationWarning,
+} from '@/types';
 import { buildBulletLabels } from '../bulletDiff';
 import {
   buildOriginalBulletMap,
   extractAtsBreakdown,
+  type TailorProgressStep,
 } from '../types';
-import { buildTailoringSteps } from './tailorSteps';
-
-const STEP_STAGE_DELAYS_MS = [650, 2100, 4200] as const;
-
-/**
- * Advances the reactive step index while the tailoring mutation is in flight.
- */
-function useTailoringStepIndex(isGenerating: boolean): number {
-  const activeStepIndex = useSignal(0);
-
-  useEffect(() => {
-    if (!isGenerating) {
-      activeStepIndex.value = 0;
-      return undefined;
-    }
-    activeStepIndex.value = 0;
-    const timers = STEP_STAGE_DELAYS_MS.map((delayMs, idx) =>
-      window.setTimeout(() => {
-        activeStepIndex.value = idx + 1;
-      }, delayMs)
-    );
-    return () => {
-      for (const timerId of timers) {
-        window.clearTimeout(timerId);
-      }
-    };
-  }, [isGenerating, activeStepIndex]);
-
-  return activeStepIndex.value;
-}
+import { applyTailorStageEvent, createInitialTailorSteps } from './tailorSteps';
 
 /**
  * Resolves the active diff draft and verification warnings from overrides or persisted resume data.
@@ -56,7 +34,6 @@ function resolveDiffAndWarnings(
   return {
     diffDraft,
     warnings,
-    missingKeywords: diffDraft ? diffDraft.missing_keywords_honest_note : [],
   };
 }
 
@@ -67,6 +44,7 @@ function resolveDisplayMeta(detail: JobDetail | undefined, profile: MasterProfil
   return {
     jobTitle: detail ? detail.title : 'Loading...',
     jobCompany: detail ? detail.company : '',
+    originalHeadline: profile ? profile.identity.headline : '',
     originalSummary: profile ? profile.default_summary : '',
   };
 }
@@ -75,12 +53,12 @@ function resolveDisplayMeta(detail: JobDetail | undefined, profile: MasterProfil
  * Manages Review Studio state, live tailoring steps, ATS breakdown, before/after diffing, and PDF preview.
  */
 export function useReviewStudio(jobId: number) {
+  const queryClient = useQueryClient();
   const detail = useQuery(jobQueries.detail(jobId)).data;
   const profile = useQuery(profileQueries.get()).data;
   const searchConfig = useQuery(configQueries.get()).data;
   const templates = useQuery(tailorQueries.templates()).data ?? [];
 
-  const tailorMutation = useTailorJob();
   const patchMutation = usePatchTailor();
   const statusMutation = useUpdateJobStatus();
 
@@ -91,9 +69,9 @@ export function useReviewStudio(jobId: number) {
   const pdfVersion = useSignal(1);
   const isDirty = useSignal(false);
   const includeCoverLetter = useSignal(false);
+  const isGenerating = useSignal(false);
+  const steps = useSignal<TailorProgressStep[]>(createInitialTailorSteps());
 
-  const isGenerating = tailorMutation.isPending;
-  const activeStep = useTailoringStepIndex(isGenerating);
   const diffState = resolveDiffAndWarnings(detail, diffOverride.value, warningsOverride.value);
   const displayMeta = resolveDisplayMeta(detail, profile);
   const persistedTemplateId = detail?.tailored_resume?.template_id;
@@ -117,20 +95,36 @@ export function useReviewStudio(jobId: number) {
     isDirty.value = false;
   };
 
-  const handleGenerate = () => {
-    tailorMutation.mutate(
-      { jobId, includeCoverLetter: includeCoverLetter.value, templateId },
-      {
-        onSuccess: res =>
-          applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
-        onError: error => {
-          showToast(
-            error instanceof Error ? error.message : 'Tailoring failed',
-            TOAST_VARIANT.ERROR
-          );
+  const handleGenerate = async () => {
+    steps.value = createInitialTailorSteps();
+    isGenerating.value = true;
+    try {
+      const res = await readSseStream<TailorResponse>(
+        `/api/jobs/${jobId}/tailor/stream`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            include_cover_letter: includeCoverLetter.value,
+            template_id: templateId,
+          }),
         },
-      }
-    );
+        {
+          onStage: event => {
+            steps.value = applyTailorStageEvent(steps.value, event);
+          },
+        }
+      );
+      applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id);
+      await queryClient.invalidateQueries({ queryKey: jobKeys.all });
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Tailoring failed',
+        TOAST_VARIANT.ERROR
+      );
+    } finally {
+      isGenerating.value = false;
+    }
   };
 
   const handleRerender = (overrideTemplateId?: string) => {
@@ -191,12 +185,12 @@ export function useReviewStudio(jobId: number) {
     atsBreakdown: extractAtsBreakdown(diffState.diffDraft),
     originalBullets: buildOriginalBulletMap(profile),
     bulletLabels: buildBulletLabels(profile),
-    steps: buildTailoringSteps(activeStep, profile, detail),
+    steps: steps.value,
     pageCount: pageCount.value,
     pdfVersion: pdfVersion.value,
     isDirty: isDirty.value,
     includeCoverLetter: includeCoverLetter.value,
-    isGenerating,
+    isGenerating: isGenerating.value,
     isRerendering: patchMutation.isPending,
     isMarkingReady: statusMutation.isPending || (isDirty.value && patchMutation.isPending),
     setDiffDraft: (next: TailoredDiff | null) => {

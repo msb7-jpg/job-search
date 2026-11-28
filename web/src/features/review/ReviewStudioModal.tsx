@@ -71,11 +71,11 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
               <AtsScoreSidebar
                 breakdown={studio.atsBreakdown}
-                missingKeywords={studio.missingKeywords}
                 detail={studio.detail}
               />
               <TailoredDiffEditor
                 diffDraft={studio.diffDraft}
+                originalHeadline={studio.originalHeadline}
                 originalSummary={studio.originalSummary}
                 originalBullets={studio.originalBullets}
                 bulletLabels={studio.bulletLabels}

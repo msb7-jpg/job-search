@@ -1,7 +1,6 @@
 import { useSignal } from '@preact/signals-react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { WARNING_TYPE } from '@/lib/constants';
 import { cn } from '@/lib/utils';
@@ -44,6 +43,8 @@ function BulletWarningsBanner({ warnings }: BulletWarningsBannerProps) {
 interface TailoredDiffEditorProps {
   /** Current tailored diff, or `null` before generation. */
   diffDraft: TailoredDiff | null;
+  /** Original candidate headline from `MasterProfile` for before/after diffing. */
+  originalHeadline: string;
   /** Original candidate summary from `MasterProfile` for before/after diffing. */
   originalSummary: string;
   /** Map of original bullet text keyed by deterministic bullet ID. */
@@ -63,6 +64,7 @@ interface TailoredDiffEditorProps {
  */
 export function TailoredDiffEditor({
   diffDraft,
+  originalHeadline,
   originalSummary,
   originalBullets,
   bulletLabels,
@@ -109,14 +111,13 @@ export function TailoredDiffEditor({
 
       <BulletWarningsBanner warnings={bulletWarnings} />
 
-      <div className="space-y-1.5">
-        <label className="text-[11px] font-medium text-zinc-500">Headline</label>
-        <Input
-          value={diffDraft.headline}
-          className="bg-white"
-          onChange={event => onChange({ ...diffDraft, headline: event.target.value })}
-        />
-      </div>
+      <BeforeAfterDiffCard
+        label="Headline"
+        originalText={originalHeadline}
+        currentText={diffDraft.headline}
+        rows={1}
+        onChange={nextHeadline => onChange({ ...diffDraft, headline: nextHeadline })}
+      />
 
       <BeforeAfterDiffCard
         label="Tailored Summary"

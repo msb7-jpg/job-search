@@ -49,6 +49,7 @@ export function ProfileStudioPage() {
 
       <ResumeImporterCard
         isParsing={studio.isParsing}
+        parseSteps={studio.parseSteps}
         hasExistingProfile={hasExistingProfile}
         parsedPreview={studio.parsedPreview}
         onParse={requestParse}

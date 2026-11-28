@@ -142,13 +142,6 @@ function collectRawEntryBullets(rawEntry: unknown, bulletMap: Record<string, str
 }
 
 /**
- * Returns the count of academic experiences / monitorias present on the profile.
- */
-export function countAcademicExperiences(profile: MasterProfile | undefined): number {
-  return extractAcademicEntries(profile).length;
-}
-
-/**
  * Builds a lookup map of original bullet texts across professional and academic experiences.
  */
 export function buildOriginalBulletMap(profile: MasterProfile | undefined): Record<string, string> {
