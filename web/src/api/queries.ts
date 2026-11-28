@@ -4,6 +4,7 @@ import type {
   JobDetail,
   JobListResponse,
   MasterProfile,
+  ResumeTemplateInfo,
   RunsOverviewResponse,
   ScrapeRunLogsResponse,
   UserSearchConfig,
@@ -55,6 +56,12 @@ export const configKeys = {
 /** TanStack Query key factory for the candidate Master Profile. */
 export const profileKeys = {
   all: ['profile'] as const,
+};
+
+/** TanStack Query key factory for resume tailoring metadata. */
+const tailorKeys = {
+  all: ['tailor'] as const,
+  templates: () => [...tailorKeys.all, 'templates'] as const,
 };
 
 /**
@@ -122,5 +129,15 @@ export const profileQueries = {
       queryKey: profileKeys.all,
       queryFn: () => apiFetch<MasterProfile>('/api/profile'),
       staleTime: 60_000,
+    }),
+};
+
+/** Co-located `queryOptions` for registered resume templates. */
+export const tailorQueries = {
+  templates: () =>
+    queryOptions({
+      queryKey: tailorKeys.templates(),
+      queryFn: () => apiFetch<ResumeTemplateInfo[]>('/api/tailor/templates'),
+      staleTime: 300_000,
     }),
 };

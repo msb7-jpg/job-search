@@ -86,7 +86,7 @@ class TestRecruiterOutreach(unittest.TestCase):
                     ),
                 ),
             )
-            pairs, _ = upsert_scraped_jobs(session, [item])
+            pairs = upsert_scraped_jobs(session, [item]).to_evaluate
             save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
             session.commit()
             self.job_id = pairs[0][0].id

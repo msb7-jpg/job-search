@@ -89,7 +89,7 @@ class TestTailorMinimalDiffAndDedup(unittest.TestCase):
                 link="https://example.com/jobs/702",
                 descricao_completa="Python APIs",
             )
-            pairs, _ = upsert_scraped_jobs(session, [job_item])
+            pairs = upsert_scraped_jobs(session, [job_item]).to_evaluate
             save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
             session.flush()
             session.add(
@@ -126,7 +126,7 @@ class TestTailorMinimalDiffAndDedup(unittest.TestCase):
                 link="https://example.com/jobs/703",
                 descricao_completa="Vaga Python e Django com CI/CD.",
             )
-            pairs, _ = upsert_scraped_jobs(session, [job_item])
+            pairs = upsert_scraped_jobs(session, [job_item]).to_evaluate
             save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
             session.commit()
             job_db_id = pairs[0][0].id

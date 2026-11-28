@@ -1,12 +1,18 @@
 from pathlib import Path
+from urllib.parse import urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
 from app.core.config import DATA_DIR
 from app.exporters.pdf_exporter import render_html_to_pdf
-from app.tailor.models import ExperienceEntry, MasterProfile, TailoredDiff, VerificationWarning
+from app.tailor.models import ExperienceEntry, MasterProfile, ProfileIdentity, TailoredDiff, VerificationWarning
 from app.tailor.scoring import MAX_RESUME_PAGES
+from app.tailor.template_registry import (
+    DEFAULT_RESUME_PAGE_SIZE,
+    get_resume_template,
+    resolve_page_size_css,
+)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 RESUMES_DIR = DATA_DIR / "resumes"
@@ -15,6 +21,34 @@ _jinja_env = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
     autoescape=select_autoescape(["html", "xml"]),
 )
+
+
+def _format_url_label(raw_url: str) -> tuple[str, str]:
+    """Formats a profile URL into a clean display label and normalized href."""
+    cleaned = raw_url.strip()
+    href = cleaned if cleaned.startswith(("http://", "https://")) else f"https://{cleaned}"
+    parsed = urlparse(href)
+    host = parsed.netloc.removeprefix("www.")
+    path = parsed.path.rstrip("/")
+    label = f"{host}{path}" if host else cleaned
+    return label, href
+
+
+def _build_contact_items(identity: ProfileIdentity) -> list[dict[str, str | None]]:
+    """Builds structured contact entries (label + optional href) for resume templates."""
+    items: list[dict[str, str | None]] = []
+    if identity.phone:
+        digits = "".join(ch for ch in identity.phone if ch.isdigit() or ch == "+")
+        items.append({"label": identity.phone, "href": f"tel:{digits}" if digits else None})
+    if identity.email:
+        items.append({"label": identity.email, "href": f"mailto:{identity.email}"})
+    if identity.location:
+        items.append({"label": identity.location, "href": None})
+    for raw_url in (identity.linkedin_url, identity.github_url, identity.portfolio_url):
+        if raw_url:
+            label, href = _format_url_label(raw_url)
+            items.append({"label": label, "href": href})
+    return items
 
 
 def _select_rendered_experiences(
@@ -51,9 +85,13 @@ def render_tailored_resume_pdf(
     profile: MasterProfile,
     diff: TailoredDiff,
     output_dir: Path = RESUMES_DIR,
+    template_id: str | None = None,
+    page_size: str = DEFAULT_RESUME_PAGE_SIZE,
 ) -> tuple[Path, int, VerificationWarning | None]:
-    """Renderiza o currículo em HTML ATS-safe -> Chromium PDF e valida a regra de até 2 páginas."""
-    template = _jinja_env.get_template("resume.html.j2")
+    """Renderiza o currículo em HTML ATS-safe -> Chromium PDF usando o template selecionado e valida até 2 páginas."""
+    template_spec = get_resume_template(template_id)
+    page_size_css = resolve_page_size_css(page_size)
+    template = _jinja_env.get_template(template_spec.template_file)
 
     labels = (
         {
@@ -77,7 +115,7 @@ def render_tailored_resume_pdf(
 
     rendered_experiences = _select_rendered_experiences(profile.experiences, diff)
     rendered_academic = _select_rendered_experiences(profile.academic_experiences, diff)
-
+    contact_items = _build_contact_items(profile.identity)
     contact_parts = [
         part
         for part in [
@@ -93,9 +131,11 @@ def render_tailored_resume_pdf(
 
     html_content = template.render(
         language=diff.language,
+        page_size_css=page_size_css,
         profile=profile,
         headline=diff.headline or profile.identity.headline,
         contact_line=" • ".join(contact_parts),
+        contact_items=contact_items,
         summary=diff.tailored_summary or profile.default_summary,
         experiences=rendered_experiences,
         academic_experiences=rendered_academic,

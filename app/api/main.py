@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(config.router)
     app.include_router(profile.router)
     app.include_router(tailor.router)
+    app.include_router(tailor.templates_router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { useSignal } from '@preact/signals-react';
 import { useQuery } from '@tanstack/react-query';
 import { usePatchTailor, useTailorJob, useUpdateJobStatus } from '@/api/mutations';
-import { jobQueries, profileQueries } from '@/api/queries';
-import { JOB_STATUS, TOAST_VARIANT } from '@/lib/constants';
+import { configQueries, jobQueries, profileQueries, tailorQueries } from '@/api/queries';
+import { DEFAULT_RESUME_TEMPLATE_ID, JOB_STATUS, TOAST_VARIANT } from '@/lib/constants';
 import { showToast, studioJobIdSignal } from '@/state/signals';
 import type { JobDetail, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
 import { buildBulletLabels } from '../bulletDiff';
@@ -77,6 +77,8 @@ function resolveDisplayMeta(detail: JobDetail | undefined, profile: MasterProfil
 export function useReviewStudio(jobId: number) {
   const detail = useQuery(jobQueries.detail(jobId)).data;
   const profile = useQuery(profileQueries.get()).data;
+  const searchConfig = useQuery(configQueries.get()).data;
+  const templates = useQuery(tailorQueries.templates()).data ?? [];
 
   const tailorMutation = useTailorJob();
   const patchMutation = usePatchTailor();
@@ -84,6 +86,7 @@ export function useReviewStudio(jobId: number) {
 
   const diffOverride = useSignal<TailoredDiff | null>(null);
   const warningsOverride = useSignal<VerificationWarning[] | null>(null);
+  const templateOverride = useSignal<string | null>(null);
   const pageCount = useSignal<number | null>(null);
   const pdfVersion = useSignal(1);
   const isDirty = useSignal(false);
@@ -93,14 +96,22 @@ export function useReviewStudio(jobId: number) {
   const activeStep = useTailoringStepIndex(isGenerating);
   const diffState = resolveDiffAndWarnings(detail, diffOverride.value, warningsOverride.value);
   const displayMeta = resolveDisplayMeta(detail, profile);
+  const persistedTemplateId = detail?.tailored_resume?.template_id;
+  const templateId =
+    templateOverride.value ??
+    persistedTemplateId ??
+    searchConfig?.default_resume_template ??
+    DEFAULT_RESUME_TEMPLATE_ID;
 
   const applyTailorResult = (
     diff: TailoredDiff,
     warnings: VerificationWarning[],
-    nextPageCount: number
+    nextPageCount: number,
+    nextTemplateId?: string
   ) => {
     diffOverride.value = diff;
     warningsOverride.value = warnings;
+    if (nextTemplateId) templateOverride.value = nextTemplateId;
     pageCount.value = nextPageCount;
     pdfVersion.value += 1;
     isDirty.value = false;
@@ -108,9 +119,10 @@ export function useReviewStudio(jobId: number) {
 
   const handleGenerate = () => {
     tailorMutation.mutate(
-      { jobId, includeCoverLetter: includeCoverLetter.value },
+      { jobId, includeCoverLetter: includeCoverLetter.value, templateId },
       {
-        onSuccess: res => applyTailorResult(res.diff, res.verification_warnings, res.page_count),
+        onSuccess: res =>
+          applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
         onError: error => {
           showToast(
             error instanceof Error ? error.message : 'Tailoring failed',
@@ -121,14 +133,28 @@ export function useReviewStudio(jobId: number) {
     );
   };
 
-  const handleRerender = () => {
+  const handleRerender = (overrideTemplateId?: string) => {
     if (!diffState.diffDraft) return;
+    const nextTemplateId = overrideTemplateId ?? templateId;
     patchMutation.mutate(
-      { jobId, diff: diffState.diffDraft, coverLetterMd: diffState.diffDraft.cover_letter_md },
       {
-        onSuccess: res => applyTailorResult(res.diff, res.verification_warnings, res.page_count),
+        jobId,
+        diff: diffState.diffDraft,
+        coverLetterMd: diffState.diffDraft.cover_letter_md,
+        templateId: nextTemplateId,
+      },
+      {
+        onSuccess: res =>
+          applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
       }
     );
+  };
+
+  const handleSelectTemplate = (nextTemplateId: string) => {
+    templateOverride.value = nextTemplateId;
+    if (diffState.diffDraft) {
+      handleRerender(nextTemplateId);
+    }
   };
 
   const handleMarkReady = async () => {
@@ -138,8 +164,9 @@ export function useReviewStudio(jobId: number) {
           jobId,
           diff: diffState.diffDraft,
           coverLetterMd: diffState.diffDraft.cover_letter_md,
+          templateId,
         });
-        applyTailorResult(res.diff, res.verification_warnings, res.page_count);
+        applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id);
       } catch {
         return;
       }
@@ -159,6 +186,8 @@ export function useReviewStudio(jobId: number) {
     detail,
     ...displayMeta,
     ...diffState,
+    templates,
+    templateId,
     atsBreakdown: extractAtsBreakdown(diffState.diffDraft),
     originalBullets: buildOriginalBulletMap(profile),
     bulletLabels: buildBulletLabels(profile),
@@ -177,8 +206,9 @@ export function useReviewStudio(jobId: number) {
     setIncludeCoverLetter: (checked: boolean) => {
       includeCoverLetter.value = checked;
     },
+    handleSelectTemplate,
     handleGenerate,
-    handleRerender,
+    handleRerender: () => handleRerender(),
     handleMarkReady,
   };
 }

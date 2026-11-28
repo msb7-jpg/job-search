@@ -136,7 +136,7 @@ export function useParseResume() {
 }
 
 /**
- * Generates a constrained `TailoredDiff` and 1-page ATS PDF for a job.
+ * Generates a constrained `TailoredDiff` and ATS PDF for a job.
  */
 export function useTailorJob() {
   const queryClient = useQueryClient();
@@ -145,16 +145,21 @@ export function useTailorJob() {
     mutationFn: ({
       jobId,
       includeCoverLetter = false,
+      templateId,
     }: {
       jobId: number;
       includeCoverLetter?: boolean;
+      templateId?: string;
     }) =>
       apiFetch<TailorResponse>(`/api/jobs/${jobId}/tailor`, {
         method: 'POST',
-        body: JSON.stringify({ include_cover_letter: includeCoverLetter }),
+        body: JSON.stringify({
+          include_cover_letter: includeCoverLetter,
+          template_id: templateId ?? null,
+        }),
       }),
     onSuccess: async (_data, vars) => {
-      showToast('Resume tailored & 1-page PDF generated');
+      showToast('Resume tailored & PDF generated');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: jobKeys.detail(vars.jobId) }),
         queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
@@ -174,14 +179,20 @@ export function usePatchTailor() {
       jobId,
       diff,
       coverLetterMd,
+      templateId,
     }: {
       jobId: number;
       diff: TailoredDiff;
       coverLetterMd: string;
+      templateId?: string;
     }) =>
       apiFetch<TailorResponse>(`/api/jobs/${jobId}/tailor`, {
         method: 'PATCH',
-        body: JSON.stringify({ diff, cover_letter_md: coverLetterMd }),
+        body: JSON.stringify({
+          diff,
+          cover_letter_md: coverLetterMd,
+          template_id: templateId ?? null,
+        }),
       }),
     onSuccess: async (_data, vars) => {
       showToast('PDF re-rendered');

@@ -8,10 +8,15 @@ Canonical source of domain invariants and system behavior.
 
 - **Multi-Provider Concurrency:** Active providers (`linkedin`, `gupy`, `inhire`, `ciandt`, `fullstack`) implement `JobProviderStrategy`, register in `ProviderRegistry`, and run concurrently via `ThreadPoolExecutor`.
 - **HTML Structure Preservation:** Scraped job descriptions containing `<p>`, `<br>`, `<ul>`/`<li>`, or headings must preserve Markdown structure in `description_md`.
-- **Two-Key Deterministic Deduplication (`app/db.py`):**
-  - `url_hash` (**UNIQUE**, 16-char `sha256` of normalized URL with `utm_*`, `trk`, `refid`, `trackingid` stripped): prevents duplicate rows for the same posting URL.
-  - `canonical_key` (**indexed, non-unique**, 16-char `sha256` of `company|title|work_model`): groups cross-provider duplicates (e.g., LinkedIn + Gupy) while preserving each direct ATS URL.
-- **Re-Scrape Upsert:** When `upsert_scraped_jobs()` encounters an existing `url_hash`, it updates `last_seen_at` and never duplicates the row or re-runs LLM evaluation on already-evaluated jobs.
+- **Multi-Key Deterministic Deduplication (`app/db.py`):**
+  - `url_hash` (**UNIQUE**, 16-char `sha256` of normalized URL with `utm_*`, `trk`, `refid`, `trackingid` stripped and regional `*.linkedin.com` hosts normalized to `www.linkedin.com`): prevents duplicate rows for the same posting URL.
+  - `(provider, external_id)` (**indexed**): prevents duplicate rows when a provider changes URL format or slug (e.g., FullStack `?jobId=` → `/jobs/`, LinkedIn/InHire title slugs).
+  - `canonical_key` (**indexed, non-unique**, 16-char `sha256` of `company|title|work_model`):
+    - **Intra-provider:** deduplicates reposts/multi-city duplicates within the same provider (`(provider, canonical_key)`).
+    - **Cross-provider:** preserves separate rows for the same role across different providers (e.g., LinkedIn + Gupy) so each direct ATS URL remains accessible as a sibling.
+- **Pre-Enrichment Skip & Re-Scrape Upsert:**
+  - Before running providers, `run_pipeline()` loads `KnownEvaluatedJobs` from SQLite (`APPROVED`, `REJECTED`, `SKIPPED`) into `ProviderContext`; `JobProviderStrategy.fetch_jobs()` skips HTTP `enrich_job()` for already-evaluated jobs while keeping them in the batch to refresh `last_seen_at`.
+  - `upsert_scraped_jobs()` returns an `UpsertResult` separating `newly_inserted`, `requeued_existing` (pre-existing `PENDING` or unevaluated rows, ensuring an `ApplicationRow(status="NEW")` exists), and `already_evaluated`. `ScrapeRunRow.total_new` strictly counts `newly_inserted` rows.
 
 ---
 
@@ -61,8 +66,11 @@ Canonical source of domain invariants and system behavior.
 - **Deterministic Verification (`verify_tailored_diff()`):**
   - Flags any unknown `bullet_id` not present in `MasterProfile`.
   - Flags any newly introduced numeric metrics or percentages not present in the original bullet as `VerificationWarning`.
-- **ATS PDF Guardrail (`MAX_RESUME_PAGES = 2`):**
-  - `render_tailored_resume_pdf()` renders `resume.html.j2` via Headless Chromium and checks page count with `pypdf`.
+- **Multi-Template PDF Rendering & Guardrail (`MAX_RESUME_PAGES = 2`):**
+  - `app/tailor/template_registry.py` registers selectable ATS HTML templates with **Jake's Resume** (`jakes`, `jakes.html.j2`) as the primary default and **Modern Emerald** (`modern`, `modern.html.j2`) as a secondary option.
+  - `UserSearchConfig` persists `default_resume_template` (default `"jakes"`) and `resume_page_size` (`"a4"` or `"letter"`, default `"a4"`), and `TailoredResumeRow` persists `template_id` per tailored resume.
+  - `render_tailored_resume_pdf()` renders the selected template via Headless Chromium with the configured `@page` size and checks page count with `pypdf`.
+  - Switching templates on an existing tailored resume re-renders via `PATCH /api/jobs/{job_id}/tailor` without re-calling the LLM.
   - If `page_count > 2`, an overflow `VerificationWarning` is surfaced in Review Studio.
 - **Language Alignment:** Tailoring auto-detects PT vs EN from the job description and outputs section labels and text in that language.
 

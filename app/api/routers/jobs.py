@@ -127,6 +127,7 @@ def api_get_job(job_id: int, session: Annotated[Session, Depends(get_db_session)
             tailored_schema = TailoredResumeSummarySchema(
                 id=latest_tailored.id,
                 base_profile_version=latest_tailored.base_profile_version,
+                template_id=latest_tailored.template_id or "jakes",
                 diff=validated_diff,
                 cover_letter_md=latest_tailored.cover_letter_md,
                 qa_answers=json.loads(latest_tailored.qa_answers_json or "{}"),

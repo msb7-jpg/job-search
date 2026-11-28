@@ -78,7 +78,7 @@ class TestApiConfigAndTailor(unittest.TestCase):
                 camada_descarte="Camada 1 - Score de Keywords",
                 motivo_descarte="Low keyword match",
             )
-            pairs, _ = upsert_scraped_jobs(session, [item_ok, item_rej])
+            pairs = upsert_scraped_jobs(session, [item_ok, item_rej]).to_evaluate
             save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
             save_evaluation(session, pairs[1][0], pairs[1][1], llm_status="SKIPPED")
             session.commit()

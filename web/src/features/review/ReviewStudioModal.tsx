@@ -83,7 +83,15 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
                 pageCount={studio.pageCount}
                 onChange={studio.setDiffDraft}
               />
-              <PdfPreviewPane jobId={jobId} pdfVersion={studio.pdfVersion} hasPdf={hasDiff} />
+              <PdfPreviewPane
+                jobId={jobId}
+                pdfVersion={studio.pdfVersion}
+                hasPdf={hasDiff}
+                templates={studio.templates}
+                templateId={studio.templateId}
+                isRerendering={studio.isRerendering}
+                onSelectTemplate={studio.handleSelectTemplate}
+              />
             </div>
           )}
         </DialogContent>

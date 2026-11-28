@@ -187,7 +187,7 @@ class TestHybridScoring(unittest.TestCase):
                 link="https://example.com/jobs/701",
                 descricao_completa="Vaga Python e Django com CI/CD e LGPD.",
             )
-            pairs, _ = upsert_scraped_jobs(session, [job_item])
+            pairs = upsert_scraped_jobs(session, [job_item]).to_evaluate
             save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="APPROVED")
             session.commit()
             job_db_id = pairs[0][0].id

@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -27,6 +28,8 @@ class UserSearchConfig(BaseModel):
     senioridade_filtro: str = Field(default="JUNIOR")
     threshold_minimo_match: int = Field(default=60, ge=0, le=100)
     max_anos_experiencia: int = Field(default=2, ge=0, le=20)
+    default_resume_template: str = Field(default="jakes")
+    resume_page_size: Literal["a4", "letter"] = Field(default="a4")
 
     def to_profile(self) -> Profile:
         return Profile(

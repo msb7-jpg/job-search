@@ -5,7 +5,7 @@
   <title>{{ profile.identity.full_name }} — Resume</title>
   <style>
     @page {
-      size: A4;
+      size: {{ page_size_css }};
       margin: 10mm 12mm;
     }
     * {
@@ -186,8 +186,8 @@
       </div>
       {% if edu.highlights %}
       <ul>
-        {% for h in edu.highlights %}
-        <li>{{ h }}</li>
+        {% for highlight in edu.highlights %}
+        <li>{{ highlight }}</li>
         {% endfor %}
       </ul>
       {% endif %}

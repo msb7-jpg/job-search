@@ -35,11 +35,25 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     await page.getByRole('button', { name: /Generate Tailored Resume/i }).click();
     await tailorPost;
 
-    // Then: Fake LLM was called once and PDF preview iframe + Re-render + Ready to Apply appear
+    // Then: Fake LLM was called once and PDF preview iframe + template selector (Jake's default) + Re-render + Ready to Apply appear
     const llmLog = await getRecordedLlmRequests(request);
     expect(llmLog.count).toBe(1);
     await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
     await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
+    const templateSelect = page.getByLabel('Resume template');
+    await expect(templateSelect).toHaveValue('jakes');
+
+    // When: switch template to Modern Emerald (re-renders via PATCH without calling the LLM again)
+    const templatePatch = page.waitForResponse(
+      res =>
+        res.url().includes(`/api/jobs/${jobId}/tailor`) &&
+        res.request().method() === 'PATCH' &&
+        res.status() === 200
+    );
+    await templateSelect.selectOption('modern');
+    await templatePatch;
+    const llmLogAfterSwitch = await getRecordedLlmRequests(request);
+    expect(llmLogAfterSwitch.count).toBe(1);
 
     // When: click Re-render PDF (exercises PATCH /api/jobs/{id}/tailor)
     const tailorPatch = page.waitForResponse(
