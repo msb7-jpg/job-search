@@ -71,7 +71,7 @@ job-search/
 2. `make gen-api-types` generates `web/src/api/openapi.d.ts` directly from FastAPI's OpenAPI schema.
 3. `web/src/types.ts` derives frontend types from `openapi.d.ts` (never hand-written).
 4. `apiFetch<T>()` (`web/src/api/client.ts`) wraps `fetch`, sets JSON headers (skipped for `FormData`), and normalizes FastAPI `detail` errors into `ApiError`.
-5. TanStack Query v5 (`web/src/api/queries.ts`, `mutations.ts`) manages server cache with hierarchical key factories and surgical invalidation.
+5. TanStack Query v5 (`web/src/api/queries.ts`, `mutations.ts`) manages server cache with hierarchical key factories and surgical invalidation, while `web/src/api/sse.ts` handles POST SSE streaming (`tailor/stream`, `parse/stream`).
 
 ### 3.3 Real-Time Pipeline Streaming (SSE)
 - `POST /api/runs/trigger` and `POST /api/runs/rejudge` launch work in a background thread via `BackgroundRunManager` (`app/api/run_manager.py`).

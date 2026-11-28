@@ -45,13 +45,14 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 ## 5. AI CV Tailoring Studio & PDF Preview
 
 1. User clicks **Tailor** on any job → `studioJobIdSignal` opens `ReviewStudioModal.tsx`.
-2. User clicks **Generate Tailored Resume** → `POST /api/jobs/{id}/tailor`:
-   - Loads `MasterProfile` (returns `400` + error toast if empty).
-   - LLM generates constrained `TailoredDiff` (PT or EN matching JD) + `jd_rubric`.
-   - `verify_tailored_diff()` checks `bullet_id` validity and flags invented numbers/metrics.
+2. User clicks **Generate Tailored Resume** → `POST /api/jobs/{id}/tailor/stream` (SSE via `readSseStream()`):
+   - Streams real-time backend `stage` events (`reading_profile`, `analyzing_jd`, `matching_sections`, `rewriting_diff`, `rendering_pdf`) to `TailoringProgressView.tsx`.
+   - Loads `MasterProfile` (emits `error` event if empty).
+   - LLM generates constrained `TailoredDiff` (PT or EN matching JD) + `jd_rubric` (with semantic `skill_alignments`, `responsibilities`, `qualifications`, and `readability_checks`).
+   - `verify_tailored_diff()` checks `bullet_id` validity and flags invented numbers/metrics; `compute_ats_breakdown()` deterministically computes all 5 section scores and `delta` values from the verified rubric and `page_count`.
    - `render_tailored_resume_pdf()` renders the selected template from `template_registry.py` (defaulting to **Jake's Resume** `jakes.html.j2` or the user's configured `default_resume_template`, with `resume_page_size` `a4`/`letter`) via Headless Chromium and checks `page_count <= 2`.
-   - Persists `TailoredResumeRow` (including `template_id`) in SQLite and promotes `SAVED` applications to `TAILORING` (leaving `NEW` inbox jobs in `NEW` until triaged or marked `Ready to Apply`).
-3. Review Studio displays baseline vs. tailored ATS scores (with an inline **Job Description** tab in the sidebar), readable role-based before/after bullet diffs, verification warnings, and an inline PDF preview (`GET /api/jobs/{id}/resume.pdf`) with a **Resume template** selector (`GET /api/tailor/templates`).
+   - Persists `TailoredResumeRow` (including `template_id`) in SQLite, promotes `SAVED` applications to `TAILORING` (leaving `NEW` inbox jobs in `NEW` until triaged or marked `Ready to Apply`), and emits `complete`.
+3. Review Studio displays baseline vs. tailored ATS scores (with missing keywords folded into `Skills Alignment` and an inline **Job Description** tab in the sidebar), word-level before/after diffs for **Headline**, **Tailored Summary**, and bullets, verification warnings, and an inline PDF preview (`GET /api/jobs/{id}/resume.pdf`) with a **Resume template** selector (`GET /api/tailor/templates`).
 4. User can edit summary/bullets/cover letter (`PATCH /api/jobs/{id}/tailor`), which re-verifies and re-renders the PDF, or switch templates in the PDF preview toolbar to re-render immediately without calling the LLM. Unrendered edits display a `PDF outdated` indicator, prompt confirmation before `Regenerate` or closing, and auto-save before marking `Ready to Apply`.
 
 ---
@@ -66,6 +67,6 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 
 ## 7. Profile Studio & Dynamic Search Config
 
-1. **Profile (`ProfileStudioPage.tsx`):** User edits `MasterProfile` (identity, summary, skill groups, languages, education, Q&A vault, and experience bullets, enforced by Pydantic `max_length` schema bounds) via `PUT /api/profile` or uploads/pastes a resume (`POST /api/profile/parse`, rejecting PDFs exceeding **2 pages** with `400`) for `parse_resume_with_llm()` to extract structured experiences, bullets, skills, and suggested search queries (inspected in a preview modal before syncing to Settings).
+1. **Profile (`ProfileStudioPage.tsx`):** User edits `MasterProfile` (identity, summary, skill groups, languages, education, Q&A vault, and experience bullets, enforced by Pydantic `max_length` schema bounds) via `PUT /api/profile` or uploads/pastes a resume (`POST /api/profile/parse/stream`, streaming `extracting_text`, `structuring_profile`, and `validating_result` SSE stages and rejecting PDFs exceeding **2 pages**) for `parse_resume_with_llm()` to extract structured experiences, bullets, skills, and suggested search queries (inspected in a preview modal before syncing to Settings).
 2. **Settings (`SettingsPage.tsx`):** Unified two-pane container with a 5-section vertical sidebar (`Filters & Blacklist`, `Search Queries`, `Skills & Aliases`, `Scoring Rules`, `Resume & PDF`, synced to `?section=` in the URL) and per-section unsaved indicators. User edits filter thresholds & `blacklisted_companies`, queries (`queries_jobs`, `queries_ats`, `termos_cargo_inhire`), `primary_skill` & `skills_map`, `regras_pontuacao` (`ScoringRule[]`), and `default_resume_template` & `resume_page_size` (`a4`/`letter`), with global **Discard** and **Save Settings** (`PUT /api/config`), persisted to `app/data/search_config.json`.
    - **Query Probe (`QueryProbeDialog.tsx`):** From **Search Queries**, clicking **Test Query** opens a dry-run modal with a rate-limit/IP-block warning and a `10s` per-target cooldown (`POST /api/config/probe-query`) that fetches page 1 only (`jobs`, `ats`, `inhire`) without SQLite or LLM writes, previews up to 5 postings, and lets the user click **Add to list** to append to the draft.
