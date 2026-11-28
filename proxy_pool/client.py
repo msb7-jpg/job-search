@@ -4,8 +4,8 @@ import urllib.parse
 
 import requests
 
-from proxy_pool.rotator import DEFAULT_HEADERS, rotator
-from proxy_pool.sources import INVALID_PROXY_BODY_MARKERS
+from proxy_pool.rotator import rotator
+from proxy_pool.sources import DEFAULT_HEADERS, INVALID_PROXY_BODY_MARKERS
 
 logger = logging.getLogger("proxy_pool")
 

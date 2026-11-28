@@ -6,7 +6,7 @@ from proxy_pool.rotator import ProxyRotator
 
 
 class ProxyValidationTests(unittest.TestCase):
-    @patch("proxy_pool.rotator.requests.get")
+    @patch("proxy_pool.validator.requests.get")
     def test_proxy_response_valid_when_ip_trace_present(self, mock_get):
         response = MagicMock()
         response.status_code = 200
@@ -15,7 +15,7 @@ class ProxyValidationTests(unittest.TestCase):
 
         self.assertTrue(ProxyRotator.testar_proxy_sincrono("http://203.0.113.5:8080"))
 
-    @patch("proxy_pool.rotator.requests.get")
+    @patch("proxy_pool.validator.requests.get")
     def test_proxy_response_rejected_for_html_placeholder(self, mock_get):
         response = MagicMock()
         response.status_code = 200
