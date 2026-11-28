@@ -18,14 +18,15 @@ import { useTriageKeyboard } from './useTriageKeyboard';
 function buildTriageQueryParams(
   statusFilter: InboxStatusFilter,
   providerFilter: string,
-  debouncedSearch: string
+  debouncedSearch: string,
+  limit: number
 ) {
   return {
     status: statusFilter,
     llm_status: statusFilter === JOB_STATUS.IGNORED ? undefined : LLM_STATUS.APPROVED,
     provider: providerFilter || undefined,
     search: debouncedSearch || undefined,
-    limit: 150,
+    limit,
   };
 }
 
@@ -49,6 +50,11 @@ function resolveNeighborJobId(jobs: JobSummary[], targetId: number): number | nu
   return (jobs[currentIdx + 1] ?? jobs[currentIdx - 1])?.id ?? null;
 }
 
+/** Returns whether additional inbox pages can be fetched within the 500-item backend cap. */
+function resolveCanLoadMore(total: number | undefined, loadedCount: number, pageLimit: number): boolean {
+  return (total ?? 0) > loadedCount && pageLimit < 500;
+}
+
 /**
  * Encapsulates Triage Inbox queries, filtering, selection navigation, and triage mutations.
  */
@@ -56,12 +62,15 @@ export function useTriageInbox() {
   const statusFilter = useSignal<InboxStatusFilter>(JOB_STATUS.NEW);
   const searchInput = useSignal('');
   const providerFilter = useSignal('');
+  const pageLimit = useSignal(100);
   const jobsSignal = useSignal<JobSummary[]>([]);
   const debouncedSearch = useDebounce(searchInput.value, 250);
   const isViewingIgnored = statusFilter.value === JOB_STATUS.IGNORED;
 
   const listQuery = useQuery(
-    jobQueries.list(buildTriageQueryParams(statusFilter.value, providerFilter.value, debouncedSearch))
+    jobQueries.list(
+      buildTriageQueryParams(statusFilter.value, providerFilter.value, debouncedSearch, pageLimit.value)
+    )
   );
   jobsSignal.value = listQuery.data?.items ?? [];
 
@@ -138,15 +147,21 @@ export function useTriageInbox() {
     jobs: jobsSignal.value,
     totalCount: listQuery.data?.total ?? jobsSignal.value.length,
     isLoading: listQuery.isLoading,
+    canLoadMore: resolveCanLoadMore(listQuery.data?.total, jobsSignal.value.length, pageLimit.value),
+    loadMore: () => {
+      pageLimit.value = Math.min(500, pageLimit.value + 100);
+    },
     selectedId: activeSelectedId.value,
     detail: detailQuery.data,
     isDetailLoading: activeSelectedId.value !== null && detailQuery.isLoading,
     setStatusFilter: (nextStatus: InboxStatusFilter) => {
       statusFilter.value = nextStatus;
+      pageLimit.value = 100;
       selectedJobIdSignal.value = null;
     },
     setSearchInput: (val: string) => {
       searchInput.value = val;
+      pageLimit.value = 100;
     },
     setProviderFilter: (val: string) => {
       providerFilter.value = val;

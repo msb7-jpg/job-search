@@ -1,4 +1,5 @@
-import { useSignal } from '@preact/signals-react';
+import { useComputed, useSignal } from '@preact/signals-react';
+import { useDebounce } from '@reactuses/core';
 import {
   type ColumnDef,
   type ColumnFiltersState,
@@ -48,6 +49,14 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const sorting = useSignal<SortingState>([]);
   const columnFilters = useSignal<ColumnFiltersState>([]);
+  const searchInput = useSignal('');
+  const debouncedSearch = useDebounce(searchInput.value, 250);
+  const effectiveColumnFilters = useComputed<ColumnFiltersState>(() => {
+    const base = columnFilters.value.filter(filter => filter.id !== searchColumn);
+    return searchColumn && debouncedSearch
+      ? [...base, { id: searchColumn, value: debouncedSearch }]
+      : base;
+  });
 
   const table = useReactTable({
     data,
@@ -64,7 +73,7 @@ export function DataTable<TData, TValue>({
         typeof updater === 'function' ? updater(columnFilters.value) : updater;
     },
     initialState: { pagination: { pageSize } },
-    state: { sorting: sorting.value, columnFilters: columnFilters.value },
+    state: { sorting: sorting.value, columnFilters: effectiveColumnFilters.value },
   });
 
   return (
@@ -73,8 +82,10 @@ export function DataTable<TData, TValue>({
         <div className="flex items-center justify-between gap-3">
           <Input
             placeholder={searchPlaceholder}
-            value={(table.getColumn(searchColumn)?.getFilterValue() as string) ?? ''}
-            onChange={event => table.getColumn(searchColumn)?.setFilterValue(event.target.value)}
+            value={searchInput.value}
+            onChange={event => {
+              searchInput.value = event.target.value;
+            }}
             className="max-w-xs"
           />
           <span className="font-mono text-[11px] text-zinc-500">

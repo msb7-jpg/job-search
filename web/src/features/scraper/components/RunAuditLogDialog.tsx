@@ -1,4 +1,5 @@
 import { useSignal } from '@preact/signals-react';
+import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
 import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries } from '@/api/queries';
@@ -29,11 +30,12 @@ interface RunAuditLogDialogProps {
  */
 export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
   const layerFilter = useSignal('');
+  const debouncedLayerFilter = useDebounce(layerFilter.value, 250);
   const pendingBlacklistCompany = useSignal<string | null>(null);
   const listOptions = jobQueries.list({
     scrape_run_id: runId ?? undefined,
     llm_status: `${LLM_STATUS.REJECTED},${LLM_STATUS.SKIPPED}`,
-    discard_layer: layerFilter.value || undefined,
+    discard_layer: debouncedLayerFilter || undefined,
     limit: 300,
   });
   const query = useQuery({

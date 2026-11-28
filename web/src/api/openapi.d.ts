@@ -1512,7 +1512,9 @@ export interface operations {
     };
     api_get_run_logs_api_runs__run_id__logs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                tail?: number;
+            };
             header?: never;
             path: {
                 run_id: number;

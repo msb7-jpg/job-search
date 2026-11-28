@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn, formatRelativeDate } from '@/lib/utils';
 import type { JobSummary } from '@/types';
@@ -11,6 +12,10 @@ interface InboxListProps {
   totalCount: number;
   /** Whether the initial inbox query is loading. */
   isLoading: boolean;
+  /** Whether additional pages can be loaded from the backend. */
+  canLoadMore: boolean;
+  /** Callback to load the next page of jobs. */
+  onLoadMore: () => void;
   /** Currently selected job ID. */
   selectedId: number | null;
   /** Callback invoked when a user clicks a job row. */
@@ -20,7 +25,15 @@ interface InboxListProps {
 /**
  * Compact scrollable list of qualified jobs in the Triage Inbox split pane.
  */
-export function InboxList({ jobs, totalCount, isLoading, selectedId, onSelectJob }: InboxListProps) {
+export function InboxList({
+  jobs,
+  totalCount,
+  isLoading,
+  canLoadMore,
+  onLoadMore,
+  selectedId,
+  onSelectJob,
+}: InboxListProps) {
   const isTruncated = totalCount > jobs.length;
 
   return (
@@ -77,6 +90,13 @@ export function InboxList({ jobs, totalCount, isLoading, selectedId, onSelectJob
               </button>
             );
           })
+        )}
+        {canLoadMore && (
+          <div className="p-2.5 text-center">
+            <Button variant="outline" size="sm" onClick={onLoadMore} className="w-full text-xs">
+              Load more ({totalCount - jobs.length} remaining)
+            </Button>
+          </div>
         )}
       </div>
     </Card>

@@ -34,6 +34,8 @@ export function TriageInboxPage() {
           jobs={triage.jobs}
           totalCount={triage.totalCount}
           isLoading={triage.isLoading}
+          canLoadMore={triage.canLoadMore}
+          onLoadMore={triage.loadMore}
           selectedId={triage.selectedId}
           onSelectJob={triage.selectJob}
         />

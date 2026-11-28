@@ -101,7 +101,7 @@ export const runQueries = {
     queryOptions({
       queryKey: runKeys.overview(),
       queryFn: () => apiFetch<RunsOverviewResponse>('/api/runs'),
-      refetchInterval: 5_000,
+      refetchInterval: query => (query.state.data?.is_running ? 5_000 : 60_000),
     }),
   logs: (runId: number | null) =>
     queryOptions({
