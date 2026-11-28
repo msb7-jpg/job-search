@@ -12,13 +12,8 @@ from app.api.deps import get_db_session, get_settings
 from app.api.main import create_app
 from app.core.config import Settings
 from app.db import ApplicationRow, JobEvaluationRow, JobRow, init_db
-from app.tailor.models import (
-    ExperienceBullet,
-    ExperienceEntry,
-    MasterProfile,
-    TailoredDiff,
-    save_master_profile,
-)
+from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, save_master_profile
+from app.tailor.models import TailoredDiff
 
 
 def test_tailor_keeps_new_job_in_inbox_and_promotes_saved_to_tailoring(tmp_path: Path) -> None:

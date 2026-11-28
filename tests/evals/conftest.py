@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from app.core.config import settings
-from app.matchers.llm_matcher import _extrair_json_resposta, _montar_headers_llm, verificar_servidor_llm_ativo
+from app.llm.client import build_llm_headers, check_llm_health, extract_json_payload
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -21,7 +21,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 @pytest.fixture(scope="session")
 def live_llm_settings():
     """Verify a real OpenAI-compatible LLM server is reachable before running evals."""
-    active, detected_model = verificar_servidor_llm_ativo(
+    active, detected_model = check_llm_health(
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
         timeout=5,
@@ -46,7 +46,7 @@ def judge_with_llm(criterion: str, artifact_text: str, active_settings) -> tuple
     url = f"{active_settings.llm_base_url.rstrip('/')}/chat/completions"
     resp = requests.post(
         url,
-        headers=_montar_headers_llm(active_settings.llm_api_key),
+        headers=build_llm_headers(active_settings.llm_api_key),
         json={
             "model": active_settings.llm_model_name,
             "messages": [
@@ -60,7 +60,7 @@ def judge_with_llm(criterion: str, artifact_text: str, active_settings) -> tuple
     )
     resp.raise_for_status()
     content = resp.json()["choices"][0]["message"]["content"]
-    parsed = _extrair_json_resposta(content)
+    parsed = extract_json_payload(content)
     if not parsed:
         return False, f"Invalid judge JSON: {json.dumps(content)}"
     return bool(parsed.get("passed", False)), str(parsed.get("reason", ""))

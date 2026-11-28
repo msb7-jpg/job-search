@@ -1,10 +1,10 @@
 """Cálculo híbrido determinístico de aderência ATS (rubrica estruturada + Unicode NFKD)."""
 
+from app.models.profile import MasterProfile
 from app.tailor.models import (
     AtsScoreBreakdown,
     AtsSectionScore,
     JdRubric,
-    MasterProfile,
     TailoredDiff,
     VerificationWarning,
 )

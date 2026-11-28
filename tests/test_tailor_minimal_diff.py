@@ -12,7 +12,8 @@ from app.api.main import create_app
 from app.db import TailoredResumeRow, init_db, save_evaluation, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
-from app.tailor.models import BulletRewrite, SkillGroup, TailoredDiff
+from app.models.profile import SkillGroup
+from app.tailor.models import BulletRewrite, TailoredDiff
 from app.tailor.service import generate_tailored_diff, verify_tailored_diff
 from tests.test_tailor_hybrid_scoring import sample_pt_profile
 
@@ -47,7 +48,7 @@ class TestTailorMinimalDiffAndDedup(unittest.TestCase):
         mock_resp.json.return_value = {"choices": [{"message": {"content": json.dumps(llm_payload)}}]}
         mock_resp.raise_for_status.return_value = None
 
-        with patch("app.tailor.service.requests.post", return_value=mock_resp):
+        with patch("app.llm.client.requests.post", return_value=mock_resp):
             generated, warnings = generate_tailored_diff(
                 profile=self.profile,
                 job_title="Dev Python",

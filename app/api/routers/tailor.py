@@ -11,7 +11,8 @@ from app.api.deps import get_db_session, get_settings
 from app.api.schemas import ResumeTemplateInfoSchema
 from app.core.user_config import load_search_config
 from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume, update_application_status
-from app.tailor.models import TailoredDiff, load_master_profile
+from app.models.profile import load_master_profile
+from app.tailor.models import TailoredDiff
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.service import TailorGenerationError, generate_tailored_diff, verify_tailored_diff

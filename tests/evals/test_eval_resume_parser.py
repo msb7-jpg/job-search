@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.tailor.models import ParsedResumeResult
+from app.models.profile import ParsedResumeResult
 from app.tailor.parser import parse_resume_with_llm
 
 RAW_SAMPLE_RESUME = """

@@ -2,12 +2,10 @@
 
 import re
 
-import requests
-
 from app.core.config import Settings, settings as default_settings
-from app.matchers.llm_matcher import _montar_headers_llm
-from app.tailor.models import MasterProfile, load_master_profile
-from app.tailor.service import detect_jd_language
+from app.llm.client import post_chat_completion
+from app.models.profile import MasterProfile, load_master_profile
+from app.shared.language import detect_jd_language
 
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL)
 _CODE_FENCE_START_RE = re.compile(r"^```[a-zA-Z0-9_-]*\s*")
@@ -103,12 +101,11 @@ def generate_outreach_dm(
         f"{profile_summary}"
     )
 
-    url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
     try:
-        response = requests.post(
-            url,
-            headers=_montar_headers_llm(settings.llm_api_key),
-            json={
+        raw_content = post_chat_completion(
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key,
+            payload={
                 "model": settings.llm_model_name,
                 "messages": [
                     {"role": "system", "content": system_prompt},
@@ -118,9 +115,6 @@ def generate_outreach_dm(
             },
             timeout=max(settings.llm_timeout, 60),
         )
-        response.raise_for_status()
-        payload = response.json()
-        raw_content = str(payload["choices"][0]["message"]["content"])
     except Exception as exc:
         raise OutreachGenerationError.llm_unavailable(exc) from exc
 

@@ -4,7 +4,8 @@ import re
 import unicodedata
 from collections import Counter
 
-from app.tailor.models import MasterProfile, TailoredDiff
+from app.models.profile import MasterProfile
+from app.tailor.models import TailoredDiff
 
 _MAX_JD_KEYWORDS = 20
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9+#./-]*")

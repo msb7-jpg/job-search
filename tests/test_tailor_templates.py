@@ -14,7 +14,7 @@ from app.db import init_db, save_evaluation, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation, MatchLevelEnum, ProfileMatch, ResumeMatch
-from app.tailor.models import (
+from app.models.profile import (
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,
@@ -22,8 +22,8 @@ from app.tailor.models import (
     MasterProfile,
     ProfileIdentity,
     SkillGroup,
-    TailoredDiff,
 )
+from app.tailor.models import TailoredDiff
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.template_registry import (
     DEFAULT_RESUME_TEMPLATE_ID,

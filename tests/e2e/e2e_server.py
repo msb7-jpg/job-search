@@ -26,7 +26,7 @@ from app.db import (
     compute_url_hash,
     init_db,
 )
-from app.tailor.models import (
+from app.models.profile import (
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,

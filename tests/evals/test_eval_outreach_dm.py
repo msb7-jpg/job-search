@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, SkillGroup
 from app.outreach.service import generate_outreach_dm
-from app.tailor.models import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, SkillGroup
 from tests.evals.conftest import judge_with_llm
 
 

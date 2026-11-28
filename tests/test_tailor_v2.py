@@ -6,8 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from pypdf import PdfWriter
 
-from app.tailor.models import (
-    BulletRewrite,
+from app.models.profile import (
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,
@@ -15,8 +14,8 @@ from app.tailor.models import (
     MasterProfile,
     ProfileIdentity,
     SkillGroup,
-    TailoredDiff,
 )
+from app.tailor.models import BulletRewrite, TailoredDiff
 from app.tailor.parser import parse_resume_with_llm
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.service import verify_tailored_diff
@@ -159,7 +158,7 @@ class TestTailorStudioV2(unittest.TestCase):
         mock_response.json.return_value = {"choices": [{"message": {"content": json.dumps(mock_payload)}}]}
         mock_response.raise_for_status.return_value = None
 
-        with patch("app.tailor.parser.requests.post", return_value=mock_response):
+        with patch("app.llm.client.requests.post", return_value=mock_response):
             parsed = parse_resume_with_llm("Ada Lovelace — UFPE Monitoria de Algoritmos")
 
         self.assertEqual(len(parsed.profile.academic_experiences), 1)

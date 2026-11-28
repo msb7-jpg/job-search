@@ -15,14 +15,8 @@ from app.db import JobRow, init_db, save_evaluation, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation, MatchLevelEnum, ProfileMatch, ResumeMatch
+from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, SkillGroup
 from app.outreach.repository import save_outreach_dm, update_recruiter_info
-from app.tailor.models import (
-    ExperienceBullet,
-    ExperienceEntry,
-    MasterProfile,
-    ProfileIdentity,
-    SkillGroup,
-)
 
 
 def _sample_profile() -> MasterProfile:
@@ -165,7 +159,7 @@ class TestRecruiterOutreach(unittest.TestCase):
 
         with (
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
-            patch("app.outreach.service.requests.post", return_value=fake_response) as mock_post,
+            patch("app.llm.client.requests.post", return_value=fake_response) as mock_post,
         ):
             resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
 
@@ -189,7 +183,7 @@ class TestRecruiterOutreach(unittest.TestCase):
 
         with (
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
-            patch("app.outreach.service.requests.post", side_effect=requests.ConnectionError("LLM offline")),
+            patch("app.llm.client.requests.post", side_effect=requests.ConnectionError("LLM offline")),
         ):
             llm_err_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
         self.assertEqual(llm_err_resp.status_code, 502)
@@ -201,7 +195,7 @@ class TestRecruiterOutreach(unittest.TestCase):
         blank_response.json.return_value = {"choices": [{"message": {"content": "   "}}]}
         with (
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
-            patch("app.outreach.service.requests.post", return_value=blank_response),
+            patch("app.llm.client.requests.post", return_value=blank_response),
         ):
             blank_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
         self.assertEqual(blank_resp.status_code, 502)

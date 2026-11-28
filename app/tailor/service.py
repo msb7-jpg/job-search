@@ -1,34 +1,14 @@
 import re
 
-import requests
-
 from app.core.config import Settings, settings as default_settings
-from app.matchers.llm_matcher import _extrair_json_resposta, _montar_headers_llm
-from app.tailor.models import MasterProfile, TailoredDiff, VerificationWarning
+from app.llm.client import extract_json_payload, post_chat_completion
+from app.models.profile import MasterProfile
+from app.shared.language import detect_jd_language
+from app.tailor.models import TailoredDiff, VerificationWarning
 from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.text_utils import normalize_text, term_in_text
 
 _NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
-
-_PT_STOPWORDS = frozenset(
-    {
-        "vaga",
-        "requisitos",
-        "experiência",
-        "desenvolvimento",
-        "conhecimento",
-        "empresa",
-        "trabalho",
-        "remoto",
-        "híbrido",
-        "benefícios",
-        "candidato",
-        "atuação",
-        "com",
-        "para",
-        "como",
-    }
-)
 
 
 class TailorGenerationError(RuntimeError):
@@ -43,13 +23,6 @@ class TailorGenerationError(RuntimeError):
     @classmethod
     def invalid_json(cls) -> "TailorGenerationError":
         return cls("O LLM não retornou JSON válido para o TailoredDiff.")
-
-
-def detect_jd_language(text: str) -> str:
-    """Detecta de forma determinística se o texto está majoritariamente em português ou inglês."""
-    words = re.findall(r"[a-záéíóúâêôãõç]+", (text or "").lower())
-    pt_hits = sum(1 for word in words if word in _PT_STOPWORDS)
-    return "pt" if pt_hits >= 3 else "en"
 
 
 def _detect_profile_language(profile: MasterProfile) -> str:
@@ -227,12 +200,11 @@ def generate_tailored_diff(
         f"Languages: {[lang_item.model_dump(mode='json') for lang_item in profile.languages]}"
     )
 
-    url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
     try:
-        resp = requests.post(
-            url,
-            headers=_montar_headers_llm(settings.llm_api_key),
-            json={
+        content = post_chat_completion(
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key,
+            payload={
                 "model": settings.llm_model_name,
                 "messages": [
                     {"role": "system", "content": system_prompt},
@@ -242,12 +214,10 @@ def generate_tailored_diff(
             },
             timeout=max(settings.llm_timeout, 60),
         )
-        resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
     except Exception as exc:
         raise TailorGenerationError.llm_failed(exc) from exc
 
-    parsed = _extrair_json_resposta(content)
+    parsed = extract_json_payload(content)
     if not parsed:
         raise TailorGenerationError.invalid_json()
 

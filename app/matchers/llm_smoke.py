@@ -1,10 +1,10 @@
 import time
 
 from app.core.config import Settings
+from app.llm.client import check_llm_health
 from app.matchers.llm_matcher import (
     avaliar_vaga_com_llm,
     carregar_texto_curriculo,
-    verificar_servidor_llm_ativo,
 )
 from app.models.job import JobItem
 
@@ -18,7 +18,7 @@ def executar_teste_llm() -> None:
     print(f"🤖 Modelo Configurado: {cfg.llm_model_name}")
     print("=" * 80)
 
-    ativo, modelo_detectado = verificar_servidor_llm_ativo(cfg.llm_base_url, cfg.llm_api_key, timeout=4)
+    ativo, modelo_detectado = check_llm_health(cfg.llm_base_url, cfg.llm_api_key, timeout=4)
     if not ativo:
         print(f"❌ Erro: O servidor em {cfg.llm_base_url} não respondeu ao endpoint /models.")
         return

@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from app.tailor.models import (
+from app.models.profile import (
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,
     MasterProfile,
     ProfileIdentity,
     SkillGroup,
-    TailoredDiff,
 )
+from app.tailor.models import TailoredDiff
 from app.tailor.service import generate_tailored_diff
 from tests.evals.conftest import judge_with_llm
 

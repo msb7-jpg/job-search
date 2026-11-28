@@ -12,18 +12,20 @@ from app.api.main import create_app
 from app.db import init_db, save_evaluation, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
-from app.tailor.models import (
-    BulletRewrite,
+from app.models.profile import (
     EducationEntry,
     ExperienceBullet,
     ExperienceEntry,
-    JdQualification,
-    JdResponsibility,
-    JdRubric,
     LanguageEntry,
     MasterProfile,
     ProfileIdentity,
     SkillGroup,
+)
+from app.tailor.models import (
+    BulletRewrite,
+    JdQualification,
+    JdResponsibility,
+    JdRubric,
     TailoredDiff,
 )
 from app.tailor.scoring import compute_ats_breakdown
@@ -200,7 +202,7 @@ class TestHybridScoring(unittest.TestCase):
         with (
             patch("app.api.routers.tailor.load_master_profile", return_value=self.profile),
             patch("app.tailor.renderer.render_html_to_pdf", side_effect=lambda _html, path: _write_blank_pdf(path, 1)),
-            patch("app.tailor.service.requests.post", side_effect=AssertionError("LLM must not run on PATCH")),
+            patch("app.llm.client.requests.post", side_effect=AssertionError("LLM must not run on PATCH")),
         ):
             patch_resp = client.patch(
                 f"/api/jobs/{job_db_id}/tailor", json={"diff": edited_diff.model_dump(mode="json"), "cover_letter_md": ""}

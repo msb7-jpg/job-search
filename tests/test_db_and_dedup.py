@@ -248,7 +248,7 @@ class TestDbAndDeduplication(unittest.TestCase):
             ProviderRegistry._providers.pop("repeattest", None)
 
     @patch("app.pipeline.export_pdfs_from_db")
-    @patch("app.matchers.llm_matcher.verificar_servidor_llm_ativo", return_value=(True, "test-model"))
+    @patch("app.matchers.llm_matcher.check_llm_health", return_value=(True, "test-model"))
     @patch(
         "app.matchers.llm_matcher.avaliar_vaga_com_llm",
         return_value=LlmEvaluation(aprovado=True, score_llm=88, status="APPROVED", justificativa="Aprovada no retry"),

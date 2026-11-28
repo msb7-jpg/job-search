@@ -5,8 +5,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
 from app.core.config import DATA_DIR
-from app.exporters.pdf_exporter import render_html_to_pdf
-from app.tailor.models import ExperienceEntry, MasterProfile, ProfileIdentity, TailoredDiff, VerificationWarning
+from app.models.profile import ExperienceEntry, MasterProfile, ProfileIdentity
+from app.shared.pdf import render_html_to_pdf
+from app.tailor.models import TailoredDiff, VerificationWarning
 from app.tailor.scoring import MAX_RESUME_PAGES
 from app.tailor.template_registry import (
     DEFAULT_RESUME_PAGE_SIZE,

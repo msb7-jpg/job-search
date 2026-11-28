@@ -2,13 +2,12 @@ import io
 import json
 import re
 
-import requests
 from pydantic import ValidationError
 from pypdf import PdfReader
 
 from app.core.config import Settings, settings as default_settings
-from app.matchers.llm_matcher import _extrair_json_resposta, _montar_headers_llm
-from app.tailor.models import ExperienceEntry, MasterProfile, ParsedResumeResult
+from app.llm.client import extract_json_payload, post_chat_completion
+from app.models.profile import ExperienceEntry, MasterProfile, ParsedResumeResult
 
 
 class ResumeParseError(RuntimeError):
@@ -133,20 +132,17 @@ def parse_resume_with_llm(
         "temperature": 0.1,
     }
 
-    url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
     try:
-        resp = requests.post(
-            url,
-            headers=_montar_headers_llm(settings.llm_api_key),
-            json=payload,
+        content = post_chat_completion(
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key,
+            payload=payload,
             timeout=max(settings.llm_timeout, 60),
         )
-        resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
     except Exception as exc:
         raise ResumeParseError.llm_failed(exc) from exc
 
-    parsed_dict = _extrair_json_resposta(content)
+    parsed_dict = extract_json_payload(content)
     if not parsed_dict or "profile" not in parsed_dict:
         raise ResumeParseError.invalid_json()
 

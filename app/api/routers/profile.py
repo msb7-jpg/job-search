@@ -4,7 +4,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_settings
-from app.tailor.models import MasterProfile, ParsedResumeResult, load_master_profile, save_master_profile
+from app.models.profile import MasterProfile, ParsedResumeResult, load_master_profile, save_master_profile
 from app.tailor.parser import ResumeParseError, extract_text_from_upload, parse_resume_with_llm
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])

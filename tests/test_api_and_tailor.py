@@ -16,17 +16,10 @@ from app.db import ScrapeRunRow, init_db, save_evaluation, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation, MatchLevelEnum, ProfileMatch, ResumeMatch
+from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, SkillGroup
 from app.shared.classifiers import avaliar_pre_filtro_job_bruto
 from app.shared.html_formatter import html_to_markdown
-from app.tailor.models import (
-    BulletRewrite,
-    ExperienceBullet,
-    ExperienceEntry,
-    MasterProfile,
-    ProfileIdentity,
-    SkillGroup,
-    TailoredDiff,
-)
+from app.tailor.models import BulletRewrite, TailoredDiff
 from app.tailor.parser import _sanitize_nulls
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.service import verify_tailored_diff

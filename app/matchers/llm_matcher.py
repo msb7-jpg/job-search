@@ -1,6 +1,3 @@
-import contextlib
-import json
-import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -9,9 +6,10 @@ from tqdm import tqdm
 
 from app.core.config import Settings
 from app.core.logging import logger
+from app.llm.client import build_llm_headers, check_llm_health, extract_json_payload
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation
-from app.tailor.models import DEFAULT_MASTER_PROFILE_PATH, load_master_profile
+from app.models.profile import DEFAULT_MASTER_PROFILE_PATH, load_master_profile
 
 CURRICULO_FALLBACK = "Software Engineer candidate profile not yet configured."
 
@@ -37,48 +35,6 @@ def carregar_texto_curriculo(caminho_curriculo: Path) -> str:
         except Exception as erro:
             logger.warning(f"⚠️ [LLM-JUDGE] Não foi possível ler '{caminho_curriculo}': {erro}")
     return CURRICULO_FALLBACK
-
-
-def _montar_headers_llm(api_key: str) -> dict[str, str]:
-    headers = {"Content-Type": "application/json"}
-    if api_key and api_key != "not-needed":
-        headers["Authorization"] = f"Bearer {api_key}"
-    return headers
-
-
-def verificar_servidor_llm_ativo(base_url: str, api_key: str = "not-needed", timeout: int = 3) -> tuple[bool, str | None]:
-    """Verifica se o servidor OpenAI-Compatible responde ao endpoint /v1/models e lista o primeiro modelo."""
-    url_modelos = f"{base_url.rstrip('/')}/models"
-    headers = _montar_headers_llm(api_key)
-    with contextlib.suppress(Exception):
-        resposta = requests.get(url_modelos, headers=headers, timeout=timeout)
-        if resposta.status_code == 200:
-            dados = resposta.json()
-            lista_modelos = dados.get("data", [])
-            if isinstance(lista_modelos, list) and lista_modelos:
-                primeiro_id = lista_modelos[0].get("id")
-                return True, str(primeiro_id) if primeiro_id else None
-            return True, None
-    return False, None
-
-
-def _extrair_json_resposta(texto_bruto: str) -> dict:
-    # Remover blocos de pensamento <think>...</think> caso modelos de reasoning os emitam
-    texto_limpo = re.sub(r"<think>.*?</think>", "", texto_bruto, flags=re.DOTALL).strip()
-    # Remover cercas markdown ```json ... ```
-    texto_limpo = re.sub(r"^```(?:json)?\s*", "", texto_limpo)
-    texto_limpo = re.sub(r"\s*```$", "", texto_limpo).strip()
-
-    try:
-        return json.loads(texto_limpo)
-    except Exception:
-        correspondencia = re.search(r"\{.*\}", texto_limpo, flags=re.DOTALL)
-        if correspondencia:
-            try:
-                return json.loads(correspondencia.group(0))
-            except Exception:
-                pass
-    return {}
 
 
 def avaliar_vaga_com_llm(
@@ -151,14 +107,14 @@ def avaliar_vaga_com_llm(
     }
 
     url_chat = f"{base_url.rstrip('/')}/chat/completions"
-    headers = _montar_headers_llm(api_key)
+    headers = build_llm_headers(api_key)
 
     try:
         resposta = requests.post(url_chat, headers=headers, json=payload, timeout=timeout)
         if resposta.status_code == 200:
             dados_resp = resposta.json()
             conteudo = dados_resp.get("choices", [{}])[0].get("message", {}).get("content", "")
-            json_extraido = _extrair_json_resposta(conteudo)
+            json_extraido = extract_json_payload(conteudo)
             if json_extraido:
                 aprovado_bool = bool(json_extraido.get("aprovado", False))
                 remoto_bool = bool(json_extraido.get("remoto_viavel_brasil", True))
@@ -210,7 +166,7 @@ def filtrar_vagas_com_llm_em_lote(
     if not vagas or not settings.usar_filtro_llm:
         return vagas, [], []
 
-    ativo, modelo_detectado = verificar_servidor_llm_ativo(
+    ativo, modelo_detectado = check_llm_health(
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
         timeout=3,
