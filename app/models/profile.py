@@ -13,62 +13,62 @@ DEFAULT_MASTER_PROFILE_PATH = _DEFAULT_DATA_DIR / "master_profile.json"
 
 
 class ProfileIdentity(BaseModel):
-    full_name: str = ""
-    headline: str = ""
-    email: str = ""
-    phone: str = ""
-    location: str = ""
-    linkedin_url: str = ""
-    github_url: str = ""
-    portfolio_url: str = ""
+    full_name: str = Field(default="", max_length=160)
+    headline: str = Field(default="", max_length=160)
+    email: str = Field(default="", max_length=160)
+    phone: str = Field(default="", max_length=64)
+    location: str = Field(default="", max_length=160)
+    linkedin_url: str = Field(default="", max_length=300)
+    github_url: str = Field(default="", max_length=300)
+    portfolio_url: str = Field(default="", max_length=300)
 
 
 class ExperienceBullet(BaseModel):
-    id: str
-    text: str
-    tags: list[str] = Field(default_factory=list)
+    id: str = Field(max_length=80)
+    text: str = Field(max_length=500)
+    tags: list[str] = Field(default_factory=list, max_length=20)
 
 
 class ExperienceEntry(BaseModel):
-    id: str
-    company: str
-    role: str
-    location: str = ""
-    start_date: str = ""
-    end_date: str = "Present"
-    bullets: list[ExperienceBullet] = Field(default_factory=list)
+    id: str = Field(max_length=80)
+    company: str = Field(max_length=160)
+    role: str = Field(max_length=160)
+    location: str = Field(default="", max_length=160)
+    start_date: str = Field(default="", max_length=40)
+    end_date: str = Field(default="Present", max_length=40)
+    bullets: list[ExperienceBullet] = Field(default_factory=list, max_length=15)
 
 
 class EducationEntry(BaseModel):
-    institution: str
-    degree: str
-    location: str = ""
-    start_date: str = ""
-    end_date: str = ""
-    highlights: list[str] = Field(default_factory=list)
+    institution: str = Field(max_length=160)
+    degree: str = Field(max_length=160)
+    location: str = Field(default="", max_length=160)
+    start_date: str = Field(default="", max_length=40)
+    end_date: str = Field(default="", max_length=40)
+    highlights: list[str] = Field(default_factory=list, max_length=10)
 
 
 class SkillGroup(BaseModel):
-    category: str
-    skills: list[str] = Field(default_factory=list)
+    category: str = Field(max_length=80)
+    skills: list[str] = Field(default_factory=list, max_length=30)
 
 
 class LanguageEntry(BaseModel):
-    language: str
-    proficiency: str
+    language: str = Field(max_length=80)
+    proficiency: str = Field(max_length=80)
 
 
 class MasterProfile(BaseModel):
     """Structured candidate profile editable from the UI (zero hardcoded personal data)."""
 
-    version: str = "v1"
+    version: str = Field(default="v1", max_length=32)
     identity: ProfileIdentity = Field(default_factory=ProfileIdentity)
-    default_summary: str = ""
-    experiences: list[ExperienceEntry] = Field(default_factory=list)
-    academic_experiences: list[ExperienceEntry] = Field(default_factory=list)
-    education: list[EducationEntry] = Field(default_factory=list)
-    skill_groups: list[SkillGroup] = Field(default_factory=list)
-    languages: list[LanguageEntry] = Field(default_factory=list)
+    default_summary: str = Field(default="", max_length=2000)
+    experiences: list[ExperienceEntry] = Field(default_factory=list, max_length=15)
+    academic_experiences: list[ExperienceEntry] = Field(default_factory=list, max_length=10)
+    education: list[EducationEntry] = Field(default_factory=list, max_length=8)
+    skill_groups: list[SkillGroup] = Field(default_factory=list, max_length=15)
+    languages: list[LanguageEntry] = Field(default_factory=list, max_length=10)
     qa_vault: dict[str, str] = Field(
         default_factory=lambda: {
             "salary_expectation_brl": "",
@@ -76,7 +76,8 @@ class MasterProfile(BaseModel):
             "notice_period": "",
             "work_authorization": "",
             "english_level": "",
-        }
+        },
+        max_length=30,
     )
 
     def all_experience_bullets(self) -> dict[str, str]:

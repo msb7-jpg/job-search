@@ -3,8 +3,8 @@
 import json
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, joinedload
 
 from app.db.dedup import KnownEvaluatedJobs, compute_canonical_key, compute_url_hash
 from app.db.orm import ApplicationRow, JobEvaluationRow, JobRow, utcnow
@@ -35,56 +35,54 @@ def load_evaluated_job_keys(session: Session) -> KnownEvaluatedJobs:
         .where(JobEvaluationRow.llm_status.in_(("APPROVED", "REJECTED", "SKIPPED")))
     )
     url_hashes: set[str] = set()
-    provider_external_ids: set[tuple[str, str]] = set()
-    provider_canonical_keys: set[tuple[str, str]] = set()
+    ext_keys: set[tuple[str, str]] = set()
+    canon_keys: set[tuple[str, str]] = set()
     for url_hash, provider, external_id, canonical_key in session.execute(stmt):
         if url_hash:
             url_hashes.add(url_hash)
-        provider_lower = (provider or "").strip().lower()
-        if provider_lower and external_id:
-            provider_external_ids.add((provider_lower, external_id.strip()))
-        if provider_lower and canonical_key:
-            provider_canonical_keys.add((provider_lower, canonical_key))
-    return KnownEvaluatedJobs(
-        url_hashes=frozenset(url_hashes),
-        provider_external_ids=frozenset(provider_external_ids),
-        provider_canonical_keys=frozenset(provider_canonical_keys),
-    )
+        prov = (provider or "").strip().lower()
+        if prov and external_id:
+            ext_keys.add((prov, external_id.strip()))
+        if prov and canonical_key:
+            canon_keys.add((prov, canonical_key))
+    return KnownEvaluatedJobs(frozenset(url_hashes), frozenset(ext_keys), frozenset(canon_keys))
 
 
-def _find_existing_job(
+def _register_lookup(
+    row: JobRow,
+    lookups: tuple[dict[str, JobRow], dict[tuple[str, str], JobRow], dict[tuple[str, str], JobRow]],
+) -> None:
+    by_url, by_ext, by_canonical = lookups
+    if row.url_hash:
+        by_url.setdefault(row.url_hash, row)
+    prov, ext = (row.provider or "").strip().lower(), (row.external_id or "").strip()
+    if prov and ext:
+        by_ext.setdefault((prov, ext), row)
+    if prov and row.canonical_key:
+        by_canonical.setdefault((prov, row.canonical_key), row)
+
+
+def _prefetch_existing_jobs(
     session: Session,
-    *,
-    url_hash: str,
-    provider: str,
-    external_id: str,
-    canonical_key: str,
-) -> JobRow | None:
-    """Find an existing job by url_hash, (provider, external_id), or (provider, canonical_key)."""
-    by_url = session.scalar(select(JobRow).where(JobRow.url_hash == url_hash))
-    if by_url is not None:
-        return by_url
+    prepared: list[tuple[JobItem, str, str]],
+) -> tuple[dict[str, JobRow], dict[tuple[str, str], JobRow], dict[tuple[str, str], JobRow]]:
+    """Batch-load candidate existing JobRows with evaluation/application to avoid per-item N+1 queries."""
+    url_hashes = list({uh for _, uh, _ in prepared if uh})
+    ext_ids = list({(item.job_id or "").strip() for item, _, _ in prepared if (item.job_id or "").strip()})
+    canonical_keys = list({ck for _, _, ck in prepared if ck})
+    lookups: tuple[dict[str, JobRow], dict[tuple[str, str], JobRow], dict[tuple[str, str], JobRow]] = ({}, {}, {})
+    cols = ((JobRow.url_hash, url_hashes), (JobRow.external_id, ext_ids), (JobRow.canonical_key, canonical_keys))
 
-    provider_lower = (provider or "").strip().lower()
-    clean_ext_id = (external_id or "").strip()
-    if provider_lower and clean_ext_id:
-        by_ext = session.scalar(
-            select(JobRow)
-            .where(func.lower(JobRow.provider) == provider_lower, JobRow.external_id == clean_ext_id)
-            .order_by(JobRow.id)
-            .limit(1)
+    for start in range(0, max(len(url_hashes), len(ext_ids), len(canonical_keys), 1), 300):
+        filters = [col.in_(vals[start : start + 300]) for col, vals in cols if vals[start : start + 300]]
+        if not filters:
+            continue
+        stmt = (
+            select(JobRow).options(joinedload(JobRow.evaluation), joinedload(JobRow.application)).where(or_(*filters)).order_by(JobRow.id)
         )
-        if by_ext is not None:
-            return by_ext
-
-    if provider_lower and canonical_key:
-        return session.scalar(
-            select(JobRow)
-            .where(func.lower(JobRow.provider) == provider_lower, JobRow.canonical_key == canonical_key)
-            .order_by(JobRow.id)
-            .limit(1)
-        )
-    return None
+        for row in session.scalars(stmt).unique():
+            _register_lookup(row, lookups)
+    return lookups
 
 
 def upsert_scraped_jobs(
@@ -98,15 +96,25 @@ def upsert_scraped_jobs(
     requeued_existing: list[tuple[JobRow, JobItem]] = []
     already_evaluated: list[JobRow] = []
 
-    for item in items:
-        url_hash = compute_url_hash(item.link or item.job_id)
-        canonical_key = compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value)
-        existing = _find_existing_job(
-            session,
-            url_hash=url_hash,
-            provider=item.provider,
-            external_id=item.job_id,
-            canonical_key=canonical_key,
+    prepared = [
+        (
+            item,
+            compute_url_hash(item.link or item.job_id),
+            compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value),
+        )
+        for item in items
+    ]
+    lookups = _prefetch_existing_jobs(session, prepared)
+    by_url, by_ext, by_canonical = lookups
+    new_rows: list[JobRow] = []
+
+    for item, url_hash, canonical_key in prepared:
+        provider_lower = (item.provider or "").strip().lower()
+        clean_ext_id = (item.job_id or "").strip()
+        existing = (
+            by_url.get(url_hash)
+            or (by_ext.get((provider_lower, clean_ext_id)) if provider_lower and clean_ext_id else None)
+            or (by_canonical.get((provider_lower, canonical_key)) if provider_lower and canonical_key else None)
         )
 
         if existing is not None:
@@ -141,16 +149,15 @@ def upsert_scraped_jobs(
             scrape_run_id=scrape_run_id,
         )
         row.application = ApplicationRow(status="NEW", updated_at=now)
-        session.add(row)
-        session.flush()
+        new_rows.append(row)
+        _register_lookup(row, lookups)
         newly_inserted.append((row, item))
 
+    if new_rows:
+        session.add_all(new_rows)
+        session.flush()
     session.commit()
-    return UpsertResult(
-        newly_inserted=newly_inserted,
-        requeued_existing=requeued_existing,
-        already_evaluated=already_evaluated,
-    )
+    return UpsertResult(newly_inserted, requeued_existing, already_evaluated)
 
 
 def save_evaluation(
@@ -209,14 +216,14 @@ def row_to_job_item(row: JobRow) -> JobItem:
     if evaluation is not None:
         skills = json.loads(evaluation.matched_skills_json or "[]")
         score = evaluation.layer1_score
-        if score >= 85:
-            nivel = MatchLevelEnum.EXCELENTE
-        elif score >= 70:
-            nivel = MatchLevelEnum.ALTO
-        elif score >= 50:
-            nivel = MatchLevelEnum.MEDIO
-        else:
-            nivel = MatchLevelEnum.BAIXO
+        nivel = next(
+            (
+                lvl
+                for threshold, lvl in ((85, MatchLevelEnum.EXCELENTE), (70, MatchLevelEnum.ALTO), (50, MatchLevelEnum.MEDIO))
+                if score >= threshold
+            ),
+            MatchLevelEnum.BAIXO,
+        )
 
         profile_match = ProfileMatch(
             score_porcentagem=score,
@@ -256,14 +263,19 @@ def row_to_job_item(row: JobRow) -> JobItem:
 
 def get_pending_llm_jobs(session: Session) -> list[tuple[JobRow, JobItem]]:
     """Return all jobs with PENDING LLM status for rejudge."""
-    stmt = select(JobRow).join(JobEvaluationRow, JobEvaluationRow.job_id == JobRow.id).where(JobEvaluationRow.llm_status == "PENDING")
-    rows = list(session.scalars(stmt))
+    stmt = (
+        select(JobRow)
+        .options(joinedload(JobRow.evaluation))
+        .join(JobEvaluationRow, JobEvaluationRow.job_id == JobRow.id)
+        .where(JobEvaluationRow.llm_status == "PENDING")
+    )
+    rows = list(session.scalars(stmt).unique())
     return [(row, row_to_job_item(row)) for row in rows]
 
 
 def get_jobs_for_pdf(session: Session) -> tuple[list[JobItem], list[JobItem]]:
     """Return (qualified, rejected) JobItems sorted by score for PDF export."""
-    rows = list(session.scalars(select(JobRow).join(JobEvaluationRow)))
+    rows = list(session.scalars(select(JobRow).options(joinedload(JobRow.evaluation)).join(JobEvaluationRow)).unique())
     qualified: list[JobItem] = []
     rejected: list[JobItem] = []
 

@@ -112,6 +112,7 @@ def generate_outreach_dm(
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.4,
+                "max_tokens": 400,
             },
             timeout=max(settings.llm_timeout, 60),
         )

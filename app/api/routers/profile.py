@@ -26,14 +26,14 @@ async def api_parse_resume(
     file: Annotated[UploadFile | None, File()] = None,
 ) -> ParsedResumeResult:
     extracted = (raw_text or "").strip()
-    if file is not None:
-        content = await file.read()
-        extracted = extract_text_from_upload(file.filename or "resume.txt", content)
-
-    if not extracted:
-        raise HTTPException(status_code=400, detail="Envie um arquivo (.pdf, .md, .txt) ou cole o texto do currículo.")
-
     try:
+        if file is not None:
+            content = await file.read()
+            extracted = await run_in_threadpool(extract_text_from_upload, file.filename or "resume.txt", content)
+
+        if not extracted:
+            raise HTTPException(status_code=400, detail="Envie um arquivo (.pdf, .md, .txt) ou cole o texto do currículo.")
+
         return await run_in_threadpool(parse_resume_with_llm, extracted, get_settings())
     except ResumeParseError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

@@ -9,20 +9,33 @@ from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
 from app.models.profile import ExperienceEntry, MasterProfile, ParsedResumeResult
 
+MAX_RESUME_PDF_PAGES = 2
+
 
 class ResumeParseError(RuntimeError):
+    def __init__(self, message: str, *, status_code: int = 502) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
     @classmethod
     def empty_text(cls) -> "ResumeParseError":
-        return cls("Texto do currículo vazio.")
+        return cls("Texto do currículo vazio.", status_code=400)
+
+    @classmethod
+    def too_many_pages(cls, page_count: int) -> "ResumeParseError":
+        return cls(
+            f"O PDF enviado possui {page_count} páginas. O limite máximo permitido é de {MAX_RESUME_PDF_PAGES} páginas.",
+            status_code=400,
+        )
 
     @classmethod
     def llm_failed(cls, exc: Exception) -> "ResumeParseError":
-        return cls(f"Falha ao consultar LLM para parse do currículo: {exc}")
+        return cls(f"Falha ao consultar LLM para parse do currículo: {exc}", status_code=502)
 
     @classmethod
     def invalid_json(cls, details: str = "") -> "ResumeParseError":
         suffix = f" ({details})" if details else ""
-        return cls(f"O LLM não retornou um JSON válido para o perfil.{suffix}")
+        return cls(f"O LLM não retornou um JSON válido para o perfil.{suffix}", status_code=502)
 
 
 def _sanitize_nulls(value: object) -> object:
@@ -39,6 +52,8 @@ def extract_text_from_upload(filename: str, content_bytes: bytes) -> str:
     lower = (filename or "").lower()
     if lower.endswith(".pdf"):
         reader = PdfReader(io.BytesIO(content_bytes))
+        if len(reader.pages) > MAX_RESUME_PDF_PAGES:
+            raise ResumeParseError.too_many_pages(len(reader.pages))
         pages = [page.extract_text() or "" for page in reader.pages]
         return "\n".join(pages).strip()
     return content_bytes.decode("utf-8", errors="replace").strip()
@@ -130,6 +145,7 @@ def parse_resume_with_llm(
             {"role": "user", "content": f"=== RAW RESUME ===\n{cleaned[:9000]}"},
         ],
         "temperature": 0.1,
+        "max_tokens": 3500,
     }
 
     try:

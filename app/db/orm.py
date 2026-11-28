@@ -34,7 +34,7 @@ class JobRow(Base):
     description_md: Mapped[str] = mapped_column(Text, default="")
     posted_at: Mapped[str] = mapped_column(String(64), default="Recente")
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     scrape_run_id: Mapped[int | None] = mapped_column(ForeignKey("scrape_runs.id", ondelete="SET NULL"), nullable=True, index=True)
 
     evaluation: Mapped["JobEvaluationRow | None"] = relationship(
@@ -56,12 +56,12 @@ class JobEvaluationRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True, index=True)
-    layer1_score: Mapped[int] = mapped_column(Integer, default=0)
+    layer1_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
     matched_skills_json: Mapped[str] = mapped_column(Text, default="[]")
     missing_skills_json: Mapped[str] = mapped_column(Text, default="[]")
     llm_status: Mapped[str] = mapped_column(String(32), default="PENDING", index=True)
     llm_approved: Mapped[bool] = mapped_column(Boolean, default=False)
-    llm_score: Mapped[int] = mapped_column(Integer, default=0)
+    llm_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
     llm_reasoning: Mapped[str] = mapped_column(Text, default="")
     discard_layer: Mapped[str | None] = mapped_column(String(128), nullable=True)
     discard_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

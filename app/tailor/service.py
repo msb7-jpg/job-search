@@ -9,6 +9,7 @@ from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.text_utils import normalize_text, term_in_text
 
 _NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
+_MAX_PROFILE_CATALOG_CHARS = 10_000
 
 
 class TailorGenerationError(RuntimeError):
@@ -190,14 +191,18 @@ def generate_tailored_diff(
         "9. Put any JD requirement the candidate lacks into `missing_keywords_honest_note` (never fake it)."
     )
 
-    user_prompt = (
-        f"=== TARGET JOB ===\nTitle: {job_title}\nCompany: {company}\nDescription:\n{description_md[:4500]}\n\n"
-        f"=== CANDIDATE PROFILE ===\nDefault Summary: {profile.default_summary}\n"
+    profile_section = (
+        f"Default Summary: {profile.default_summary}\n"
         f"Experiences Catalog: {bullet_catalog}\n"
         f"Academic Experiences & Monitorias Catalog: {academic_catalog}\n"
         f"Skills Catalog: {skill_catalog}\n"
         f"Education: {[edu.model_dump(mode='json') for edu in profile.education]}\n"
         f"Languages: {[lang_item.model_dump(mode='json') for lang_item in profile.languages]}"
+    )[:_MAX_PROFILE_CATALOG_CHARS]
+
+    user_prompt = (
+        f"=== TARGET JOB ===\nTitle: {job_title}\nCompany: {company}\nDescription:\n{description_md[:4500]}\n\n"
+        f"=== CANDIDATE PROFILE ===\n{profile_section}"
     )
 
     try:
@@ -211,6 +216,7 @@ def generate_tailored_diff(
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.2,
+                "max_tokens": 3000,
             },
             timeout=max(settings.llm_timeout, 60),
         )

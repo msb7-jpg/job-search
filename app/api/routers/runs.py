@@ -2,7 +2,7 @@ import json
 import queue
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -105,11 +105,12 @@ def api_delete_run(
 def api_get_run_logs(
     run_id: int,
     session: Annotated[Session, Depends(get_db_session)],
+    tail: int = Query(default=500, ge=1, le=5000),
 ) -> ScrapeRunLogsResponse:
     run_row = get_scrape_run(session, run_id)
     if run_row is None:
         raise HTTPException(status_code=404, detail="Execução não encontrada.")
-    logs = [line for line in (run_row.logs_text).splitlines() if line]
+    logs = [line for line in (run_row.logs_text).splitlines() if line][-tail:]
     return ScrapeRunLogsResponse(
         id=run_row.id,
         status=run_row.status,

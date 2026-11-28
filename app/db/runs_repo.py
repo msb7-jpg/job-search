@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.engine import init_db
@@ -46,8 +46,8 @@ def delete_scrape_run(session: Session, run_id: int) -> tuple[int, int] | None:
     stmt = select(JobRow).options(joinedload(JobRow.evaluation), joinedload(JobRow.application)).where(JobRow.scrape_run_id == run_id)
     linked_jobs = list(session.scalars(stmt).unique())
 
-    deleted_jobs = 0
-    preserved_jobs = 0
+    delete_ids: list[int] = []
+    preserve_ids: list[int] = []
     for job in linked_jobs:
         app_status = job.application.status if job.application is not None else None
         llm_status = job.evaluation.llm_status if job.evaluation is not None else None
@@ -55,16 +55,22 @@ def delete_scrape_run(session: Session, run_id: int) -> tuple[int, int] | None:
         is_rejected_or_untriaged = llm_status in ("REJECTED", "SKIPPED") or app_status in (None, "NEW")
 
         if not is_active_workflow and is_rejected_or_untriaged:
-            session.delete(job)
-            deleted_jobs += 1
+            delete_ids.append(job.id)
         else:
-            job.scrape_run_id = None
-            preserved_jobs += 1
+            preserve_ids.append(job.id)
+
+    for start in range(0, len(preserve_ids), 500):
+        chunk = preserve_ids[start : start + 500]
+        session.execute(update(JobRow).where(JobRow.id.in_(chunk)).values(scrape_run_id=None))
+
+    for start in range(0, len(delete_ids), 500):
+        chunk = delete_ids[start : start + 500]
+        session.execute(delete(JobRow).where(JobRow.id.in_(chunk)))
 
     session.flush()
     session.delete(run_row)
     session.commit()
-    return deleted_jobs, preserved_jobs
+    return len(delete_ids), len(preserve_ids)
 
 
 def get_scrape_run(session: Session, run_id: int) -> ScrapeRunRow | None:

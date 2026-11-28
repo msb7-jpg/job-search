@@ -1,6 +1,6 @@
 """Dashboard job queries and application workflow status mutations."""
 
-from sqlalchemy import desc, func, or_, select
+from sqlalchemy import desc, func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.orm import ApplicationRow, JobEvaluationRow, JobRow, utcnow
@@ -151,19 +151,15 @@ def ignore_jobs_by_company(session: Session, company_name: str) -> int:
     if not clean:
         return 0
 
+    matching_job_ids = select(JobRow.id).where(func.lower(JobRow.company).contains(clean))
     stmt = (
-        select(JobRow)
-        .join(ApplicationRow, ApplicationRow.job_id == JobRow.id)
+        update(ApplicationRow)
         .where(
-            func.lower(JobRow.company).contains(clean),
+            ApplicationRow.job_id.in_(matching_job_ids),
             ApplicationRow.status.in_(("NEW", "SAVED")),
         )
+        .values(status="IGNORED", updated_at=utcnow())
     )
-    rows = list(session.scalars(stmt))
-    now = utcnow()
-    for row in rows:
-        if row.application is not None:
-            row.application.status = "IGNORED"
-            row.application.updated_at = now
+    result = session.execute(stmt)
     session.commit()
-    return len(rows)
+    return int(getattr(result, "rowcount", 0) or 0)
