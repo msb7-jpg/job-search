@@ -122,9 +122,12 @@ test.describe('QA Semantic Regressions', () => {
     await page.goto('/');
 
     // Bug #6: selecting Gupy keeps LinkedIn in provider select
-    const providerSelect = page.locator('select').first();
-    await providerSelect.selectOption('Gupy');
-    await expect(providerSelect.locator('option[value="LinkedIn"]')).toHaveCount(1);
+    const providerSelect = page.getByRole('combobox', { name: 'Filter by provider' });
+    await providerSelect.click();
+    await page.getByRole('option', { name: 'Gupy' }).click();
+    await providerSelect.click();
+    await expect(page.getByRole('option', { name: 'LinkedIn' })).toHaveCount(1);
+    await page.getByRole('option', { name: 'Gupy' }).click();
 
     // Bug #8: tailoring a NEW job from Inbox keeps it in Inbox
     await page.getByRole('button', { name: /^Tailor$/i }).click();
@@ -137,7 +140,8 @@ test.describe('QA Semantic Regressions', () => {
     await expect(page.getByRole('heading', { name: 'Gupy Junior Dev' })).toBeVisible();
 
     // Bug #9: pressing X on Ignored tab does not send PATCH /status
-    await providerSelect.selectOption('');
+    await providerSelect.click();
+    await page.getByRole('option', { name: 'All providers' }).click();
     await page.getByRole('tab', { name: /^Ignored/i }).click();
     await expect(page.getByRole('heading', { name: 'Ignored LinkedIn Dev' })).toBeVisible();
 

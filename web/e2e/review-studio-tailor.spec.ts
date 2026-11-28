@@ -40,8 +40,8 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     expect(llmLog.count).toBe(1);
     await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
     await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
-    const templateSelect = page.getByLabel('Resume template');
-    await expect(templateSelect).toHaveValue('jakes');
+    const templateSelect = page.getByRole('combobox', { name: 'Resume template' });
+    await expect(templateSelect).toContainText(/Jake/i);
 
     // When: switch template to Modern Emerald (re-renders via PATCH without calling the LLM again)
     const templatePatch = page.waitForResponse(
@@ -50,7 +50,8 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
         res.request().method() === 'PATCH' &&
         res.status() === 200
     );
-    await templateSelect.selectOption('modern');
+    await templateSelect.click();
+    await page.getByRole('option', { name: /Modern/i }).click();
     await templatePatch;
     const llmLogAfterSwitch = await getRecordedLlmRequests(request);
     expect(llmLogAfterSwitch.count).toBe(1);

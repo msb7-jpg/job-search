@@ -62,7 +62,9 @@ test.describe('Tracker -> Recruiter Outreach AI & Stage Persistence', () => {
         res.request().method() === 'PATCH' &&
         res.status() === 200
     );
-    await page.locator('table select').first().selectOption('APPLIED');
+    const stageCombobox = page.locator('table').getByRole('combobox').first();
+    await stageCombobox.click();
+    await page.getByRole('option', { name: 'Applied' }).click();
     const appliedResponse = await appliedPatch;
     const appliedJson = (await appliedResponse.json()) as {
       status: string;
@@ -76,6 +78,6 @@ test.describe('Tracker -> Recruiter Outreach AI & Stage Persistence', () => {
     expect(appliedJson.recruiter_connected).toBe(true);
 
     await page.reload();
-    await expect(page.locator('table select').first()).toHaveValue('APPLIED');
+    await expect(page.locator('table').getByRole('combobox').first()).toContainText('Applied');
   });
 });
