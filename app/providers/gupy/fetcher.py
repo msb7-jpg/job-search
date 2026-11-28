@@ -1,7 +1,9 @@
+import json
 import time
 from datetime import UTC, datetime
 
 import requests
+from bs4 import BeautifulSoup
 
 from app.core.logging import logger
 from app.models.enums import TimeFilterEnum, WorkModelEnum
@@ -155,3 +157,62 @@ def buscar_vagas_gupy_por_query(
             break
 
     return vagas_coletadas
+
+
+_GUPY_SECTIONS: tuple[tuple[str, str], ...] = (
+    ("Descrição da vaga", "description"),
+    ("Responsabilidades e atribuições", "responsibilities"),
+    ("Requisitos e qualificações", "prerequisites"),
+    ("Informações adicionais", "relevantExperiences"),
+    ("Outras informações", "additionalInformation"),
+)
+
+
+def _extrair_descricao_next_data(html_pagina: str) -> str:
+    """Extrai e formata o HTML completo da vaga a partir do __NEXT_DATA__ da Gupy."""
+    soup = BeautifulSoup(html_pagina, "html.parser")
+    script_tag = soup.find("script", id="__NEXT_DATA__")
+    if script_tag is None or not script_tag.string:
+        return ""
+
+    try:
+        payload = json.loads(script_tag.string)
+    except (ValueError, TypeError):
+        return ""
+
+    job_data = payload.get("props", {}).get("pageProps", {}).get("job")
+    if not isinstance(job_data, dict):
+        return ""
+
+    secoes: list[str] = []
+    for titulo_secao, campo in _GUPY_SECTIONS:
+        conteudo_html = job_data.get(campo)
+        if not isinstance(conteudo_html, str) or not conteudo_html.strip():
+            continue
+        conteudo_md = html_to_markdown(conteudo_html)
+        if conteudo_md:
+            secoes.append(f"## {titulo_secao}\n\n{conteudo_md}")
+
+    return "\n\n".join(secoes)
+
+
+def enriquecer_vaga_gupy(job: JobItem, timeout: int) -> JobItem:
+    """Busca a página pública da vaga na Gupy para recuperar o HTML rico de descrição."""
+    if not job.link:
+        return job
+
+    try:
+        resposta = requests.get(
+            job.link,
+            headers={**HEADERS_PADRAO, "Accept": "text/html"},
+            timeout=timeout,
+        )
+        if resposta.status_code == 200:
+            descricao_enriquecida = _extrair_descricao_next_data(resposta.text)
+            if descricao_enriquecida:
+                job.descricao_completa = descricao_enriquecida
+                job.descricao_resumida = descricao_enriquecida[:300]
+    except Exception as erro:
+        logger.debug(f"[GUPY-DETAIL] Erro ao enriquecer '{job.job_id}': {erro}")
+
+    return job

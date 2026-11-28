@@ -5,7 +5,7 @@ from tqdm import tqdm
 from app.core.logging import logger
 from app.models.job import JobItem
 from app.providers.base import JobProviderStrategy, ProviderContext
-from app.providers.gupy.fetcher import buscar_vagas_gupy_por_query
+from app.providers.gupy.fetcher import buscar_vagas_gupy_por_query, enriquecer_vaga_gupy
 from app.providers.registry import ProviderRegistry
 
 
@@ -13,7 +13,10 @@ from app.providers.registry import ProviderRegistry
 class GupyProvider(JobProviderStrategy):
     provider_name: ClassVar[str] = "Gupy"
     badge_colors: ClassVar[tuple[str, str]] = ("#7c3aed", "#ffffff")
-    supports_enrichment: ClassVar[bool] = False
+    supports_enrichment: ClassVar[bool] = True
+
+    def enrichment_workers(self, context: ProviderContext) -> int:
+        return context.settings.max_workers_ats
 
     def search_jobs(self, context: ProviderContext) -> list[JobItem]:
         queries_vistas: set[str] = set()
@@ -40,3 +43,6 @@ class GupyProvider(JobProviderStrategy):
                 barra_gupy.update(1)
 
         return vagas_gupy
+
+    def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:
+        return enriquecer_vaga_gupy(job=job, timeout=context.settings.http_timeout)

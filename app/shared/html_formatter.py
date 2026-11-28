@@ -86,7 +86,7 @@ def html_to_markdown(raw_html: str) -> str:
     _replace_headings_and_bold(soup)
     _replace_lists_and_blocks(soup)
 
-    raw_text = soup.get_text()
+    raw_text = soup.get_text().replace("\xa0", " ")
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in raw_text.splitlines()]
     joined = _collapse_list_gaps("\n".join(lines))
     return re.sub(r"\n{3,}", "\n\n", joined).strip()
