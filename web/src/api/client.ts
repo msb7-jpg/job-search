@@ -29,11 +29,14 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
 
   if (!resp.ok) {
     let detail = `Request failed (${resp.status})`;
-    try {
-      const errBody = await resp.json();
-      if (errBody?.detail) detail = String(errBody.detail);
-    } catch {
-      // ignore non-JSON errors
+    const rawText = await resp.text().catch(() => '');
+    if (rawText) {
+      try {
+        const errBody = JSON.parse(rawText);
+        detail = errBody?.detail ? String(errBody.detail) : rawText.slice(0, 200);
+      } catch {
+        detail = rawText.slice(0, 200);
+      }
     }
     throw new ApiError(resp.status, detail);
   }
