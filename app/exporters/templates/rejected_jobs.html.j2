@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Relatório de Auditoria de Vagas Rejeitadas - {{ formatted_date }}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 14mm 14mm 14mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-size: 11px;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-header {
+    background: linear-gradient(135deg, #881337 0%, #4c0519 100%);
+    color: #ffffff;
+    padding: 18px 22px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+  .report-header-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #9f1239; padding-bottom: 10px; margin-bottom: 10px; }
+  .report-title { font-size: 19px; font-weight: 800; letter-spacing: -0.5px; color: #ffffff; display: flex; align-items: center; }
+  .report-date { font-size: 12px; color: #fecdd3; font-weight: 500; }
+  .report-meta { display: flex; gap: 20px; font-size: 11px; color: #ffe4e6; }
+  .report-meta strong { color: #ffffff; }
+  .metrics-strip { display: flex; gap: 12px; margin-bottom: 18px; }
+  .metric-card { flex: 1; background: #ffffff; border: 1px solid #fecdd3; padding: 10px 14px; border-radius: 8px; text-align: center; }
+  .metric-value { font-size: 18px; font-weight: 800; color: #be123c; }
+  .metric-label { font-size: 9.5px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+  .reject-card {
+    background: #ffffff; border: 1px solid #f1f5f9; border-left: 3px solid #e11d48;
+    border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; page-break-inside: avoid;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .reject-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .reject-header-left, .reject-header-right { display: flex; align-items: center; gap: 6px; }
+  .badge-plataforma { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; }
+  .badge-camada { font-size: 9.5px; background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 3px; font-weight: 600; display: inline-flex; align-items: center; }
+  .badge-tag { font-size: 9.5px; background: #f8fafc; color: #64748b; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; }
+  .badge-status-reject { font-size: 9.5px; background: #ffe4e6; color: #9f1239; padding: 2px 6px; border-radius: 3px; font-weight: 700; display: inline-flex; align-items: center; }
+  .reject-title-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+  .reject-index { font-size: 11px; font-weight: 700; color: #94a3b8; }
+  .reject-title { font-size: 13px; font-weight: 700; color: #0f172a; }
+  .reject-company { font-size: 11.5px; color: #475569; }
+  .reject-reason-box { background: #fff1f2; border: 1px solid #ffe4e6; color: #881337; padding: 8px 10px; border-radius: 5px; font-size: 10.5px; line-height: 1.45; margin-bottom: 6px; }
+  .reject-reason-box strong { color: #be123c; display: block; margin-bottom: 2px; }
+  .reject-reason-text { color: #4c0519; }
+  .reject-footer { text-align: right; }
+  .reject-link { font-size: 9.5px; color: #2563eb; text-decoration: none; display: inline-flex; align-items: center; }
+  .empty-card { text-align: center; padding: 40px; color: #64748b; }
+</style>
+</head>
+<body>
+  <div class="report-header">
+    <div class="report-header-top">
+      <div class="report-title">Auditoria de Vagas Rejeitadas &amp; Justificativas</div>
+      <div class="report-date">Emissão: {{ formatted_date }}</div>
+    </div>
+    <div class="report-meta">
+      <div>Transparência Total de Filtragem: <strong>Camada 1 (Heurística) + Camada 2 (LLM Judge)</strong></div>
+      <div>Alvo: <strong>Júnior (até 2 anos) • 100% Remoto Brasil</strong></div>
+    </div>
+  </div>
+
+  <div class="metrics-strip">
+    <div class="metric-card"><div class="metric-value">{{ metrics.total }}</div><div class="metric-label">Total Descartadas</div></div>
+    <div class="metric-card"><div class="metric-value">{{ metrics.seniority }}</div><div class="metric-label">Senioridade &gt; 2 Anos / Pleno / Sênior</div></div>
+    <div class="metric-card"><div class="metric-value">{{ metrics.location }}</div><div class="metric-label">Local Incompatível / Presencial</div></div>
+    <div class="metric-card"><div class="metric-value">{{ metrics.stack }}</div><div class="metric-label">Stack / Match Insuficiente</div></div>
+  </div>
+
+  {% if cards %}
+    {% for card in cards %}
+    <div class="reject-card">
+      <div class="reject-header">
+        <div class="reject-header-left">
+          <span class="badge-plataforma" style="background-color: {{ card.bg_color }}; color: {{ card.text_color }};">{{ card.provider }}</span>
+          <span class="badge-camada">{{ card.layer }}</span>
+          <span class="badge-tag">{{ card.location }}</span>
+        </div>
+        <div class="reject-header-right">
+          <span class="badge-status-reject">Rejeitada</span>
+        </div>
+      </div>
+      <div class="reject-title-row">
+        <span class="reject-index">#{{ loop.index }}</span>
+        <h3 class="reject-title">{{ card.title }}</h3>
+        <span class="reject-company">({{ card.company }})</span>
+      </div>
+      <div class="reject-reason-box">
+        <strong>Motivo e Diagnóstico do Descarte:</strong>
+        <div class="reject-reason-text">{{ card.reason }}</div>
+      </div>
+      <div class="reject-footer">
+        <a href="{{ card.link }}" class="reject-link">Auditar vaga original no {{ card.provider }}</a>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="reject-card empty-card">
+      <p>Nenhuma vaga descartada registrada nesta rodada.</p>
+    </div>
+  {% endif %}
+</body>
+</html>

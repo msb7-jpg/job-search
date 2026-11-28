@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Relatório Executivo de Vagas Qualificadas - {{ formatted_date }}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 14mm 14mm 14mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-size: 11.5px;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pdf-icon { width: 12px; height: 12px; display: inline-block; vertical-align: -1.5px; margin-right: 3px; flex-shrink: 0; }
+  .pdf-icon-md { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
+  .report-header-clean {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0f172a; color: #ffffff; padding: 12px 18px; border-radius: 8px; margin-bottom: 16px;
+  }
+  .report-header-clean .header-title { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; }
+  .report-header-clean .header-badge { background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; }
+  .report-header-clean .header-date { font-size: 11px; color: #94a3b8; font-weight: 500; display: flex; align-items: center; }
+  .job-description-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #3b82f6;
+    padding: 9px 12px; border-radius: 4px; color: #334155; font-size: 10.5px; line-height: 1.5;
+    margin-bottom: 12px; white-space: pre-line;
+  }
+  .job-card {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 16px 18px; margin-bottom: 16px; page-break-inside: avoid; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  }
+  .job-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .job-header-left, .job-header-right { display: flex; align-items: center; gap: 6px; }
+  .badge-plataforma { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-tag { font-size: 10px; background: #f1f5f9; color: #475569; padding: 3px 7px; border-radius: 4px; font-weight: 500; display: inline-flex; align-items: center; }
+  .badge-score { font-size: 11px; background: #dbeafe; color: #1d4ed8; padding: 3px 8px; border-radius: 4px; font-weight: 700; display: inline-flex; align-items: center; }
+  .badge-ai { font-size: 11px; background: #fef3c7; color: #b45309; padding: 3px 8px; border-radius: 4px; font-weight: 700; display: inline-flex; align-items: center; }
+  .badge-level { background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+  .job-title { font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+  .job-company { font-size: 12px; color: #334155; margin-bottom: 12px; display: flex; align-items: center; gap: 4px; }
+  .ai-box { background: #eef2ff; border-left: 3px solid #6366f1; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; }
+  .ai-box-title { font-weight: 700; color: #4338ca; font-size: 11px; margin-bottom: 3px; display: flex; align-items: center; }
+  .ai-box-content { color: #1e1b4b; font-size: 11px; line-height: 1.4; }
+  .section-subtitle { font-size: 10.5px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; }
+  .skills-container { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .skill-pill { background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; font-size: 10px; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
+  .job-highlights { list-style: none; margin-bottom: 14px; }
+  .job-highlights li { position: relative; padding-left: 14px; color: #334155; margin-bottom: 3px; font-size: 10.5px; }
+  .job-highlights li::before { content: "•"; position: absolute; left: 4px; color: #2563eb; font-weight: bold; }
+  .job-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #e2e8f0; padding-top: 10px; }
+  .btn-apply { display: inline-flex; align-items: center; background: #2563eb; color: #ffffff !important; text-decoration: none; font-weight: 700; font-size: 11px; padding: 6px 14px; border-radius: 6px; }
+  .job-link-text { font-size: 9.5px; color: #94a3b8; max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty-card { text-align: center; padding: 40px; color: #64748b; }
+</style>
+</head>
+<body>
+  <div class="report-header-clean">
+    <div class="header-title">
+      <svg class="pdf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      Vagas Qualificadas <span class="header-badge">{{ cards|length }}</span>
+    </div>
+    <div class="header-date">
+      <svg class="pdf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Emissão: {{ formatted_date }}
+    </div>
+  </div>
+
+  {% if cards %}
+    {% for card in cards %}
+    <div class="job-card">
+      <div class="job-header">
+        <div class="job-header-left">
+          <span class="badge-plataforma" style="background-color: {{ card.bg_color }}; color: {{ card.text_color }};">{{ card.provider }}</span>
+          <span class="badge-tag">{{ card.posted_at }}</span>
+          <span class="badge-tag">{{ card.location }}</span>
+          <span class="badge-tag">100% Remoto</span>
+        </div>
+        <div class="job-header-right">
+          <span class="badge-score">Match: {{ card.heuristic_score }}%</span>
+          <span class="badge-ai">Score IA: {{ card.llm_score }}%</span>
+        </div>
+      </div>
+
+      <h2 class="job-title">{{ loop.index }}. {{ card.title }}</h2>
+      <div class="job-company"><strong>{{ card.company }}</strong> • Nível Confirmado: <span class="badge-level">{{ card.llm_level }}</span></div>
+
+      <div class="ai-box">
+        <div class="ai-box-title">Parecer Técnico da Inteligência Artificial:</div>
+        <div class="ai-box-content">{{ card.llm_reasoning }}</div>
+      </div>
+
+      <div class="section-subtitle">Tecnologias &amp; Habilidades Identificadas:</div>
+      <div class="skills-container">
+        {% for skill in card.skills %}
+        <span class="skill-pill">{{ skill }}</span>
+        {% else %}
+        <span class="skill-pill">Python &amp; Full-Stack</span>
+        {% endfor %}
+      </div>
+
+      <div class="section-subtitle">Descrição &amp; Escopo da Oportunidade:</div>
+      <div class="job-description-box">{{ card.description }}</div>
+
+      {% if card.highlights %}
+      <div class="section-subtitle">Destaques e Requisitos Identificados:</div>
+      <ul class="job-highlights">
+        {% for line in card.highlights %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      <div class="job-footer">
+        <a href="{{ card.link }}" class="btn-apply">Candidatar-se &rarr;</a>
+        <span class="job-link-text">{{ card.link }}</span>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="job-card empty-card">
+      <p>Nenhuma oportunidade qualificada com 100% de aderência na rodada de hoje.</p>
+    </div>
+  {% endif %}
+</body>
+</html>
