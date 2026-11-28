@@ -6,11 +6,11 @@ Mandatory code patterns and documentation layout. For hard bans and mechanical g
 
 ## 1. Backend Patterns (Python 3.14 + FastAPI + SQLite)
 
-- **Repository Delegation:** Keep SQLAlchemy `select(...)` and mutations in `app/db.py` repository functions; routers in `app/api/routers/*.py` stay thin and inject `Annotated[Session, Depends(get_db_session)]`.
+- **Repository Delegation:** Keep SQLAlchemy `select(...)` and mutations in `app/db/` repository modules (`ingest_repo.py`, `jobs_repo.py`, `runs_repo.py`, `tailor_repo.py`); routers in `app/api/routers/*.py` stay thin and inject `Annotated[Session, Depends(get_db_session)]`.
 - **Background Execution:** Use `ThreadPoolExecutor` and `BackgroundRunManager` (`app/api/run_manager.py`) for async jobs and SSE streaming — no Celery, Redis, or Alembic.
-- **Dynamic Config:** Read queries, skills, scoring rules, and `blacklisted_companies` from `UserSearchConfig` (`app/core/user_config.py`) and candidate data from `MasterProfile` (`app/tailor/models.py`).
-- **Constrained Tailoring:** Use `TailoredDiff` + `verify_tailored_diff()` (`app/tailor/service.py`) + `render_tailored_resume_pdf()` (`app/tailor/renderer.py`) via shared `render_html_to_pdf()` (`app/exporters/pdf_exporter.py`).
-- **Complexity & Hygiene:** Ruff enforces `C901` (`max-complexity = 15`); extract explaining variables for non-trivial conditionals and keep modules `<= 300` lines (`scripts/check_python_hygiene.py`).
+- **Dynamic Config:** Read queries, skills, scoring rules, and `blacklisted_companies` from `UserSearchConfig` (`app/core/user_config.py`) and candidate data from `MasterProfile` (`app/models/profile.py`).
+- **Shared LLM & PDF Infra:** Use `app/llm/client.py` for OpenAI-compatible HTTP calls/JSON extraction and `render_html_to_pdf()` (`app/shared/pdf.py`) for Chromium PDF rendering; use `TailoredDiff` + `verify_tailored_diff()` (`app/tailor/service.py`) + `render_tailored_resume_pdf()` (`app/tailor/renderer.py`).
+- **Complexity & Hygiene:** Ruff enforces `C901` (`max-complexity = 10`), `PLR0911`, and `S110`; `scripts/check_python_hygiene.py` enforces `<= 300` lines on every Python file (zero exclusions), `<= 15` public methods/class, `<= 50` statements/function, zero single-letter variables, and zero cross-module private imports.
 
 ---
 

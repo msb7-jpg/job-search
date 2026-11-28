@@ -13,7 +13,7 @@
 | **Validation & Config** | Pydantic v2, `pydantic-settings`, JSON files (`search_config.json`, `master_profile.json`) |
 | **Background Execution** | `ThreadPoolExecutor` + `BackgroundRunManager` (`app/api/run_manager.py`) + Server-Sent Events (SSE) |
 | **AI / LLM** | OpenAI-compatible HTTP client (`LLM_BASE_URL`) for Layer 2 Judging, Resume Parsing, `TailoredDiff`, and Outreach DMs |
-| **PDF Rendering** | Jinja2 multi-template registry (`jakes.html.j2` default, `modern.html.j2`) + Headless Chromium (`render_html_to_pdf()`) + `pypdf` |
+| **PDF Rendering** | Jinja2 multi-template registry (`jakes.html.j2` default, `modern.html.j2`, `qualified_jobs.html.j2`, `rejected_jobs.html.j2`) + Headless Chromium (`app/shared/pdf.py`) + `pypdf` |
 | **Frontend** | React 19, TypeScript (~5.8), Vite 6, **Bun** (mandatory package manager/runner) |
 | **Frontend State & Data** | TanStack Query v5 (`queryOptions`), Preact Signals (`@preact/signals-react`), `@dnd-kit`, TanStack Table v8 |
 | **UI & Styling** | Tailwind CSS v4, `shadcn/ui` (Radix UI), `lucide-react`, Geist Variable & Geist Mono Variable |
@@ -25,21 +25,22 @@
 
 ```text
 job-search/
-├── proxy_pool/               # Standalone reactive proxy rotator (zero app.* imports)
+├── proxy_pool/               # Standalone reactive proxy rotator (rotator, pool_ops, replenish, validator, cache, telemetry, client, record, sources)
 ├── app/
 │   ├── api/                  # FastAPI app, deps, schemas, SSE run_manager, routers/
 │   │   └── routers/          # jobs, outreach, runs, config, profile, tailor
 │   ├── core/                 # Settings, logging, UserSearchConfig (search_config.json)
 │   ├── data/                 # SQLite DB, search_config.json, master_profile.json, resumes/
-│   ├── exporters/            # Shared Headless Chromium render_html_to_pdf() helper
+│   ├── db/                   # SQLite WAL engine, ORM models, dedup, ingest/jobs/runs/tailor repositories
+│   ├── exporters/            # Jinja2-backed qualified/rejected job PDF & Markdown report exporters
+│   ├── llm/                  # Shared OpenAI-compatible HTTP client, health check & JSON extraction
 │   ├── matchers/             # Keyword scoring & concurrent fail-closed LLM Judge
-│   ├── models/               # Pydantic models & StrEnums
+│   ├── models/               # Pydantic models, StrEnums & MasterProfile domain/persistence
 │   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
 │   ├── profiles/             # Default profile schema & scoring rules
 │   ├── providers/            # Strategy + Registry scrapers (linkedin, gupy, inhire, ciandt, fullstack) & dry-run probe.py
-│   ├── shared/               # Layer 1 pre-filter classifiers, blocklists, HTML->Markdown formatter
-│   ├── tailor/               # LLM resume parser, MasterProfile, TailoredDiff, ATS scoring, verifier, PDF renderer
-│   ├── db.py                 # SQLite WAL engine, 5 SQLAlchemy models, repository functions
+│   ├── shared/               # Layer 1 pre-filter classifiers, blocklists, HTML->Markdown, language detection, Chromium PDF helper
+│   ├── tailor/               # LLM resume parser, TailoredDiff, ATS scoring, verifier, PDF renderer
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> optional PDF
 │   └── main.py               # CLI entrypoint (run, rejudge, export-pdf)
 ├── web/
@@ -78,8 +79,8 @@ job-search/
 - `GET /api/runs/{run_id}/stream` streams SSE events consumed by `EventSource` in `web/src/features/scraper/hooks/`.
 
 ### 3.4 Persistence & Module Boundaries
-- **SQLite WAL (`app/db.py`):** 5 core tables (`jobs`, `job_evaluations`, `applications`, `tailored_resumes`, `scrape_runs`) with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`.
+- **SQLite WAL (`app/db/`):** 5 core tables (`jobs`, `job_evaluations`, `applications`, `tailored_resumes`, `scrape_runs`) with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`, split by responsibility across `engine.py`, `orm.py`, `dedup.py`, `ingest_repo.py`, `jobs_repo.py`, `runs_repo.py`, and `tailor_repo.py`.
 - **JSON Config Stores:** `app/data/search_config.json` (`UserSearchConfig`) and `app/data/master_profile.json` (`MasterProfile`).
 - **Enforced Boundaries (`import-linter` in `pyproject.toml`):**
   - `proxy_pool` cannot import `app`.
-  - `app.db` and `app.providers` cannot import `app.api` or `app.tailor`.
+  - Strict 9-layer modular monolith (`app.api | app.main` → `app.pipeline` → `app.matchers | app.tailor | app.outreach | app.exporters` → `app.providers` → `app.db | app.llm` → `app.core` → `app.shared` → `app.models` → `app.profiles`), forbidding upward imports and cross-domain imports between peer domains.

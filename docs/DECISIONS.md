@@ -9,6 +9,7 @@ Index of major architectural and tooling decisions for `job-search`. Each milest
 | [0003](adr/0003-constrained-diff-tailoring-and-chromium-pdf.md) | Constrained Diff-Based Tailoring & Headless Chromium PDF | Accepted |
 | [0004](adr/0004-react-signals-tanstack-and-bun-frontend.md) | React 19 + Preact Signals + TanStack + shadcn/ui + Bun | Accepted |
 | [0005](adr/0005-mechanical-gates-and-typed-string-comparison.md) | Zero-Overlap Mechanical Gates & Typed String Comparison | Accepted |
+| [0006](adr/0006-layered-modular-monolith-and-strict-ast-gates.md) | Layered Modular Monolith & Strict AST Quality Gates | Accepted |
 
 ---
 
