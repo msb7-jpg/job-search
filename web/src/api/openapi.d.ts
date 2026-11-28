@@ -347,6 +347,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health Ready */
+        get: operations["health_ready_api_health_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{full_path}": {
         parameters: {
             query?: never;
@@ -726,7 +743,7 @@ export interface components {
         };
         /**
          * MasterProfile
-         * @description Perfil mestre estruturado e editável pela UI (zero dados pessoais hardcoded).
+         * @description Structured candidate profile editable from the UI (zero hardcoded personal data).
          */
         MasterProfile: {
             /**
@@ -757,7 +774,7 @@ export interface components {
         };
         /**
          * ParsedResumeResult
-         * @description Resultado do parser LLM de currículo: perfil estruturado + queries/skills sugeridas.
+         * @description Result of the LLM resume parser: structured profile + suggested queries/skills.
          */
         ParsedResumeResult: {
             profile: components["schemas"]["MasterProfile"];
@@ -1899,6 +1916,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    health_ready_api_health_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

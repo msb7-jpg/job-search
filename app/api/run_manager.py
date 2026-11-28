@@ -1,13 +1,13 @@
-import contextlib
 import logging
 import queue
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.core.logging import logger as app_logger
+from app.core.logging import SensitiveDataFilter, log_context, logger as app_logger
 from app.db import save_latest_scrape_run_logs
 
 
@@ -17,12 +17,16 @@ class _QueueLogHandler(logging.Handler):
     def __init__(self, target_queue: queue.Queue[str | None]) -> None:
         super().__init__()
         self.target_queue = target_queue
+        self.dropped_count = 0
+        self.addFilter(SensitiveDataFilter())
         self.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-7s | %(message)s", datefmt="%H:%M:%S"))
 
     def emit(self, record: logging.LogRecord) -> None:
-        with contextlib.suppress(queue.Full):
+        try:
             msg = self.format(record)
             self.target_queue.put_nowait(msg)
+        except queue.Full:
+            self.dropped_count += 1
 
 
 @dataclass
@@ -122,19 +126,28 @@ class BackgroundRunManager:
         pump_thread = threading.Thread(target=self._pump_log_queue, args=(run_id, log_queue, stop_pump), daemon=True)
         pump_thread.start()
 
+        started = time.perf_counter()
         final_status = "COMPLETED"
-        try:
-            target_fn()
-        except Exception:
-            final_status = "FAILED"
-            app_logger.exception(f"❌ Falha na execução em background ({run_id})")
-        finally:
-            stop_pump.set()
-            log_queue.put_nowait(None)
-            pump_thread.join(timeout=2.0)
-            app_logger.removeHandler(handler)
-            proxy_logger.removeHandler(handler)
-            self._finalize_run(run_id, final_status, db_path)
+        with log_context(run_id=run_id):
+            try:
+                target_fn()
+            except Exception:
+                final_status = "FAILED"
+                app_logger.exception(f"❌ Falha na execução em background ({run_id})")
+            finally:
+                duration_ms = round((time.perf_counter() - started) * 1000, 2)
+                if handler.dropped_count > 0:
+                    app_logger.warning(f"SSE log queue dropped {handler.dropped_count} messages during run {run_id}")
+                app_logger.info(
+                    f"Background run finished (status={final_status}, duration_ms={duration_ms})",
+                    extra={"event": "background_run", "status": final_status, "duration_ms": duration_ms},
+                )
+                stop_pump.set()
+                log_queue.put_nowait(None)
+                pump_thread.join(timeout=2.0)
+                app_logger.removeHandler(handler)
+                proxy_logger.removeHandler(handler)
+                self._finalize_run(run_id, final_status, db_path)
 
     def subscribe(self, run_id: str) -> tuple[list[str], queue.Queue[str | None], bool] | None:
         """Retorna (logs_existentes, fila_live, ja_finalizado) ou None se run_id não existir."""
