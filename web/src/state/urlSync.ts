@@ -1,4 +1,9 @@
-import { APP_TAB, TRACKER_VIEW_MODE } from '@/lib/constants';
+import {
+  APP_TAB,
+  SETTINGS_SECTION,
+  type SettingsSection,
+  TRACKER_VIEW_MODE,
+} from '@/lib/constants';
 import type { AppTab } from './signals';
 
 /** Valid Tracker display modes synchronized with URL `?view=`. */
@@ -16,9 +21,12 @@ export interface UrlNavigationState {
   trackerView: TrackerViewMode;
   /** Selected historical scrape run ID in Scraper Control, or `null`. */
   historyRunId: number | null;
+  /** Active vertical section inside the Settings page. */
+  settingsSection: SettingsSection;
 }
 
 const VALID_TABS = new Set<string>(Object.values(APP_TAB));
+const VALID_SETTINGS_SECTIONS = new Set<string>(Object.values(SETTINGS_SECTION));
 
 /** Parses a strictly positive integer query parameter, returning `null` if invalid. */
 function parsePositiveInt(rawValue: string | null): number | null {
@@ -38,6 +46,7 @@ export function readUrlState(): UrlNavigationState {
       studioJobId: null,
       trackerView: TRACKER_VIEW_MODE.KANBAN,
       historyRunId: null,
+      settingsSection: SETTINGS_SECTION.FILTERS,
     };
   }
   const params = new URLSearchParams(window.location.search);
@@ -46,6 +55,11 @@ export function readUrlState(): UrlNavigationState {
   const rawView = params.get('view');
   const trackerView =
     rawView === TRACKER_VIEW_MODE.TABLE ? TRACKER_VIEW_MODE.TABLE : TRACKER_VIEW_MODE.KANBAN;
+  const rawSection = params.get('section');
+  const settingsSection =
+    rawSection && VALID_SETTINGS_SECTIONS.has(rawSection)
+      ? (rawSection as SettingsSection)
+      : SETTINGS_SECTION.FILTERS;
 
   return {
     tab,
@@ -53,6 +67,7 @@ export function readUrlState(): UrlNavigationState {
     studioJobId: parsePositiveInt(params.get('studio')),
     trackerView,
     historyRunId: parsePositiveInt(params.get('run')),
+    settingsSection,
   };
 }
 
@@ -81,6 +96,12 @@ function buildSearchString(state: UrlNavigationState): string {
     state.tab === APP_TAB.TRACKER && state.trackerView !== TRACKER_VIEW_MODE.KANBAN
   );
   setConditionalParam(params, 'run', state.historyRunId, state.tab === APP_TAB.SCRAPER);
+  setConditionalParam(
+    params,
+    'section',
+    state.settingsSection,
+    state.tab === APP_TAB.SETTINGS && state.settingsSection !== SETTINGS_SECTION.FILTERS
+  );
   const query = params.toString();
   return query ? `?${query}` : '';
 }

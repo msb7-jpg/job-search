@@ -54,6 +54,8 @@ test.describe('Profile Studio -> Parse Resume -> Sync to Settings', () => {
 
     // Then: Settings reflects the synced queries and Profile persists across reload
     await page.getByRole('button', { name: /^Settings$/i }).click();
+    await page.getByRole('tab', { name: /Search Queries/i }).click();
+    await expect(page).toHaveURL(/\?tab=settings&section=queries/);
     await expect(page.locator('textarea').filter({ hasText: /Python Junior E2E/ }).first()).toBeVisible();
 
     await page.getByRole('button', { name: /^Profile$/i }).click();

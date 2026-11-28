@@ -1,5 +1,5 @@
 import { effect, signal } from '@preact/signals-react';
-import { APP_TAB, TOAST_VARIANT } from '@/lib/constants';
+import { APP_TAB, type SettingsSection, TOAST_VARIANT } from '@/lib/constants';
 import type { MasterProfile, ParsedResumeResult, UserSearchConfig } from '@/types';
 import { readUrlState, syncUrlState, type TrackerViewMode } from './urlSync';
 
@@ -38,6 +38,9 @@ export const trackerViewSignal = signal<TrackerViewMode>(initialUrlState.tracker
 /** Selected historical scrape run ID whose logs are being inspected, or `null` for live stream. */
 export const selectedHistoryRunIdSignal = signal<number | null>(initialUrlState.historyRunId);
 
+/** Active vertical section inside the Settings page. */
+export const settingsSectionSignal = signal<SettingsSection>(initialUrlState.settingsSection);
+
 /** Active background scrape/rejudge run ID streaming logs via SSE. */
 export const activeRunIdSignal = signal<string | null>(null);
 
@@ -68,6 +71,7 @@ if (typeof window !== 'undefined') {
     studioJobIdSignal.value = restored.studioJobId;
     trackerViewSignal.value = restored.trackerView;
     selectedHistoryRunIdSignal.value = restored.historyRunId;
+    settingsSectionSignal.value = restored.settingsSection;
     isApplyingPopState = false;
   });
 }
@@ -80,6 +84,7 @@ effect(() => {
       studioJobId: studioJobIdSignal.value,
       trackerView: trackerViewSignal.value,
       historyRunId: selectedHistoryRunIdSignal.value,
+      settingsSection: settingsSectionSignal.value,
     },
     !isApplyingPopState
   );

@@ -100,3 +100,42 @@ export const TOAST_VARIANT = {
   ERROR: 'error',
   INFO: 'info',
 } as const;
+
+/**
+ * Default resume template identifier when none is selected or persisted.
+ */
+export const DEFAULT_RESUME_TEMPLATE_ID = 'jakes';
+
+/**
+ * Supported PDF page sizes for tailored resume rendering.
+ */
+export const RESUME_PAGE_SIZE = {
+  A4: 'a4',
+  LETTER: 'letter',
+} as const;
+
+/**
+ * Vertical navigation sections inside the Settings page container.
+ */
+export const SETTINGS_SECTION = {
+  FILTERS: 'filters',
+  QUERIES: 'queries',
+  SKILLS: 'skills',
+  SCORING: 'scoring',
+  RESUME: 'resume',
+} as const;
+
+/** A valid Settings vertical navigation section identifier. */
+export type SettingsSection = (typeof SETTINGS_SECTION)[keyof typeof SETTINGS_SECTION];
+
+/**
+ * Supported provider targets for dry-run query probing.
+ */
+export const PROBE_TARGET = {
+  JOBS: 'jobs',
+  ATS: 'ats',
+  INHIRE: 'inhire',
+} as const;
+
+/** A valid dry-run query probe target. */
+export type ProbeTarget = (typeof PROBE_TARGET)[keyof typeof PROBE_TARGET];

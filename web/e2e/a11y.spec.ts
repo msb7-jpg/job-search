@@ -67,5 +67,10 @@ test.describe('Accessibility (WCAG 2.1 A/AA) across all views', () => {
     await page.getByRole('button', { name: /^Settings$/i }).click();
     await expect(page.getByRole('button', { name: /Save Settings/i })).toBeVisible();
     await expectNoA11yViolations(page);
+
+    for (const sectionName of [/Search Queries/i, /Skills & Aliases/i, /Scoring Rules/i, /Resume & PDF/i]) {
+      await page.getByRole('tab', { name: sectionName }).click();
+      await expectNoA11yViolations(page);
+    }
   });
 });

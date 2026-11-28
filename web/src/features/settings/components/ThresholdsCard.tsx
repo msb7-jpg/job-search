@@ -1,5 +1,4 @@
 import { useSignal } from '@preact/signals-react';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { UserSearchConfig } from '@/types';
 
@@ -26,9 +25,14 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
   const yearsInput = useSignal<string | null>(null);
 
   return (
-    <Card className="p-4 space-y-3">
-      <div className="text-xs font-semibold text-zinc-800">Filter Thresholds</div>
-      <div className="grid grid-cols-2 gap-3 text-xs">
+    <section className="space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold text-zinc-900">Filter Thresholds</h3>
+        <p className="text-xs text-zinc-500">
+          Automatic Layer 1 gates applied before jobs reach the LLM judge.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
         <label className="space-y-1">
           <span className="text-zinc-500">Seniority Filter</span>
           <select
@@ -96,6 +100,6 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
           <span className="text-zinc-700">Remote Only</span>
         </label>
       </div>
-    </Card>
+    </section>
   );
 }

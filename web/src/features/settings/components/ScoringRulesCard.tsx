@@ -1,6 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { UserSearchConfig } from '@/types';
 
@@ -36,11 +35,11 @@ export function ScoringRulesCard({ rules, onChange }: ScoringRulesCardProps) {
   };
 
   return (
-    <Card className="p-4 space-y-3 lg:col-span-2">
+    <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold text-zinc-800">Scoring Rules</div>
-          <p className="text-[11px] text-zinc-500">
+          <h3 className="text-sm font-semibold text-zinc-900">Scoring Rules</h3>
+          <p className="text-xs text-zinc-500">
             Award points when a job description matches any (or all) skills in a group.
           </p>
         </div>
@@ -56,6 +55,12 @@ export function ScoringRulesCard({ rules, onChange }: ScoringRulesCardProps) {
         </div>
       ) : (
         <div className="space-y-2">
+          <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-zinc-400">
+            <span className="col-span-6">Skills (comma-separated)</span>
+            <span className="col-span-2">Points</span>
+            <span className="col-span-3">Match Mode</span>
+            <span className="col-span-1 text-right">Action</span>
+          </div>
           {rules.map((rule, idx) => (
             <div key={`rule-${idx}`} className="grid grid-cols-12 items-center gap-2">
               <Input
@@ -104,6 +109,6 @@ export function ScoringRulesCard({ rules, onChange }: ScoringRulesCardProps) {
           ))}
         </div>
       )}
-    </Card>
+    </section>
   );
 }
