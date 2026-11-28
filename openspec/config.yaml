@@ -10,3 +10,5 @@ context: |
   - Milestone ADRs: `docs/DECISIONS.md` and `docs/adr/`
 
   If images are used as part of a prompt to create, move the image to `assets/` inside the folder openspec/changes/<change-name>/assets/ .
+
+  please make sure to add the full datetime inside the .md files at the change, so the agent can easily know the order changes happen

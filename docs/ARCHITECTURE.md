@@ -13,7 +13,7 @@
 | **Validation & Config** | Pydantic v2, `pydantic-settings`, JSON files (`search_config.json`, `master_profile.json`) |
 | **Background Execution** | `ThreadPoolExecutor` + `BackgroundRunManager` (`app/api/run_manager.py`) + Server-Sent Events (SSE) |
 | **AI / LLM** | OpenAI-compatible HTTP client (`LLM_BASE_URL`) for Layer 2 Judging, Resume Parsing, `TailoredDiff`, and Outreach DMs |
-| **PDF Rendering** | Jinja2 (`resume.html.j2`) + Headless Chromium (`render_html_to_pdf()`) + `pypdf` |
+| **PDF Rendering** | Jinja2 multi-template registry (`jakes.html.j2` default, `modern.html.j2`) + Headless Chromium (`render_html_to_pdf()`) + `pypdf` |
 | **Frontend** | React 19, TypeScript (~5.8), Vite 6, **Bun** (mandatory package manager/runner) |
 | **Frontend State & Data** | TanStack Query v5 (`queryOptions`), Preact Signals (`@preact/signals-react`), `@dnd-kit`, TanStack Table v8 |
 | **UI & Styling** | Tailwind CSS v4, `shadcn/ui` (Radix UI), `lucide-react`, Geist Variable & Geist Mono Variable |
@@ -36,7 +36,7 @@ job-search/
 │   ├── models/               # Pydantic models & StrEnums
 │   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
 │   ├── profiles/             # Default profile schema & scoring rules
-│   ├── providers/            # Strategy + Registry scrapers (linkedin, gupy, inhire, ciandt, fullstack)
+│   ├── providers/            # Strategy + Registry scrapers (linkedin, gupy, inhire, ciandt, fullstack) & dry-run probe.py
 │   ├── shared/               # Layer 1 pre-filter classifiers, blocklists, HTML->Markdown formatter
 │   ├── tailor/               # LLM resume parser, MasterProfile, TailoredDiff, ATS scoring, verifier, PDF renderer
 │   ├── db.py                 # SQLite WAL engine, 5 SQLAlchemy models, repository functions

@@ -131,6 +131,12 @@ export type ParsedResumeResult = Omit<Required<Schemas['ParsedResumeResult']>, '
   profile: MasterProfile;
 };
 
+/** Metadata describing a selectable resume PDF template. */
+export type ResumeTemplateInfo = Required<Schemas['ResumeTemplateInfoSchema']>;
+
+/** Supported PDF page sizes for resume rendering. */
+export type ResumePageSize = UserSearchConfig['resume_page_size'];
+
 /** Response returned after generating or re-rendering a tailored resume PDF. */
 export type TailorResponse = Omit<
   Required<Schemas['TailorResponse']>,
@@ -140,4 +146,16 @@ export type TailorResponse = Omit<
   diff: TailoredDiff;
   /** Anti-hallucination and page-count warnings. */
   verification_warnings: VerificationWarning[];
+};
+
+/** Request payload for dry-run probing a single search query. */
+export type ProbeQueryRequest = Required<Schemas['ProbeQueryRequest']>;
+
+/** Single lightweight job sample returned by a query probe. */
+export type ProbeQuerySample = Required<Schemas['ProbeQuerySampleSchema']>;
+
+/** Dry-run query probe response including count, samples, and cooldown metadata. */
+export type ProbeQueryResponse = Omit<Required<Schemas['ProbeQueryResponse']>, 'samples'> & {
+  /** Bounded list of matching sample jobs. */
+  samples: ProbeQuerySample[];
 };

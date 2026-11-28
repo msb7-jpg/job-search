@@ -226,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/probe-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Probe Query */
+        post: operations["api_probe_query_api_config_probe_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -288,6 +305,23 @@ export interface paths {
         };
         /** Api Get Resume Pdf */
         get: operations["api_get_resume_pdf_api_jobs__job_id__resume_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tailor/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api List Resume Templates */
+        get: operations["api_list_resume_templates_api_tailor_templates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -750,6 +784,56 @@ export interface components {
              * @default
              */
             cover_letter_md: string;
+            /** Template Id */
+            template_id?: string | null;
+        };
+        /** ProbeQueryRequest */
+        ProbeQueryRequest: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "jobs" | "ats" | "inhire";
+            /** Query */
+            query: string;
+            /**
+             * Use Proxy
+             * @default true
+             */
+            use_proxy: boolean;
+        };
+        /** ProbeQueryResponse */
+        ProbeQueryResponse: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "jobs" | "ats" | "inhire";
+            /** Provider */
+            provider: string;
+            /** Query */
+            query: string;
+            /** Count */
+            count: number;
+            /** Is Truncated */
+            is_truncated: boolean;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Cooldown Seconds */
+            cooldown_seconds: number;
+            /** Samples */
+            samples: components["schemas"]["ProbeQuerySampleSchema"][];
+        };
+        /** ProbeQuerySampleSchema */
+        ProbeQuerySampleSchema: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string;
+            /** Url */
+            url: string;
         };
         /** ProfileIdentity */
         ProfileIdentity: {
@@ -793,6 +877,20 @@ export interface components {
              * @default
              */
             portfolio_url: string;
+        };
+        /** ResumeTemplateInfoSchema */
+        ResumeTemplateInfoSchema: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
         };
         /** RunsOverviewResponse */
         RunsOverviewResponse: {
@@ -898,6 +996,8 @@ export interface components {
              * @default false
              */
             include_cover_letter: boolean;
+            /** Template Id */
+            template_id?: string | null;
         };
         /** TailorResponse */
         TailorResponse: {
@@ -905,6 +1005,11 @@ export interface components {
             id: number;
             /** Job Id */
             job_id: number;
+            /**
+             * Template Id
+             * @default jakes
+             */
+            template_id: string;
             diff: components["schemas"]["TailoredDiff"];
             /** Cover Letter Md */
             cover_letter_md: string;
@@ -968,6 +1073,11 @@ export interface components {
             id: number;
             /** Base Profile Version */
             base_profile_version: string;
+            /**
+             * Template Id
+             * @default jakes
+             */
+            template_id: string;
             /** Diff */
             diff: {
                 [key: string]: unknown;
@@ -1070,6 +1180,17 @@ export interface components {
              * @default 2
              */
             max_anos_experiencia: number;
+            /**
+             * Default Resume Template
+             * @default jakes
+             */
+            default_resume_template: string;
+            /**
+             * Resume Page Size
+             * @default a4
+             * @enum {string}
+             */
+            resume_page_size: "a4" | "letter";
         };
         /** ValidationError */
         ValidationError: {
@@ -1520,6 +1641,39 @@ export interface operations {
             };
         };
     };
+    api_probe_query_api_config_probe_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeQueryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_get_profile_api_profile_get: {
         parameters: {
             query?: never;
@@ -1703,6 +1857,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_list_resume_templates_api_tailor_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeTemplateInfoSchema"][];
                 };
             };
         };

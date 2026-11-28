@@ -31,3 +31,6 @@ web/dist/
 web/.fallow/
 web/test-results/
 web/playwright-report/
+
+# Local Design Infrastructure (Penpot + MCP)
+infra/penpot/

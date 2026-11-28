@@ -9,9 +9,9 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 1. User opens **Scraper** tab (`ScraperControlPage.tsx`), reviews the read-only active search config summary (with an **Edit in Settings** shortcut), selects providers (`linkedin`, `gupy`, `inhire`, `ciandt`, `fullstack`) and proxy/LLM toggles, and clicks **Run Scrape Now**.
 2. Frontend calls `POST /api/runs/trigger` → `BackgroundRunManager.start_run(kind="scrape")` creates a `ScrapeRunRow` (`status="RUNNING"`) and returns `run_id` (or `409` if another run is active).
 3. Frontend opens `EventSource` to `GET /api/runs/{run_id}/stream`.
-4. `run_pipeline()` executes active providers concurrently via `ThreadPoolExecutor`, normalizes HTML to `description_md`, computes `url_hash` and `canonical_key`, upserts into SQLite, runs Layer 1 pre-filter, and runs Layer 2 concurrent LLM judge.
+4. `run_pipeline()` loads already-evaluated job keys (`KnownEvaluatedJobs`) from SQLite into `ProviderContext`, executes active providers concurrently via `ThreadPoolExecutor` (skipping HTTP `enrich_job()` for already-evaluated jobs), normalizes HTML to `description_md`, deduplicates by `url_hash`, `(provider, external_id)`, and intra-provider `(provider, canonical_key)`, upserts into SQLite (`UpsertResult`), runs Layer 1 pre-filter, and runs Layer 2 concurrent LLM judge only on newly inserted or pending/unevaluated jobs.
 5. Backend log handler pushes each log line to the SSE queue and `ScrapeRunRow.logs_text` in real time.
-6. On completion, `ScrapeRunRow` updates totals (`total_fetched`, `total_new`, `total_approved`, `total_rejected`) and `status="COMPLETED"` (or `"FAILED"`). Frontend invalidates `runKeys` and `jobKeys`.
+6. On completion, `ScrapeRunRow` updates totals (`total_fetched`, `total_new` strictly counting newly inserted jobs, `total_approved`, `total_rejected`) and `status="COMPLETED"` (or `"FAILED"`). Frontend invalidates `runKeys` and `jobKeys`.
 
 ---
 
@@ -49,10 +49,10 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
    - Loads `MasterProfile` (returns `400` + error toast if empty).
    - LLM generates constrained `TailoredDiff` (PT or EN matching JD) + `jd_rubric`.
    - `verify_tailored_diff()` checks `bullet_id` validity and flags invented numbers/metrics.
-   - `render_tailored_resume_pdf()` renders `resume.html.j2` via Headless Chromium and checks `page_count <= 2`.
-   - Persists `TailoredResumeRow` in SQLite and promotes `SAVED` applications to `TAILORING` (leaving `NEW` inbox jobs in `NEW` until triaged or marked `Ready to Apply`).
-3. Review Studio displays baseline vs. tailored ATS scores (with an inline **Job Description** tab in the sidebar), readable role-based before/after bullet diffs, verification warnings, and an inline PDF preview (`GET /api/jobs/{id}/resume.pdf`).
-4. User can edit summary/bullets/cover letter (`PATCH /api/jobs/{id}/tailor`), which re-verifies and re-renders the PDF. Unrendered edits display a `PDF outdated` indicator, prompt confirmation before `Regenerate` or closing, and auto-save before marking `Ready to Apply`.
+   - `render_tailored_resume_pdf()` renders the selected template from `template_registry.py` (defaulting to **Jake's Resume** `jakes.html.j2` or the user's configured `default_resume_template`, with `resume_page_size` `a4`/`letter`) via Headless Chromium and checks `page_count <= 2`.
+   - Persists `TailoredResumeRow` (including `template_id`) in SQLite and promotes `SAVED` applications to `TAILORING` (leaving `NEW` inbox jobs in `NEW` until triaged or marked `Ready to Apply`).
+3. Review Studio displays baseline vs. tailored ATS scores (with an inline **Job Description** tab in the sidebar), readable role-based before/after bullet diffs, verification warnings, and an inline PDF preview (`GET /api/jobs/{id}/resume.pdf`) with a **Resume template** selector (`GET /api/tailor/templates`).
+4. User can edit summary/bullets/cover letter (`PATCH /api/jobs/{id}/tailor`), which re-verifies and re-renders the PDF, or switch templates in the PDF preview toolbar to re-render immediately without calling the LLM. Unrendered edits display a `PDF outdated` indicator, prompt confirmation before `Regenerate` or closing, and auto-save before marking `Ready to Apply`.
 
 ---
 
@@ -67,4 +67,5 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 ## 7. Profile Studio & Dynamic Search Config
 
 1. **Profile (`ProfileStudioPage.tsx`):** User edits `MasterProfile` (identity, summary, skill groups, languages, education, Q&A vault, and experience bullets) via `PUT /api/profile` or uploads/pastes a resume (`POST /api/profile/parse`) for `parse_resume_with_llm()` to extract structured experiences, bullets, skills, and suggested search queries (inspected in a preview modal before syncing to Settings).
-2. **Settings (`SettingsPage.tsx`):** User edits queries, `primary_skill`, `termos_cargo_inhire`, structured `skills_map`, `regras_pontuacao` (`ScoringRule[]`), filter thresholds, and `blacklisted_companies` (`PUT /api/config`), persisted to `app/data/search_config.json`.
+2. **Settings (`SettingsPage.tsx`):** Unified two-pane container with a 5-section vertical sidebar (`Filters & Blacklist`, `Search Queries`, `Skills & Aliases`, `Scoring Rules`, `Resume & PDF`, synced to `?section=` in the URL) and per-section unsaved indicators. User edits filter thresholds & `blacklisted_companies`, queries (`queries_jobs`, `queries_ats`, `termos_cargo_inhire`), `primary_skill` & `skills_map`, `regras_pontuacao` (`ScoringRule[]`), and `default_resume_template` & `resume_page_size` (`a4`/`letter`), with global **Discard** and **Save Settings** (`PUT /api/config`), persisted to `app/data/search_config.json`.
+   - **Query Probe (`QueryProbeDialog.tsx`):** From **Search Queries**, clicking **Test Query** opens a dry-run modal with a rate-limit/IP-block warning and a `10s` per-target cooldown (`POST /api/config/probe-query`) that fetches page 1 only (`jobs`, `ats`, `inhire`) without SQLite or LLM writes, previews up to 5 postings, and lets the user click **Add to list** to append to the draft.

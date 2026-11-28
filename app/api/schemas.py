@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -53,9 +54,17 @@ class JobSummarySchema(BaseModel):
     has_tailored_resume: bool = False
 
 
+class ResumeTemplateInfoSchema(BaseModel):
+    id: str
+    name: str
+    description: str
+    is_default: bool = False
+
+
 class TailoredResumeSummarySchema(BaseModel):
     id: int
     base_profile_version: str
+    template_id: str = "jakes"
     diff: dict
     cover_letter_md: str
     qa_answers: dict
@@ -141,3 +150,27 @@ class UpdateRecruiterRequest(BaseModel):
 class GenerateOutreachDmResponse(BaseModel):
     job_id: int
     outreach_dm_md: str
+
+
+class ProbeQueryRequest(BaseModel):
+    target: Literal["jobs", "ats", "inhire"]
+    query: str
+    use_proxy: bool = True
+
+
+class ProbeQuerySampleSchema(BaseModel):
+    title: str
+    company: str
+    location: str
+    url: str
+
+
+class ProbeQueryResponse(BaseModel):
+    target: Literal["jobs", "ats", "inhire"]
+    provider: str
+    query: str
+    count: int
+    is_truncated: bool
+    latency_ms: int
+    cooldown_seconds: int
+    samples: list[ProbeQuerySampleSchema]

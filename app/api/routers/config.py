@@ -1,10 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db_session
-from app.api.schemas import BlacklistCompanyRequest, BlacklistCompanyResponse
+from app.api.deps import get_db_session, get_settings
+from app.api.schemas import (
+    BlacklistCompanyRequest,
+    BlacklistCompanyResponse,
+    ProbeQueryRequest,
+    ProbeQueryResponse,
+    ProbeQuerySampleSchema,
+)
 from app.core.user_config import (
     UserSearchConfig,
     add_company_to_blacklist,
@@ -12,6 +18,13 @@ from app.core.user_config import (
     save_search_config,
 )
 from app.db import ignore_jobs_by_company
+from app.providers.probe import (
+    PROBE_COOLDOWN_SECONDS,
+    ProbeCooldownError,
+    ProbeUpstreamError,
+    probe_single_query,
+)
+from app.tailor.template_registry import get_resume_template
 
 router = APIRouter(prefix="/api/config", tags=["config"])
 
@@ -23,6 +36,11 @@ def api_get_config() -> UserSearchConfig:
 
 @router.put("", response_model=UserSearchConfig)
 def api_update_config(payload: UserSearchConfig) -> UserSearchConfig:
+    try:
+        spec = get_resume_template(payload.default_resume_template)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    payload.default_resume_template = spec.id
     return save_search_config(payload)
 
 
@@ -38,4 +56,48 @@ def api_blacklist_company(
     return BlacklistCompanyResponse(
         blacklisted_companies=updated.blacklisted_companies,
         ignored_jobs_count=ignored,
+    )
+
+
+@router.post("/probe-query", response_model=ProbeQueryResponse)
+def api_probe_query(payload: ProbeQueryRequest) -> ProbeQueryResponse:
+    if not payload.query.strip():
+        raise HTTPException(status_code=422, detail="Query must not be empty.")
+
+    settings = get_settings()
+    try:
+        result = probe_single_query(
+            target=payload.target,
+            query=payload.query,
+            settings=settings,
+            use_proxy=payload.use_proxy,
+        )
+    except ProbeCooldownError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from exc
+    except ProbeUpstreamError as exc:
+        status_code = 429 if exc.is_rate_limited else 502
+        headers = {"Retry-After": str(PROBE_COOLDOWN_SECONDS)} if exc.is_rate_limited else None
+        raise HTTPException(status_code=status_code, detail=str(exc), headers=headers) from exc
+
+    return ProbeQueryResponse(
+        target=result.target,
+        provider=result.provider,
+        query=result.query,
+        count=result.count,
+        is_truncated=result.is_truncated,
+        latency_ms=result.latency_ms,
+        cooldown_seconds=result.cooldown_seconds,
+        samples=[
+            ProbeQuerySampleSchema(
+                title=sample.title,
+                company=sample.company,
+                location=sample.location,
+                url=sample.url,
+            )
+            for sample in result.samples
+        ],
     )
