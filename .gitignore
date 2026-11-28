@@ -34,3 +34,4 @@ web/playwright-report/
 
 # Local Design Infrastructure (Penpot + MCP)
 infra/penpot/
+proxy_tier_a.json
