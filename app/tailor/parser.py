@@ -8,6 +8,7 @@ from pypdf import PdfReader
 from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
 from app.models.profile import ExperienceEntry, MasterProfile, ParsedResumeResult
+from app.tailor.models import ProgressCallback
 
 MAX_RESUME_PDF_PAGES = 2
 
@@ -20,6 +21,10 @@ class ResumeParseError(RuntimeError):
     @classmethod
     def empty_text(cls) -> "ResumeParseError":
         return cls("Texto do currículo vazio.", status_code=400)
+
+    @classmethod
+    def missing_input(cls) -> "ResumeParseError":
+        return cls("Envie um arquivo (.pdf, .md, .txt) ou cole o texto do currículo.", status_code=400)
 
     @classmethod
     def too_many_pages(cls, page_count: int) -> "ResumeParseError":
@@ -84,8 +89,14 @@ def _ensure_unique_experience_ids(
 def parse_resume_with_llm(
     resume_text: str,
     settings: Settings = default_settings,
+    on_progress: ProgressCallback | None = None,
 ) -> ParsedResumeResult:
     """Usa o endpoint OpenAI-compatible para estruturar qualquer currículo em MasterProfile + queries/skills."""
+
+    def _emit(stage: str, status: str, message: str) -> None:
+        if on_progress is not None:
+            on_progress(stage, status, message)
+
     cleaned = (resume_text or "").strip()
     if not cleaned:
         raise ResumeParseError.empty_text()
@@ -148,6 +159,7 @@ def parse_resume_with_llm(
         "max_tokens": 3500,
     }
 
+    _emit("structuring_profile", "active", "Structuring experiences, skills & search queries via LLM")
     try:
         content = post_chat_completion(
             base_url=settings.llm_base_url,
@@ -157,7 +169,9 @@ def parse_resume_with_llm(
         )
     except Exception as exc:
         raise ResumeParseError.llm_failed(exc) from exc
+    _emit("structuring_profile", "done", "Received structured profile response")
 
+    _emit("validating_result", "active", "Validating schema & generating deterministic bullet IDs")
     parsed_dict = extract_json_payload(content)
     if not parsed_dict or "profile" not in parsed_dict:
         raise ResumeParseError.invalid_json()
@@ -172,6 +186,11 @@ def parse_resume_with_llm(
     seen_ids: set[str] = set()
     _ensure_unique_experience_ids(result.profile.experiences, "exp", seen_ids)
     _ensure_unique_experience_ids(result.profile.academic_experiences, "acad", seen_ids)
+    _emit(
+        "validating_result",
+        "done",
+        f"Validated {len(result.profile.experiences)} roles & {len(result.profile.skill_groups)} skill groups",
+    )
 
     return result
 

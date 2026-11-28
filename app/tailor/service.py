@@ -4,7 +4,7 @@ from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
 from app.models.profile import MasterProfile
 from app.shared.language import detect_jd_language
-from app.tailor.models import TailoredDiff, VerificationWarning
+from app.tailor.models import ProgressCallback, TailoredDiff, VerificationWarning
 from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.text_utils import normalize_text, term_in_text
 
@@ -13,6 +13,8 @@ _MAX_PROFILE_CATALOG_CHARS = 10_000
 
 
 class TailorGenerationError(RuntimeError):
+    status_code = 400
+
     @classmethod
     def empty_profile(cls) -> "TailorGenerationError":
         return cls("MasterProfile está vazio. Faça o parse ou preencha seu perfil primeiro.")
@@ -130,14 +132,25 @@ def generate_tailored_diff(
     description_md: str,
     include_cover_letter: bool = False,
     settings: Settings = default_settings,
+    on_progress: ProgressCallback | None = None,
 ) -> tuple[TailoredDiff, list[VerificationWarning]]:
     """Gera um TailoredDiff estruturado via LLM com seleção verbatim por padrão e rubrica híbrida."""
+
+    def _emit(stage: str, status: str, message: str) -> None:
+        if on_progress is not None:
+            on_progress(stage, status, message)
+
+    _emit("reading_profile", "active", "Loading MasterProfile experiences & skills")
     has_profile_content = bool(profile.experiences or profile.academic_experiences or profile.default_summary)
     if not has_profile_content:
         raise TailorGenerationError.empty_profile()
+    total_bullets = len(profile.all_experience_bullets())
+    _emit("reading_profile", "done", f"Loaded {total_bullets} bullets across {len(profile.experiences)} roles")
 
+    _emit("analyzing_jd", "active", f"Analyzing job description for {company}")
     lang = detect_jd_language(f"{job_title}\n{description_md}")
     lang_label = "Portuguese (pt-BR)" if lang == "pt" else "English"
+    _emit("analyzing_jd", "done", f"Target language: {lang_label}")
 
     bullet_catalog = [
         {
@@ -173,11 +186,13 @@ def generate_tailored_diff(
         '  "jd_rubric": {\n'
         '    "ats_keywords": ["8-20 concrete technical/domain ATS terms from JD, NO stopwords"],\n'
         '    "required_skills": ["concrete hard skills/tech requested by JD"],\n'
-        '    "responsibilities": [{"topic": "concise JD duty", "evidence_bullet_ids": ["matching_bullet_id"]}],\n'
-        '    "qualifications": [{"requirement": "degree/language/seniority/compliance requirement", "met": true}]\n'
+        '    "skill_alignments": [{"skill": "technical skill or tool required by JD (include BOTH met and missing technical skills; NEVER include degrees, education, languages, or seniority)", "matched_by": ["exact candidate skill or bullet ID"], "met": true}],\n'
+        '    "responsibilities": [{"topic": "concise JD duty", "evidence_bullet_ids": ["matching_bullet_id"], "evidence": "brief justification"}],\n'
+        '    "qualifications": [{"requirement": "degree/education/language/seniority/compliance requirement", "met": true, "evidence": "brief note"}],\n'
+        '    "readability_checks": [{"label": "Action-oriented bullets with clear impact", "passed": true}]\n'
         "  },\n"
         f'  "cover_letter_md": "{"concise 3-paragraph cover letter" if include_cover_letter else ""}",\n'
-        '  "missing_keywords_honest_note": ["skills requested by JD that the candidate does NOT have"]\n'
+        '  "missing_keywords_honest_note": ["ONLY missing technical skills/tools requested by JD (never degrees or education)"]\n'
         "}\n\n"
         "STRICT ANTI-HALLUCINATION, VERBATIM-DEFAULT & GLOBAL DEDUPLICATION RULES:\n"
         "1. NEVER invent companies, dates, degrees, or numeric metrics.\n"
@@ -188,7 +203,7 @@ def generate_tailored_diff(
         "6. Only add an entry to `bullet_rewrites` for: (a) cross-language translation (PT <-> EN), or (b) naturally surfacing an exact JD `target_term` that the candidate genuinely performed in that bullet and that is missing elsewhere in the selected resume, always filling `reason` and `target_term`.\n"
         "7. Include relevant academic experiences and monitorias bullet IDs in `selected_bullet_ids` when they reinforce qualifications for the role.\n"
         "8. In `selected_skill_groups`, ONLY include skills the candidate actually has, reordered to prioritize JD matches.\n"
-        "9. Put any JD requirement the candidate lacks into `missing_keywords_honest_note` (never fake it)."
+        "9. Put missing technical skills/tools in BOTH `jd_rubric.skill_alignments` (with `met: false`, `matched_by: []`) and `missing_keywords_honest_note`; keep degrees, education, and seniority ONLY in `jd_rubric.qualifications`."
     )
 
     profile_section = (
@@ -205,6 +220,7 @@ def generate_tailored_diff(
         f"=== CANDIDATE PROFILE ===\n{profile_section}"
     )
 
+    _emit("matching_sections", "active", "Evaluating JD rubric & selecting profile evidence")
     try:
         content = post_chat_completion(
             base_url=settings.llm_base_url,
@@ -229,6 +245,10 @@ def generate_tailored_diff(
 
     diff = TailoredDiff.model_validate(parsed)
     diff.language = lang
+    aligned_count = len(diff.jd_rubric.skill_alignments) if diff.jd_rubric else 0
+    _emit("matching_sections", "done", f"Selected {len(diff.selected_bullet_ids)} bullets & {aligned_count} skill alignments")
+
+    _emit("rewriting_diff", "active", "Verifying metrics & anti-hallucination constraints")
     _normalize_rewrites(profile, diff)
     warnings = verify_tailored_diff(profile, diff)
     diff.ats_breakdown = compute_ats_breakdown(
@@ -239,4 +259,5 @@ def generate_tailored_diff(
         page_count=1,
         warnings=warnings,
     )
+    _emit("rewriting_diff", "done", f"{len(diff.bullet_rewrites)} rewrites, {len(warnings)} warnings")
     return diff, warnings

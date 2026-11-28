@@ -26,6 +26,8 @@ from app.tailor.models import (
     JdQualification,
     JdResponsibility,
     JdRubric,
+    ReadabilityCheckItem,
+    SkillAlignmentItem,
     TailoredDiff,
 )
 from app.tailor.scoring import compute_ats_breakdown
@@ -211,3 +213,56 @@ class TestHybridScoring(unittest.TestCase):
         self.assertEqual(patch_resp.status_code, 200)
         patched_exp = patch_resp.json()["diff"]["ats_breakdown"]["sections"][2]
         self.assertEqual(patched_exp["score"], 33)
+
+    def test_semantic_skill_alignments_and_readability_checks(self) -> None:
+        rubric = JdRubric(
+            ats_keywords=["Python", "Docker"],
+            skill_alignments=[
+                SkillAlignmentItem(skill="Container Orchestration", matched_by=["Docker"], met=True),
+                SkillAlignmentItem(skill="Automated Testing", matched_by=["exp_motorola_2"], met=True),
+                SkillAlignmentItem(skill="Golang", matched_by=[], met=False),
+            ],
+            readability_checks=[
+                ReadabilityCheckItem(label="Action-oriented bullets with clear impact", passed=True),
+                ReadabilityCheckItem(label="Avoids generic buzzwords", passed=False),
+            ],
+        )
+        diff = TailoredDiff(
+            language="pt",
+            headline="Engenheiro de Software Python",
+            tailored_summary="Desenvolvedor Python com foco em APIs RESTful e Docker.",
+            selected_skill_groups=[SkillGroup(category="Backend", skills=["Python", "Docker"])],
+            selected_bullet_ids=["exp_motorola_1", "exp_motorola_2"],
+            jd_rubric=rubric,
+        )
+        breakdown = compute_ats_breakdown(
+            profile=self.profile,
+            diff=diff,
+            job_title="Python Developer",
+            description_md="Python, Docker, Container Orchestration, Golang",
+            page_count=1,
+        )
+        skills_sec = breakdown.sections[1]
+        fmt_sec = breakdown.sections[4]
+        self.assertEqual(skills_sec.score, 67)
+        self.assertEqual(skills_sec.matched_items, ["Container Orchestration", "Automated Testing"])
+        self.assertEqual(skills_sec.missing_items, ["Golang"])
+        self.assertEqual(fmt_sec.score, 83)
+        self.assertIn("Action-oriented bullets with clear impact", fmt_sec.matched_items)
+        self.assertIn("Avoids generic buzzwords", fmt_sec.missing_items)
+
+        without_docker = diff.model_copy(
+            update={
+                "tailored_summary": "Desenvolvedor Python com foco em APIs RESTful.",
+                "selected_skill_groups": [SkillGroup(category="Backend", skills=["Python"])],
+            }
+        )
+        recomputed = compute_ats_breakdown(
+            profile=self.profile,
+            diff=without_docker,
+            job_title="Python Developer",
+            description_md="Python, Docker, Container Orchestration, Golang",
+            page_count=1,
+        )
+        self.assertEqual(recomputed.sections[1].score, 33)
+        self.assertEqual(recomputed.sections[1].delta, -34)

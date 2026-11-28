@@ -1,8 +1,12 @@
 """Tailoring-specific Pydantic schemas (TailoredDiff, ATS breakdown, JD rubric, verification)."""
 
+from collections.abc import Callable
+
 from pydantic import BaseModel, Field
 
 from app.models.profile import SkillGroup
+
+ProgressCallback = Callable[[str, str, str], None]
 
 
 class AtsSectionScore(BaseModel):
@@ -34,11 +38,27 @@ class BulletRewrite(BaseModel):
     target_term: str = ""
 
 
+class SkillAlignmentItem(BaseModel):
+    """Mapeamento semântico de uma skill exigida pela vaga contra o perfil."""
+
+    skill: str
+    matched_by: list[str] = Field(default_factory=list)
+    met: bool = False
+
+
+class ReadabilityCheckItem(BaseModel):
+    """Avaliação textual de legibilidade e clareza gerada pelo LLM."""
+
+    label: str
+    passed: bool = True
+
+
 class JdResponsibility(BaseModel):
     """Responsabilidade da vaga mapeada para IDs de bullets que a comprovam."""
 
     topic: str
     evidence_bullet_ids: list[str] = Field(default_factory=list)
+    evidence: str = ""
 
 
 class JdQualification(BaseModel):
@@ -46,6 +66,7 @@ class JdQualification(BaseModel):
 
     requirement: str
     met: bool = False
+    evidence: str = ""
 
 
 class JdRubric(BaseModel):
@@ -53,8 +74,10 @@ class JdRubric(BaseModel):
 
     ats_keywords: list[str] = Field(default_factory=list)
     required_skills: list[str] = Field(default_factory=list)
+    skill_alignments: list[SkillAlignmentItem] = Field(default_factory=list)
     responsibilities: list[JdResponsibility] = Field(default_factory=list)
     qualifications: list[JdQualification] = Field(default_factory=list)
+    readability_checks: list[ReadabilityCheckItem] = Field(default_factory=list)
 
 
 class TailoredDiff(BaseModel):
