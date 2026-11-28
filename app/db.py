@@ -1,6 +1,7 @@
 import hashlib
 import json
 import urllib.parse
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,18 +33,21 @@ def _utcnow() -> datetime:
 
 
 def compute_url_hash(url: str) -> str:
-    """Normaliza a URL removendo tracking params e gera hash determinístico de 16 hex chars."""
+    """Normaliza a URL removendo tracking params e subdomínios regionais do LinkedIn, gerando hash determinístico."""
     raw = (url or "").strip()
     if not raw:
         return hashlib.sha256(b"").hexdigest()[:16]
 
     parsed = urllib.parse.urlsplit(raw)
+    netloc = parsed.netloc.lower()
+    if netloc.endswith(".linkedin.com"):
+        netloc = "www.linkedin.com"
     query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
     filtered_pairs = [(key, value) for key, value in query_pairs if not key.lower().startswith(("utm_", "trk", "refid", "trackingid"))]
     normalized = urllib.parse.urlunsplit(
         (
             parsed.scheme.lower(),
-            parsed.netloc.lower(),
+            netloc,
             parsed.path.rstrip("/"),
             urllib.parse.urlencode(sorted(filtered_pairs)),
             "",
@@ -56,6 +60,65 @@ def compute_canonical_key(company: str, title: str, work_model: str) -> str:
     """Chave canônica não-única para agrupar a mesma vaga encontrada em múltiplos provedores."""
     raw = f"{(company or '').strip().lower()}|{(title or '').strip().lower()}|{(work_model or '').strip().lower()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class KnownEvaluatedJobs:
+    """Chaves leves de vagas já avaliadas no SQLite para evitar re-enriquecimento HTTP redundante."""
+
+    url_hashes: frozenset[str] = frozenset()
+    provider_external_ids: frozenset[tuple[str, str]] = frozenset()
+    provider_canonical_keys: frozenset[tuple[str, str]] = frozenset()
+
+    def contains(self, item: JobItem) -> bool:
+        url_hash = compute_url_hash(item.link or item.job_id)
+        if url_hash in self.url_hashes:
+            return True
+        provider_key = (item.provider or "").strip().lower()
+        external_id = (item.job_id or "").strip()
+        if provider_key and external_id and (provider_key, external_id) in self.provider_external_ids:
+            return True
+        canonical_key = compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value)
+        return bool(provider_key and (provider_key, canonical_key) in self.provider_canonical_keys)
+
+
+@dataclass(frozen=True)
+class UpsertResult:
+    """Resultado estruturado da persistência de vagas coletadas em uma execução."""
+
+    newly_inserted: list[tuple["JobRow", JobItem]]
+    requeued_existing: list[tuple["JobRow", JobItem]]
+    already_evaluated: list["JobRow"]
+
+    @property
+    def to_evaluate(self) -> list[tuple["JobRow", JobItem]]:
+        return [*self.newly_inserted, *self.requeued_existing]
+
+
+def deduplicate_job_items(items: list[JobItem]) -> list[JobItem]:
+    """Remove duplicatas em memória por url_hash, (provider, external_id) e intra-provedor (provider, canonical_key)."""
+    unique_items: list[JobItem] = []
+    seen_urls: set[str] = set()
+    seen_prov_ext: set[tuple[str, str]] = set()
+    seen_prov_canon: set[tuple[str, str]] = set()
+
+    for item in items:
+        url_key = compute_url_hash(item.link or item.job_id)
+        prov_key = (item.provider or "").strip().lower()
+        ext_id = (item.job_id or "").strip()
+        ext_key = (prov_key, ext_id)
+        canon_key = (prov_key, compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value))
+
+        if url_key in seen_urls or (prov_key and ext_id and ext_key in seen_prov_ext) or (prov_key and canon_key in seen_prov_canon):
+            continue
+
+        seen_urls.add(url_key)
+        if prov_key and ext_id:
+            seen_prov_ext.add(ext_key)
+        if prov_key:
+            seen_prov_canon.add(canon_key)
+        unique_items.append(item)
+    return unique_items
 
 
 class Base(DeclarativeBase):
@@ -135,6 +198,7 @@ class TailoredResumeRow(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
     base_profile_version: Mapped[str] = mapped_column(String(64), default="v1")
+    template_id: Mapped[str] = mapped_column(String(64), default="jakes")
     diff_json: Mapped[str] = mapped_column(Text, default="{}")
     cover_letter_md: Mapped[str] = mapped_column(Text, default="")
     qa_answers_json: Mapped[str] = mapped_column(Text, default="{}")
@@ -193,41 +257,179 @@ def init_db(db_path: Path) -> Engine:
             conn.execute(text("ALTER TABLE applications ADD COLUMN recruiter_connected BOOLEAN NOT NULL DEFAULT 0"))
         if "outreach_dm_md" not in app_cols:
             conn.execute(text("ALTER TABLE applications ADD COLUMN outreach_dm_md TEXT NOT NULL DEFAULT ''"))
+
+        tailor_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tailored_resumes)"))}
+        if "template_id" not in tailor_cols:
+            conn.execute(text("ALTER TABLE tailored_resumes ADD COLUMN template_id TEXT NOT NULL DEFAULT 'jakes'"))
+
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_external_id ON jobs (provider, external_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_canonical_key ON jobs (provider, canonical_key)"))
+        _sanitize_legacy_job_records(conn)
     return engine
+
+
+def _sanitize_legacy_job_records(conn) -> None:
+    """Corrige registros legados de forma idempotente: backfill de applications em aprovadas e consolidação de duplicatas exatas."""
+    conn.execute(
+        text(
+            """
+            INSERT INTO applications (
+                job_id, status, notes, applied_at, updated_at,
+                recruiter_linkedin_url, recruiter_connected, outreach_dm_md
+            )
+            SELECT j.id, 'NEW', '', NULL, CURRENT_TIMESTAMP, '', 0, ''
+            FROM jobs j
+            INNER JOIN job_evaluations e ON e.job_id = j.id
+            LEFT JOIN applications a ON a.job_id = j.id
+            WHERE e.llm_status = 'APPROVED' AND a.id IS NULL
+            """
+        )
+    )
+
+    duplicate_groups = list(
+        conn.execute(
+            text(
+                """
+                SELECT LOWER(provider) AS prov_lower, external_id
+                FROM jobs
+                WHERE TRIM(external_id) != ''
+                GROUP BY LOWER(provider), external_id
+                HAVING COUNT(*) > 1
+                """
+            )
+        )
+    )
+    for prov_lower, external_id in duplicate_groups:
+        candidates = list(
+            conn.execute(
+                text(
+                    """
+                    SELECT
+                        j.id,
+                        CASE WHEN EXISTS (SELECT 1 FROM tailored_resumes t WHERE t.job_id = j.id) THEN 1 ELSE 0 END AS has_tailor,
+                        CASE WHEN a.status IS NOT NULL AND a.status != 'NEW' THEN 1 ELSE 0 END AS has_active_app,
+                        CASE WHEN e.id IS NOT NULL THEN 1 ELSE 0 END AS has_eval,
+                        j.last_seen_at
+                    FROM jobs j
+                    LEFT JOIN applications a ON a.job_id = j.id
+                    LEFT JOIN job_evaluations e ON e.job_id = j.id
+                    WHERE LOWER(j.provider) = :prov_lower AND j.external_id = :external_id
+                    ORDER BY has_tailor DESC, has_active_app DESC, has_eval DESC, j.last_seen_at DESC, j.id DESC
+                    """
+                ),
+                {"prov_lower": prov_lower, "external_id": external_id},
+            )
+        )
+        for duplicate_row in candidates[1:]:
+            dup_id, has_tailor, has_active_app, _has_eval, _last_seen = duplicate_row
+            if has_tailor or has_active_app:
+                continue
+            conn.execute(text("DELETE FROM jobs WHERE id = :dup_id"), {"dup_id": dup_id})
+
+
+def load_evaluated_job_keys(session: Session) -> KnownEvaluatedJobs:
+    """Carrega chaves leves de vagas já avaliadas para pular enriquecimento HTTP redundante."""
+    stmt = (
+        select(JobRow.url_hash, JobRow.provider, JobRow.external_id, JobRow.canonical_key)
+        .join(JobEvaluationRow, JobEvaluationRow.job_id == JobRow.id)
+        .where(JobEvaluationRow.llm_status.in_(("APPROVED", "REJECTED", "SKIPPED")))
+    )
+    url_hashes: set[str] = set()
+    provider_external_ids: set[tuple[str, str]] = set()
+    provider_canonical_keys: set[tuple[str, str]] = set()
+    for url_hash, provider, external_id, canonical_key in session.execute(stmt):
+        if url_hash:
+            url_hashes.add(url_hash)
+        provider_lower = (provider or "").strip().lower()
+        if provider_lower and external_id:
+            provider_external_ids.add((provider_lower, external_id.strip()))
+        if provider_lower and canonical_key:
+            provider_canonical_keys.add((provider_lower, canonical_key))
+    return KnownEvaluatedJobs(
+        url_hashes=frozenset(url_hashes),
+        provider_external_ids=frozenset(provider_external_ids),
+        provider_canonical_keys=frozenset(provider_canonical_keys),
+    )
+
+
+def _find_existing_job(
+    session: Session,
+    *,
+    url_hash: str,
+    provider: str,
+    external_id: str,
+    canonical_key: str,
+) -> JobRow | None:
+    """Localiza vaga já persistida por url_hash, (provider, external_id) ou intra-provedor (provider, canonical_key)."""
+    by_url = session.scalar(select(JobRow).where(JobRow.url_hash == url_hash))
+    if by_url is not None:
+        return by_url
+
+    provider_lower = (provider or "").strip().lower()
+    clean_ext_id = (external_id or "").strip()
+    if provider_lower and clean_ext_id:
+        by_ext = session.scalar(
+            select(JobRow)
+            .where(func.lower(JobRow.provider) == provider_lower, JobRow.external_id == clean_ext_id)
+            .order_by(JobRow.id)
+            .limit(1)
+        )
+        if by_ext is not None:
+            return by_ext
+
+    if provider_lower and canonical_key:
+        return session.scalar(
+            select(JobRow)
+            .where(func.lower(JobRow.provider) == provider_lower, JobRow.canonical_key == canonical_key)
+            .order_by(JobRow.id)
+            .limit(1)
+        )
+    return None
 
 
 def upsert_scraped_jobs(
     session: Session,
     items: list[JobItem],
     scrape_run_id: int | None = None,
-) -> tuple[list[tuple[JobRow, JobItem]], list[JobRow]]:
+) -> UpsertResult:
     """Persiste vagas coletadas evitando duplicatas entre execuções.
 
-    Retorna (pendentes_ou_novas, ja_avaliadas).
+    Separa vagas realmente inéditas (`newly_inserted`), existentes pendentes/sem avaliação
+    (`requeued_existing`) e já avaliadas (`already_evaluated`).
     """
     now = _utcnow()
-    to_evaluate: list[tuple[JobRow, JobItem]] = []
+    newly_inserted: list[tuple[JobRow, JobItem]] = []
+    requeued_existing: list[tuple[JobRow, JobItem]] = []
     already_evaluated: list[JobRow] = []
 
     for item in items:
         url_hash = compute_url_hash(item.link or item.job_id)
-        existing = session.scalar(select(JobRow).where(JobRow.url_hash == url_hash))
+        canonical_key = compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value)
+        existing = _find_existing_job(
+            session,
+            url_hash=url_hash,
+            provider=item.provider,
+            external_id=item.job_id,
+            canonical_key=canonical_key,
+        )
 
         if existing is not None:
             existing.last_seen_at = now
             if item.descricao_completa and len(item.descricao_completa) > len(existing.description_md or ""):
                 existing.description_md = item.descricao_completa
+            if existing.application is None:
+                existing.application = ApplicationRow(status="NEW", updated_at=now)
 
             evaluation = existing.evaluation
             if evaluation is not None and evaluation.llm_status in ("APPROVED", "REJECTED", "SKIPPED"):
                 already_evaluated.append(existing)
             else:
-                to_evaluate.append((existing, item))
+                requeued_existing.append((existing, item))
             continue
 
         row = JobRow(
             url_hash=url_hash,
-            canonical_key=compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value),
+            canonical_key=canonical_key,
             external_id=item.job_id,
             provider=item.provider,
             title=item.titulo,
@@ -245,10 +447,14 @@ def upsert_scraped_jobs(
         row.application = ApplicationRow(status="NEW", updated_at=now)
         session.add(row)
         session.flush()
-        to_evaluate.append((row, item))
+        newly_inserted.append((row, item))
 
     session.commit()
-    return to_evaluate, already_evaluated
+    return UpsertResult(
+        newly_inserted=newly_inserted,
+        requeued_existing=requeued_existing,
+        already_evaluated=already_evaluated,
+    )
 
 
 def save_evaluation(

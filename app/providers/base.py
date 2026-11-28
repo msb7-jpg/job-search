@@ -7,6 +7,7 @@ from tqdm import tqdm
 
 from app.core.config import Settings
 from app.core.logging import logger
+from app.db import KnownEvaluatedJobs, deduplicate_job_items
 from app.models.job import JobItem
 from app.profiles.base import Profile
 from app.shared.classifiers import avaliar_titulo_flexivel_ti
@@ -16,6 +17,7 @@ from app.shared.classifiers import avaliar_titulo_flexivel_ti
 class ProviderContext:
     settings: Settings
     profile: Profile
+    known_evaluated: KnownEvaluatedJobs | None = None
 
 
 class JobProviderStrategy(ABC):
@@ -43,45 +45,13 @@ class JobProviderStrategy(ABC):
         """
         return job
 
-    def fetch_jobs(self, context: ProviderContext) -> list[JobItem]:
-        """Ciclo formal padronizado: busca -> deduplicação -> filtro flexível de título -> enriquecimento concorrente."""
-        vagas_brutas = self.search_jobs(context)
-        if not vagas_brutas:
-            return []
-
-        # Deduplicação local por link ou job_id
-        unicas_dict: dict[str, JobItem] = {}
+    def _deduplicate_batch(self, vagas_brutas: list[JobItem]) -> list[JobItem]:
+        """Remove duplicatas locais por url_hash, external_id e canonical_key dentro do mesmo provedor."""
         for vaga in vagas_brutas:
             vaga.provider = self.provider_name
-            chave = vaga.link or vaga.job_id
-            unicas_dict[chave] = vaga
+        return deduplicate_job_items(vagas_brutas)
 
-        # Filtro flexível de título antes de enriquecer (evita falsos negativos sem gastar requests em vagas fora de TI)
-        candidatas: list[JobItem] = []
-        descartadas_titulo: list[JobItem] = []
-        for vaga in unicas_dict.values():
-            aprovado_titulo, motivo_titulo = avaliar_titulo_flexivel_ti(vaga.titulo)
-            if aprovado_titulo:
-                candidatas.append(vaga)
-            else:
-                vaga.camada_descarte = "Camada 0 - Filtro Flexível de Título"
-                vaga.motivo_descarte = motivo_titulo
-                descartadas_titulo.append(vaga)
-
-        if not candidatas:
-            logger.info(
-                f"🔌 [{self.provider_name}] {len(unicas_dict)} vagas coletadas -> 0 elegíveis após filtro flexível de título "
-                f"({len(descartadas_titulo)} descartadas)."
-            )
-            return descartadas_titulo
-
-        if not (self.supports_enrichment and context.settings.enriquecer_detalhes):
-            logger.info(
-                f"🔌 [{self.provider_name}] {len(candidatas)} vagas elegíveis (sem enriquecimento extra; "
-                f"{len(descartadas_titulo)} descartadas por título)."
-            )
-            return candidatas + descartadas_titulo
-
+    def _enrich_candidates(self, candidatas: list[JobItem], context: ProviderContext) -> list[JobItem]:
         workers = max(1, min(self.enrichment_workers(context), len(candidatas)))
         vagas_enriquecidas: list[JobItem] = []
 
@@ -100,8 +70,61 @@ class JobProviderStrategy(ABC):
                     logger.debug(f"⚠️ [{self.provider_name}] Erro ao enriquecer vaga: {erro}")
                 finally:
                     barra.update(1)
+        return vagas_enriquecidas
 
-        logger.info(
-            f"🔌 [{self.provider_name}] {len(vagas_enriquecidas)} vagas enriquecidas ({len(descartadas_titulo)} descartadas por título)."
-        )
-        return vagas_enriquecidas + descartadas_titulo
+    def fetch_jobs(self, context: ProviderContext) -> list[JobItem]:
+        """Ciclo formal padronizado: busca -> deduplicação -> filtro flexível de título -> enriquecimento concorrente."""
+        vagas_brutas = self.search_jobs(context)
+        if not vagas_brutas:
+            return []
+
+        unicas = self._deduplicate_batch(vagas_brutas)
+
+        candidatas: list[JobItem] = []
+        descartadas_titulo: list[JobItem] = []
+        for vaga in unicas:
+            aprovado_titulo, motivo_titulo = avaliar_titulo_flexivel_ti(vaga.titulo)
+            if aprovado_titulo:
+                candidatas.append(vaga)
+            else:
+                vaga.camada_descarte = "Camada 0 - Filtro Flexível de Título"
+                vaga.motivo_descarte = motivo_titulo
+                descartadas_titulo.append(vaga)
+
+        if not candidatas:
+            logger.info(
+                f"🔌 [{self.provider_name}] {len(unicas)} vagas coletadas -> 0 elegíveis após filtro flexível de título "
+                f"({len(descartadas_titulo)} descartadas)."
+            )
+            return descartadas_titulo
+
+        if not (self.supports_enrichment and context.settings.enriquecer_detalhes):
+            logger.info(
+                f"🔌 [{self.provider_name}] {len(candidatas)} vagas elegíveis (sem enriquecimento extra; "
+                f"{len(descartadas_titulo)} descartadas por título)."
+            )
+            return candidatas + descartadas_titulo
+
+        known_evaluated = context.known_evaluated
+        para_enriquecer: list[JobItem] = []
+        ja_avaliadas_puladas: list[JobItem] = []
+        for vaga in candidatas:
+            if known_evaluated is not None and known_evaluated.contains(vaga):
+                ja_avaliadas_puladas.append(vaga)
+            else:
+                para_enriquecer.append(vaga)
+
+        vagas_enriquecidas = self._enrich_candidates(para_enriquecer, context) if para_enriquecer else []
+
+        if ja_avaliadas_puladas:
+            logger.info(
+                f"🔌 [{self.provider_name}] {len(vagas_enriquecidas)} novas enriquecidas | "
+                f"{len(ja_avaliadas_puladas)} já avaliadas no banco (enriquecimento pulado) | "
+                f"{len(descartadas_titulo)} descartadas por título."
+            )
+        else:
+            logger.info(
+                f"🔌 [{self.provider_name}] {len(vagas_enriquecidas)} vagas enriquecidas "
+                f"({len(descartadas_titulo)} descartadas por título)."
+            )
+        return vagas_enriquecidas + ja_avaliadas_puladas + descartadas_titulo

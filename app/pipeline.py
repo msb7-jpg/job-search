@@ -9,11 +9,13 @@ from app.core.logging import logger
 from app.core.user_config import load_search_config
 from app.db import (
     JobRow,
+    KnownEvaluatedJobs,
     ScrapeRunRow,
-    compute_url_hash,
+    deduplicate_job_items,
     get_jobs_for_pdf,
     get_pending_llm_jobs,
     init_db,
+    load_evaluated_job_keys,
     save_evaluation,
     upsert_scraped_jobs,
 )
@@ -33,10 +35,7 @@ def _inicializar_proxy_pool(settings: Settings) -> None:
     if settings.usar_proxy:
         logger.info("⚙️ Inicializando pool de proxies...")
         rotator.tier_a_cache_path = settings.proxy_tier_a_cache_file
-        rotator.inicializar_pool(
-            max_concurrency=settings.max_concurrency_proxies,
-            strategy=settings.estrategia_proxy,
-        )
+        rotator.inicializar_pool(max_concurrency=settings.max_concurrency_proxies, strategy=settings.estrategia_proxy)
     else:
         logger.info("⚡ Execução em modo direto ativada (sem proxy).")
 
@@ -45,9 +44,10 @@ def _coletar_vagas_concorrente(
     settings: Settings,
     profile: Profile,
     providers_filter: list[str] | None = None,
+    known_evaluated: KnownEvaluatedJobs | None = None,
 ) -> tuple[list[JobItem], list[str], list[str]]:
     """Executa todos os provedores ativos em paralelo e retorna (vagas_unicas, nomes_provedores, erros)."""
-    contexto = ProviderContext(settings=settings, profile=profile)
+    contexto = ProviderContext(settings=settings, profile=profile, known_evaluated=known_evaluated)
     provedores_ativos = ProviderRegistry.get_active_providers(settings)
     if providers_filter:
         filtro_lower = {nome.strip().lower() for nome in providers_filter}
@@ -75,12 +75,7 @@ def _coletar_vagas_concorrente(
                 logger.warning(f"⚠️ {msg}")
                 erros.append(msg)
 
-    vagas_unicas: dict[str, JobItem] = {}
-    for job in jobs_brutos:
-        chave = compute_url_hash(job.link or job.job_id)
-        vagas_unicas[chave] = job
-
-    jobs_coletados = list(vagas_unicas.values())
+    jobs_coletados = deduplicate_job_items(jobs_brutos)
     logger.info(f"📦 [PIPELINE] Coleta concluída: {len(jobs_brutos)} brutas -> {len(jobs_coletados)} únicas.")
     return jobs_coletados, nomes_provedores, erros
 
@@ -262,22 +257,24 @@ def run_pipeline(
         session.commit()
 
         try:
+            known_evaluated = load_evaluated_job_keys(session)
             jobs_coletados, nomes_provedores, erros = _coletar_vagas_concorrente(
-                settings=effective_settings,
-                profile=effective_profile,
-                providers_filter=providers_filter,
+                effective_settings, effective_profile, providers_filter, known_evaluated
             )
-            pares_novos, ja_avaliadas = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
-            logger.info(f"🗄️ [SQLITE] {len(pares_novos)} novas/pendentes | {len(ja_avaliadas)} já avaliadas (puladas).")
+            upsert_result = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
+            novas_count = len(upsert_result.newly_inserted)
+            requeued_count, puladas_count = len(upsert_result.requeued_existing), len(upsert_result.already_evaluated)
+            logger.info(
+                f"🗄️ [SQLITE] {novas_count} novas | {requeued_count} existentes sem avaliação/pendentes | {puladas_count} já avaliadas (puladas)."
+            )
 
             aprovadas, rejeitadas, pendentes = _avaliar_e_persistir(
-                session, pares_novos, effective_settings, effective_profile, "Pipeline Unificado", blacklisted
+                session, upsert_result.to_evaluate, effective_settings, effective_profile, "Pipeline Unificado", blacklisted
             )
 
-            run_row.finished_at = datetime.now(UTC)
-            run_row.status = "COMPLETED"
+            run_row.finished_at, run_row.status = datetime.now(UTC), "COMPLETED"
             run_row.providers_json = json.dumps(nomes_provedores, ensure_ascii=False)
-            run_row.total_fetched, run_row.total_new = len(jobs_coletados), len(pares_novos)
+            run_row.total_fetched, run_row.total_new = len(jobs_coletados), novas_count
             run_row.total_approved, run_row.total_rejected = aprovadas, rejeitadas
             run_row.error_log = "\n".join(erros)
             session.commit()
@@ -288,12 +285,13 @@ def run_pipeline(
 
     if not skip_pdf:
         export_pdfs_from_db(effective_settings)
-
     logger.info(f"✨ Pipeline finalizado! Aprovadas: {aprovadas} | Rejeitadas: {rejeitadas} | Pendentes: {pendentes}")
     return {
         "fetched": len(jobs_coletados),
-        "new_or_pending": len(pares_novos),
-        "skipped_existing": len(ja_avaliadas),
+        "new": novas_count,
+        "requeued_existing": requeued_count,
+        "new_or_pending": len(upsert_result.to_evaluate),
+        "skipped_existing": puladas_count,
         "approved": aprovadas,
         "rejected": rejeitadas,
         "pending_llm": pendentes,

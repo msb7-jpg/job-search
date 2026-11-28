@@ -107,16 +107,16 @@ class TestDbRunLineageAndDeletion(unittest.TestCase):
                 item_one = _make_job_item("job-1", "Python Backend Junior")
                 item_two = _make_job_item("job-2", "FastAPI Engineer Junior")
 
-                pairs_one, _ = upsert_scraped_jobs(session, [item_one], scrape_run_id=run_one.id)
+                pairs_one = upsert_scraped_jobs(session, [item_one], scrape_run_id=run_one.id).newly_inserted
                 self.assertEqual(pairs_one[0][0].scrape_run_id, run_one.id)
                 save_evaluation(session, pairs_one[0][0], item_one, llm_status="APPROVED")
                 session.commit()
 
                 # Re-seeing item_one in run_two keeps original scrape_run_id
-                pairs_two, skipped = upsert_scraped_jobs(session, [item_one, item_two], scrape_run_id=run_two.id)
-                self.assertEqual(len(skipped), 1)
-                self.assertEqual(skipped[0].scrape_run_id, run_one.id)
-                self.assertEqual(pairs_two[0][0].scrape_run_id, run_two.id)
+                result_two = upsert_scraped_jobs(session, [item_one, item_two], scrape_run_id=run_two.id)
+                self.assertEqual(len(result_two.already_evaluated), 1)
+                self.assertEqual(result_two.already_evaluated[0].scrape_run_id, run_one.id)
+                self.assertEqual(result_two.newly_inserted[0][0].scrape_run_id, run_two.id)
 
                 rows_one, total_one = list_jobs(session, scrape_run_id=run_one.id)
                 rows_two, total_two = list_jobs(session, scrape_run_id=run_two.id)
@@ -168,7 +168,7 @@ class TestDbRunLineageAndDeletion(unittest.TestCase):
                     _make_job_item("keep-rescued", "Rescued Rejected Job"),
                     _make_job_item("keep-ignored", "Ignored Job"),
                 ]
-                pairs, _ = upsert_scraped_jobs(session, items, scrape_run_id=completed_run.id)
+                pairs = upsert_scraped_jobs(session, items, scrape_run_id=completed_run.id).newly_inserted
                 save_evaluation(session, pairs[0][0], pairs[0][1], llm_status="REJECTED")
                 save_evaluation(session, pairs[1][0], pairs[1][1], llm_status="SKIPPED")
                 save_evaluation(session, pairs[2][0], pairs[2][1], llm_status="APPROVED")

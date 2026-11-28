@@ -45,7 +45,7 @@ class TestApiRunsAndScoping(unittest.TestCase):
             self.run_other_id = run_other.id
             self.run_active_id = run_active.id
 
-            pairs_one, _ = upsert_scraped_jobs(
+            pairs_one = upsert_scraped_jobs(
                 session,
                 [
                     _build_job("r1-rej", "Rejected Run 1", "Camada 1 - Score de Keywords"),
@@ -54,7 +54,7 @@ class TestApiRunsAndScoping(unittest.TestCase):
                     _build_job("r1-applied", "Applied Run 1"),
                 ],
                 scrape_run_id=self.run_completed_id,
-            )
+            ).to_evaluate
             save_evaluation(session, pairs_one[0][0], pairs_one[0][1], llm_status="SKIPPED")
             save_evaluation(session, pairs_one[1][0], pairs_one[1][1], llm_status="APPROVED")
             save_evaluation(session, pairs_one[2][0], pairs_one[2][1], llm_status="APPROVED")
@@ -66,11 +66,11 @@ class TestApiRunsAndScoping(unittest.TestCase):
             update_application_status(session, self.saved_job_id, "SAVED")
             update_application_status(session, self.applied_job_id, "APPLIED")
 
-            pairs_two, _ = upsert_scraped_jobs(
+            pairs_two = upsert_scraped_jobs(
                 session,
                 [_build_job("r2-rej", "Rejected Run 2", "LLM Judge Semântico (IA)")],
                 scrape_run_id=self.run_other_id,
-            )
+            ).to_evaluate
             save_evaluation(session, pairs_two[0][0], pairs_two[0][1], llm_status="REJECTED")
             session.commit()
 
