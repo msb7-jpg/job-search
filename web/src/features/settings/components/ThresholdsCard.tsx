@@ -1,5 +1,13 @@
 import { useSignal } from '@preact/signals-react';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import type { UserSearchConfig } from '@/types';
 
 /** Props for the filter thresholds configuration card. */
@@ -35,16 +43,20 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
       <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
         <label className="space-y-1">
           <span className="text-zinc-500">Seniority Filter</span>
-          <select
+          <Select
             value={draft.senioridade_filtro}
-            onChange={event => onChange({ ...draft, senioridade_filtro: event.target.value })}
-            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs"
+            onValueChange={value => onChange({ ...draft, senioridade_filtro: value })}
           >
-            <option value="JUNIOR">Junior</option>
-            <option value="PLENO">Mid-level (Pleno)</option>
-            <option value="SENIOR">Senior</option>
-            <option value="ALL">All Levels</option>
-          </select>
+            <SelectTrigger size="sm" aria-label="Seniority filter" className="w-full bg-white text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="JUNIOR">Junior</SelectItem>
+              <SelectItem value="PLENO">Mid-level (Pleno)</SelectItem>
+              <SelectItem value="SENIOR">Senior</SelectItem>
+              <SelectItem value="ALL">All Levels</SelectItem>
+            </SelectContent>
+          </Select>
         </label>
         <label className="space-y-1">
           <span className="text-zinc-500">Min Keyword Match (%)</span>
@@ -91,11 +103,10 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
           />
         </label>
         <label className="flex items-center gap-2 pt-5 cursor-pointer">
-          <input
-            type="checkbox"
+          <Switch
             checked={draft.apenas_remoto}
-            onChange={event => onChange({ ...draft, apenas_remoto: event.target.checked })}
-            className="accent-emerald-600"
+            onCheckedChange={checked => onChange({ ...draft, apenas_remoto: checked })}
+            aria-label="Remote Only"
           />
           <span className="text-zinc-700">Remote Only</span>
         </label>

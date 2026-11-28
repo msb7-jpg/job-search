@@ -1,10 +1,12 @@
 import { useSignal } from '@preact/signals-react';
+import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
 import { Kanban, Search, Table as TableIcon } from 'lucide-react';
 import { useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { APP_TAB, JOB_STATUS } from '@/lib/constants';
 import { activeTabSignal, showToast, studioJobIdSignal, trackerViewSignal } from '@/state/signals';
 import type { ApplicationStatus, JobSummary } from '@/types';
@@ -27,7 +29,8 @@ export function ApplicationTrackerPage() {
 
   const statuses = (showRejected.value ? [...ACTIVE_STATUSES, JOB_STATUS.REJECTED] : ACTIVE_STATUSES).join(',');
   const query = useQuery(jobQueries.list({ status: statuses, limit: 250 }));
-  const term = searchFilter.value.trim().toLowerCase();
+  const debouncedSearch = useDebounce(searchFilter.value, 250);
+  const term = debouncedSearch.trim().toLowerCase();
   const jobs = (query.data?.items ?? []).filter(job =>
     !term || job.title.toLowerCase().includes(term) || job.company.toLowerCase().includes(term)
   );
@@ -65,12 +68,11 @@ export function ApplicationTrackerPage() {
               className="pl-8"
             />
           </div>
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-600 cursor-pointer">
-            <input
-              type="checkbox"
+          <label className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-600 cursor-pointer">
+            <Switch
               checked={showRejected.value}
-              onChange={event => { showRejected.value = event.target.checked; }}
-              className="accent-emerald-600"
+              onCheckedChange={checked => { showRejected.value = checked; }}
+              aria-label="Show Rejected"
             />
             Show Rejected
           </label>

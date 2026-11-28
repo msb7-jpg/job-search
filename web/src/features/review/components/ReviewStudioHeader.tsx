@@ -1,6 +1,7 @@
 import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 
 /** Props for the Review Studio modal top action bar. */
 interface ReviewStudioHeaderProps {
@@ -62,11 +63,10 @@ export function ReviewStudioHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="mr-1 inline-flex items-center gap-1.5 text-xs text-zinc-600 cursor-pointer">
-          <input
-            type="checkbox"
+          <Switch
             checked={includeCoverLetter}
-            onChange={event => onToggleCoverLetter(event.target.checked)}
-            className="accent-emerald-600"
+            onCheckedChange={onToggleCoverLetter}
+            aria-label="Cover Letter"
           />
           Cover Letter
         </label>

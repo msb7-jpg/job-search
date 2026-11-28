@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { tailorQueries } from '@/api/queries';
-import { RESUME_PAGE_SIZE } from '@/lib/constants';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { DEFAULT_RESUME_TEMPLATE_ID, RESUME_PAGE_SIZE } from '@/lib/constants';
 import type { ResumePageSize, UserSearchConfig } from '@/types';
 
 /** Props for the resume PDF defaults configuration card. */
@@ -16,7 +23,8 @@ interface ResumeDefaultsCardProps {
  */
 export function ResumeDefaultsCard({ draft, onChange }: ResumeDefaultsCardProps) {
   const templates = useQuery(tailorQueries.templates()).data ?? [];
-  const activeTemplate = templates.find(item => item.id === draft.default_resume_template);
+  const activeTemplateValue = draft.default_resume_template || DEFAULT_RESUME_TEMPLATE_ID;
+  const activeTemplate = templates.find(item => item.id === activeTemplateValue);
 
   return (
     <section className="space-y-4">
@@ -29,42 +37,48 @@ export function ResumeDefaultsCard({ draft, onChange }: ResumeDefaultsCardProps)
       <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
         <label className="space-y-1">
           <span className="text-zinc-500">Default Resume Template</span>
-          <select
-            aria-label="Default resume template"
-            value={draft.default_resume_template}
-            onChange={event =>
-              onChange({ ...draft, default_resume_template: event.target.value })
+          <Select
+            value={activeTemplateValue}
+            onValueChange={value =>
+              onChange({ ...draft, default_resume_template: value })
             }
-            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs"
           >
-            {templates.length > 0 ? (
-              templates.map(template => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))
-            ) : (
-              <option value={draft.default_resume_template}>{draft.default_resume_template}</option>
-            )}
-          </select>
+            <SelectTrigger size="sm" aria-label="Default resume template" className="w-full bg-white text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {templates.length > 0 ? (
+                templates.map(template => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))
+              ) : (
+                <SelectItem value={activeTemplateValue}>{activeTemplateValue}</SelectItem>
+              )}
+            </SelectContent>
+          </Select>
         </label>
 
         <label className="space-y-1">
           <span className="text-zinc-500">PDF Page Size</span>
-          <select
-            aria-label="PDF page size"
+          <Select
             value={draft.resume_page_size}
-            onChange={event =>
+            onValueChange={value =>
               onChange({
                 ...draft,
-                resume_page_size: event.target.value as ResumePageSize,
+                resume_page_size: value as ResumePageSize,
               })
             }
-            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs"
           >
-            <option value={RESUME_PAGE_SIZE.A4}>A4 (210 × 297 mm)</option>
-            <option value={RESUME_PAGE_SIZE.LETTER}>US Letter (8.5 × 11 in)</option>
-          </select>
+            <SelectTrigger size="sm" aria-label="PDF page size" className="w-full bg-white text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={RESUME_PAGE_SIZE.A4}>A4 (210 × 297 mm)</SelectItem>
+              <SelectItem value={RESUME_PAGE_SIZE.LETTER}>US Letter (8.5 × 11 in)</SelectItem>
+            </SelectContent>
+          </Select>
         </label>
       </div>
       {activeTemplate && (

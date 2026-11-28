@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, Inbox, Kanban, SlidersHorizontal, UserCheck } from 'lucide-react';
 import { jobQueries, runQueries } from '@/api/queries';
 import { ToastBanner } from '@/components/ToastBanner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ProfileStudioPage } from '@/features/profile/ProfileStudioPage';
 import { ReviewStudioModal } from '@/features/review/ReviewStudioModal';
 import { ScraperControlPage } from '@/features/scraper/ScraperControlPage';
@@ -94,7 +95,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#09090B]">
+    <TooltipProvider delayDuration={250}>
+      <div className="min-h-screen bg-[#FAFAFA] text-[#09090B]">
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-13 max-w-[1440px] items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -117,6 +119,7 @@ export default function App() {
       <main className="mx-auto max-w-[1440px] p-4 sm:p-6">{renderTabContent(activeTab)}</main>
       {studioJobId !== null && <ReviewStudioModal key={studioJobId} jobId={studioJobId} />}
       <ToastBanner toast={toastSignal.value} onDismiss={() => { toastSignal.value = null; }} />
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

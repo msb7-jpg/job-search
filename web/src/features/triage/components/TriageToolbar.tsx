@@ -1,7 +1,15 @@
-import { useSignal } from '@preact/signals-react';
 import { HelpCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ALL_PROVIDERS_OPTION } from '@/lib/constants';
 import type { JobSummary } from '@/types';
 
 /** Merges known available providers with loaded job providers and the active filter. */
@@ -39,8 +47,6 @@ export function TriageToolbar({
   onSearchChange,
   onProviderChange,
 }: TriageToolbarProps) {
-  const showShortcuts = useSignal(false);
-
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
@@ -53,37 +59,42 @@ export function TriageToolbar({
             className="pl-8"
           />
         </div>
-        <select
-          aria-label="Filter by provider"
-          value={providerFilter}
-          onChange={event => onProviderChange(event.target.value)}
-          className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-700 focus:border-emerald-500 focus:outline-none"
+        <Select
+          value={providerFilter || ALL_PROVIDERS_OPTION}
+          onValueChange={value => onProviderChange(value === ALL_PROVIDERS_OPTION ? '' : value)}
         >
-          <option value="">All providers</option>
-          {providers.map(provider => (
-            <option key={provider} value={provider}>
-              {provider}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            size="sm"
+            aria-label="Filter by provider"
+            className="w-40 bg-white text-xs text-zinc-700"
+          >
+            <SelectValue placeholder="All providers" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_PROVIDERS_OPTION}>All providers</SelectItem>
+            {providers.map(provider => (
+              <SelectItem key={provider} value={provider}>
+                {provider}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-label="Toggle keyboard shortcuts"
-        onClick={() => {
-          showShortcuts.value = !showShortcuts.value;
-        }}
-        className="hidden text-zinc-500 md:inline-flex"
-      >
-        <HelpCircle className="h-3.5 w-3.5" />
-        Shortcuts
-      </Button>
-
-      {showShortcuts.value && (
-        <div className="absolute top-10 right-0 z-20 rounded-xl border border-zinc-200 bg-white p-3 font-mono text-[11px] text-zinc-700 shadow-lg">
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Toggle keyboard shortcuts"
+            className="hidden text-zinc-500 md:inline-flex"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Shortcuts
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 p-3 font-mono text-[11px] text-zinc-700">
           <div className="mb-1.5 font-sans text-[11px] font-semibold text-zinc-900">
             Keyboard Shortcuts
           </div>
@@ -99,8 +110,8 @@ export function TriageToolbar({
             <span>[O]</span>
             <span className="text-zinc-500">Open Posting</span>
           </div>
-        </div>
-      )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

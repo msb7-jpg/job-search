@@ -1,6 +1,8 @@
 import { Play, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { APP_TAB } from '@/lib/constants';
 import { activeTabSignal } from '@/state/signals';
 import type { UserSearchConfig } from '@/types';
@@ -87,23 +89,28 @@ export function RunControlsCard({
 
       <div className="flex flex-wrap gap-4 text-xs text-zinc-700">
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
+          <Switch
             checked={useProxy}
-            onChange={event => onToggleProxy(event.target.checked)}
-            className="accent-emerald-600"
+            onCheckedChange={onToggleProxy}
+            aria-label="Use Proxy Rotation"
           />
           Use Proxy Rotation
         </label>
-        <label className="inline-flex items-center gap-2 cursor-pointer" title="Unchecking queues surviving jobs as Pending for later evaluation">
-          <input
-            type="checkbox"
-            checked={useLlm}
-            onChange={event => onToggleLlm(event.target.checked)}
-            className="accent-emerald-600"
-          />
-          Score with AI
-        </label>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <Switch
+                checked={useLlm}
+                onCheckedChange={onToggleLlm}
+                aria-label="Score with AI"
+              />
+              Score with AI
+            </label>
+          </TooltipTrigger>
+          <TooltipContent>
+            Unchecking queues surviving jobs as Pending for later evaluation
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       {activeConfig && (

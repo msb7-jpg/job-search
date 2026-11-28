@@ -3,6 +3,13 @@ import { ExternalLink } from 'lucide-react';
 import { DataTable } from '@/components/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { JOB_STATUS } from '@/lib/constants';
 import type { ApplicationStatus, JobSummary } from '@/types';
 import { TRACKER_STATUS_OPTIONS } from '../constants';
@@ -66,19 +73,25 @@ export function TrackerTable({
       id: 'status',
       header: 'Stage',
       cell: ({ row }) => (
-        <select
+        <Select
           value={row.original.application?.status ?? JOB_STATUS.SAVED}
-          onChange={event =>
-            onMoveStatus(row.original.id, event.target.value as ApplicationStatus)
-          }
-          className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-xs"
+          onValueChange={value => onMoveStatus(row.original.id, value as ApplicationStatus)}
         >
-          {TRACKER_STATUS_OPTIONS.map(col => (
-            <option key={col.id} value={col.id}>
-              {col.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            size="sm"
+            aria-label={`Stage for ${row.original.title}`}
+            className="h-7 bg-white px-2 text-xs"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TRACKER_STATUS_OPTIONS.map(col => (
+              <SelectItem key={col.id} value={col.id}>
+                {col.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ),
     },
     {

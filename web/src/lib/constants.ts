@@ -139,3 +139,9 @@ export const PROBE_TARGET = {
 
 /** A valid dry-run query probe target. */
 export type ProbeTarget = (typeof PROBE_TARGET)[keyof typeof PROBE_TARGET];
+
+/**
+ * Sentinel value used by the Triage provider Select for "All providers"
+ * (Radix Select.Item disallows empty string values).
+ */
+export const ALL_PROVIDERS_OPTION = '__all__' as const;

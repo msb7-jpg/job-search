@@ -10,6 +10,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { KEY_NAME, PROBE_TARGET, type ProbeTarget, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type { ProbeQueryResponse, UserSearchConfig } from '@/types';
@@ -125,20 +133,25 @@ export function QueryProbeDialog({ open, onOpenChange, draft, onChangeDraft }: Q
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
             <label className="space-y-1 sm:col-span-5">
               <span className="text-[11px] font-medium text-zinc-600">Target Provider</span>
-              <select
-                aria-label="Probe target provider"
+              <Select
                 value={target.value}
-                onChange={event => {
-                  target.value = event.target.value as ProbeTarget;
+                onValueChange={value => {
+                  target.value = value as ProbeTarget;
                   lastResult.value = null;
                   errorMessage.value = null;
                 }}
-                className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs"
               >
-                {Object.entries(TARGET_FIELD_MAP).map(([key, meta]) => (
-                  <option key={key} value={key}>{meta.label}</option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Probe target provider" className="w-full bg-white text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(TARGET_FIELD_MAP).map(([key, meta]) => (
+                    <SelectItem key={key} value={key}>
+                      {meta.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
             <label className="space-y-1 sm:col-span-7">
               <span className="text-[11px] font-medium text-zinc-600">Query</span>
@@ -155,11 +168,10 @@ export function QueryProbeDialog({ open, onOpenChange, draft, onChangeDraft }: Q
           <div className="flex flex-wrap items-center justify-between gap-2">
             {target.value === PROBE_TARGET.JOBS ? (
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-700">
-                <input
-                  type="checkbox"
+                <Switch
                   checked={useProxy.value}
-                  onChange={event => { useProxy.value = event.target.checked; }}
-                  className="accent-emerald-600"
+                  onCheckedChange={checked => { useProxy.value = checked; }}
+                  aria-label="Use Proxy"
                 />
                 Use Proxy (recommended for LinkedIn)
               </label>

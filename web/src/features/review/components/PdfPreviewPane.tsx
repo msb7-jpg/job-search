@@ -1,5 +1,12 @@
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { ResumeTemplateInfo } from '@/types';
 
 /** Props for the right-hand inline PDF preview pane. */
@@ -42,19 +49,26 @@ export function PdfPreviewPane({
         </span>
         <div className="flex items-center gap-1.5">
           {templates.length > 0 && (
-            <select
-              aria-label="Resume template"
+            <Select
               value={templateId}
               disabled={isRerendering}
-              onChange={event => onSelectTemplate(event.target.value)}
-              className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 shadow-2xs"
+              onValueChange={onSelectTemplate}
             >
-              {templates.map(template => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                size="sm"
+                aria-label="Resume template"
+                className="h-7 bg-white px-2 text-[11px] font-medium text-zinc-700"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {templates.map(template => (
+                  <SelectItem key={template.id} value={template.id}>
+                    {template.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           {hasPdf && (
             <Button variant="outline" size="xs" asChild>
