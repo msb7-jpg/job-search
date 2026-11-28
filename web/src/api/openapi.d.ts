@@ -278,6 +278,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/parse/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Parse Resume Stream */
+        post: operations["api_parse_resume_stream_api_profile_parse_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}/tailor": {
         parameters: {
             query?: never;
@@ -294,6 +311,23 @@ export interface paths {
         head?: never;
         /** Api Update Tailor */
         patch: operations["api_update_tailor_api_jobs__job_id__tailor_patch"];
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/tailor/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Tailor Job Stream */
+        post: operations["api_tailor_job_stream_api_jobs__job_id__tailor_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/jobs/{job_id}/resume.pdf": {
@@ -478,6 +512,13 @@ export interface components {
             /** File */
             file?: string | null;
         };
+        /** Body_api_parse_resume_stream_api_profile_parse_stream_post */
+        Body_api_parse_resume_stream_api_profile_parse_stream_post: {
+            /** Raw Text */
+            raw_text?: string | null;
+            /** File */
+            file?: string | null;
+        };
         /**
          * BulletRewrite
          * @description Reescrita excepcional e justificada de um bullet existente.
@@ -588,6 +629,11 @@ export interface components {
              * @default false
              */
             met: boolean;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
         };
         /**
          * JdResponsibility
@@ -598,6 +644,11 @@ export interface components {
             topic: string;
             /** Evidence Bullet Ids */
             evidence_bullet_ids?: string[];
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
         };
         /**
          * JdRubric
@@ -608,10 +659,14 @@ export interface components {
             ats_keywords?: string[];
             /** Required Skills */
             required_skills?: string[];
+            /** Skill Alignments */
+            skill_alignments?: components["schemas"]["SkillAlignmentItem"][];
             /** Responsibilities */
             responsibilities?: components["schemas"]["JdResponsibility"][];
             /** Qualifications */
             qualifications?: components["schemas"]["JdQualification"][];
+            /** Readability Checks */
+            readability_checks?: components["schemas"]["ReadabilityCheckItem"][];
         };
         /** JobDetailSchema */
         JobDetailSchema: {
@@ -895,6 +950,19 @@ export interface components {
              */
             portfolio_url: string;
         };
+        /**
+         * ReadabilityCheckItem
+         * @description Avaliação textual de legibilidade e clareza gerada pelo LLM.
+         */
+        ReadabilityCheckItem: {
+            /** Label */
+            label: string;
+            /**
+             * Passed
+             * @default true
+             */
+            passed: boolean;
+        };
         /** ResumeTemplateInfoSchema */
         ResumeTemplateInfoSchema: {
             /** Id */
@@ -998,6 +1066,21 @@ export interface components {
             location: string;
             /** Url */
             url: string;
+        };
+        /**
+         * SkillAlignmentItem
+         * @description Mapeamento semântico de uma skill exigida pela vaga contra o perfil.
+         */
+        SkillAlignmentItem: {
+            /** Skill */
+            skill: string;
+            /** Matched By */
+            matched_by?: string[];
+            /**
+             * Met
+             * @default false
+             */
+            met: boolean;
         };
         /** SkillGroup */
         SkillGroup: {
@@ -1779,6 +1862,39 @@ export interface operations {
             };
         };
     };
+    api_parse_resume_stream_api_profile_parse_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_api_parse_resume_stream_api_profile_parse_stream_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_tailor_job_api_jobs__job_id__tailor_post: {
         parameters: {
             query?: never;
@@ -1836,6 +1952,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TailorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_tailor_job_stream_api_jobs__job_id__tailor_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

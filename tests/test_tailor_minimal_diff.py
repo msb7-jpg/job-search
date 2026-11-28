@@ -144,7 +144,7 @@ class TestTailorMinimalDiffAndDedup(unittest.TestCase):
 
         with (
             patch("app.api.routers.tailor.load_master_profile", return_value=self.profile),
-            patch("app.api.routers.tailor.generate_tailored_diff", return_value=(diff, [])),
+            patch("app.api.tailor_flow.generate_tailored_diff", return_value=(diff, [])),
             patch("app.tailor.renderer.render_html_to_pdf", side_effect=lambda _html, path: path.write_bytes(b"%PDF-1.4\n")),
             patch("app.tailor.renderer.PdfReader") as mock_reader,
         ):

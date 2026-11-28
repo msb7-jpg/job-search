@@ -251,7 +251,7 @@ class TestResumeTemplatesAndSettings(unittest.TestCase):
         with (
             patch("app.api.routers.tailor.load_search_config", return_value=load_search_config(cfg_path)),
             patch("app.api.routers.tailor.load_master_profile", return_value=self.profile),
-            patch("app.api.routers.tailor.generate_tailored_diff", return_value=(diff, [])),
+            patch("app.api.tailor_flow.generate_tailored_diff", return_value=(diff, [])),
             patch("app.api.routers.tailor.render_tailored_resume_pdf", side_effect=_fake_render),
         ):
             post_resp = self.client.post(f"/api/jobs/{self.job_id}/tailor", json={"include_cover_letter": False})

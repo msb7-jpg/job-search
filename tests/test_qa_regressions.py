@@ -91,7 +91,7 @@ def test_tailor_keeps_new_job_in_inbox_and_promotes_saved_to_tailoring(tmp_path:
 
     with (
         patch("app.api.routers.tailor.load_master_profile", return_value=profile),
-        patch("app.api.routers.tailor.generate_tailored_diff", return_value=(fake_diff, [])),
+        patch("app.api.tailor_flow.generate_tailored_diff", return_value=(fake_diff, [])),
         patch(
             "app.api.routers.tailor.render_tailored_resume_pdf",
             return_value=(tmp_path / "resume.pdf", 1, None),

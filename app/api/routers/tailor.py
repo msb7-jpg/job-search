@@ -3,19 +3,20 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db_session, get_settings
+from app.api.deps import get_db_session, get_settings, stream_worker_sse
 from app.api.schemas import ResumeTemplateInfoSchema
+from app.api.tailor_flow import generate_and_render_tailor, persist_tailor_row
 from app.core.user_config import load_search_config
-from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume, update_application_status
+from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume
 from app.models.profile import load_master_profile
-from app.tailor.models import TailoredDiff
+from app.tailor.models import ProgressCallback, TailoredDiff
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.scoring import compute_ats_breakdown
-from app.tailor.service import TailorGenerationError, generate_tailored_diff, verify_tailored_diff
+from app.tailor.service import TailorGenerationError, verify_tailored_diff
 from app.tailor.template_registry import DEFAULT_RESUME_TEMPLATE_ID, get_resume_template, list_resume_templates
 
 router = APIRouter(prefix="/api/jobs", tags=["tailor"])
@@ -66,6 +67,22 @@ def api_list_resume_templates() -> list[ResumeTemplateInfoSchema]:
     ]
 
 
+def _to_tailor_response(
+    *, row: TailoredResumeRow, diff: TailoredDiff, qa_vault: dict[str, str], page_count: int, warnings_dicts: list[dict]
+) -> TailorResponse:
+    return TailorResponse(
+        id=row.id,
+        job_id=row.job_id,
+        template_id=row.template_id,
+        diff=diff,
+        cover_letter_md=row.cover_letter_md,
+        qa_answers=qa_vault,
+        pdf_path=row.pdf_path,
+        page_count=page_count,
+        verification_warnings=warnings_dicts,
+    )
+
+
 @router.post("/{job_id}/tailor", response_model=TailorResponse)
 def api_tailor_job(
     job_id: int,
@@ -80,65 +97,80 @@ def api_tailor_job(
     template_id = _resolve_template_id_or_400(payload.template_id, search_config.default_resume_template)
     profile = load_master_profile()
     try:
-        diff, warnings = generate_tailored_diff(
-            profile=profile,
+        diff, warnings_dicts, pdf_path, page_count = generate_and_render_tailor(
+            job_id=job_id,
             job_title=job_row.title,
-            company=job_row.company,
-            description_md=job_row.description_md or "",
+            job_company=job_row.company,
+            job_description_md=job_row.description_md or "",
             include_cover_letter=payload.include_cover_letter,
+            template_id=template_id,
+            search_config=search_config,
+            profile=profile,
             settings=get_settings(),
         )
     except TailorGenerationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    pdf_path, page_count, overflow_warning = render_tailored_resume_pdf(
-        job_id=job_id,
+    row = persist_tailor_row(
+        session=session,
+        job_row=job_row,
         profile=profile,
-        diff=diff,
         template_id=template_id,
-        page_size=search_config.resume_page_size,
-    )
-    if overflow_warning is not None:
-        warnings.append(overflow_warning)
-
-    diff.ats_breakdown = compute_ats_breakdown(
-        profile=profile,
         diff=diff,
-        job_title=job_row.title,
-        description_md=job_row.description_md or "",
-        page_count=page_count,
-        warnings=warnings,
+        warnings_dicts=warnings_dicts,
+        pdf_path=pdf_path,
     )
+    return _to_tailor_response(row=row, diff=diff, qa_vault=profile.qa_vault, page_count=page_count, warnings_dicts=warnings_dicts)
 
-    warnings_dicts = [warning.model_dump(mode="json") for warning in warnings]
-    row = TailoredResumeRow(
-        job_id=job_id,
-        base_profile_version=profile.version,
-        template_id=template_id,
-        diff_json=json.dumps(diff.model_dump(mode="json"), ensure_ascii=False),
-        cover_letter_md=diff.cover_letter_md,
-        qa_answers_json=json.dumps(profile.qa_vault, ensure_ascii=False),
-        pdf_path=str(pdf_path),
-        verification_warnings_json=json.dumps(warnings_dicts, ensure_ascii=False),
-    )
-    session.add(row)
-    session.commit()
-    session.refresh(row)
 
-    if job_row.application and job_row.application.status == "SAVED":
-        update_application_status(session, job_id=job_id, status="TAILORING")
+@router.post("/{job_id}/tailor/stream")
+def api_tailor_job_stream(
+    job_id: int,
+    payload: TailorRequest,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> StreamingResponse:
+    job_row = session.get(JobRow, job_id)
+    if job_row is None:
+        raise HTTPException(status_code=404, detail="Vaga não encontrada.")
 
-    return TailorResponse(
-        id=row.id,
-        job_id=job_id,
-        template_id=row.template_id,
-        diff=diff,
-        cover_letter_md=row.cover_letter_md,
-        qa_answers=profile.qa_vault,
-        pdf_path=row.pdf_path,
-        page_count=page_count,
-        verification_warnings=warnings_dicts,
-    )
+    search_config = load_search_config()
+    template_id = _resolve_template_id_or_400(payload.template_id, search_config.default_resume_template)
+    profile = load_master_profile()
+    settings = get_settings()
+    job_title, job_company, job_description_md = job_row.title, job_row.company, job_row.description_md or ""
+
+    def _worker(emit_stage: ProgressCallback) -> tuple[TailoredDiff, list[dict], Path, int]:
+        return generate_and_render_tailor(
+            job_id=job_id,
+            job_title=job_title,
+            job_company=job_company,
+            job_description_md=job_description_md,
+            include_cover_letter=payload.include_cover_letter,
+            template_id=template_id,
+            search_config=search_config,
+            profile=profile,
+            settings=settings,
+            on_progress=emit_stage,
+        )
+
+    def _on_complete(result: tuple[TailoredDiff, list[dict], Path, int], emit_stage: ProgressCallback) -> dict:
+        diff, warnings_dicts, pdf_path, page_count = result
+        row = persist_tailor_row(
+            session=session,
+            job_row=job_row,
+            profile=profile,
+            template_id=template_id,
+            diff=diff,
+            warnings_dicts=warnings_dicts,
+            pdf_path=pdf_path,
+        )
+        ats_score = diff.ats_breakdown.overall_score if diff.ats_breakdown else 0
+        emit_stage("rendering_pdf", "done", f"Rendered {page_count}-page PDF (ATS {ats_score}%)")
+        return _to_tailor_response(
+            row=row, diff=diff, qa_vault=profile.qa_vault, page_count=page_count, warnings_dicts=warnings_dicts
+        ).model_dump(mode="json")
+
+    return stream_worker_sse(_worker, _on_complete)
 
 
 @router.patch("/{job_id}/tailor", response_model=TailorResponse)
