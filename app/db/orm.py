@@ -121,3 +121,16 @@ class ScrapeRunRow(Base):
     total_rejected: Mapped[int] = mapped_column(Integer, default=0)
     error_log: Mapped[str] = mapped_column(Text, default="")
     logs_text: Mapped[str] = mapped_column(Text, default="")
+
+
+class ScrapeQueryStatRow(Base):
+    """Per-query job yield telemetry recorded during a scrape run."""
+
+    __tablename__ = "scrape_query_stats"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scrape_run_id: Mapped[int] = mapped_column(ForeignKey("scrape_runs.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(32), index=True)
+    query_text: Mapped[str] = mapped_column(String(255), index=True)
+    jobs_found: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

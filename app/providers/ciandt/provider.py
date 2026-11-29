@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup, Tag
 from app.core.logging import logger
 from app.models.enums import WorkModelEnum
 from app.models.job import JobItem
-from app.providers.base import JobProviderStrategy, ProviderContext
+from app.providers.base import JobProviderStrategy, ProviderContext, record_title_term_stats
 from app.providers.registry import ProviderRegistry
 
 CIANDT_OPORTUNIDADES_URL = "https://ciandt.com/br/pt-br/carreiras/oportunidades"
@@ -111,6 +111,7 @@ class CiandtProvider(JobProviderStrategy):
                 senioridade_filtro=context.settings.senioridade_filtro,
             )
             logger.info(f"🔴 [CI&T] {len(vagas)} vagas pré-selecionadas extraídas.")
+            record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas)
         except Exception as erro:
             logger.warning(f"⚠️ [CI&T] Erro ao buscar vagas na CI&T: {erro}")
             return []

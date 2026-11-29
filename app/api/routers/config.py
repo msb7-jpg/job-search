@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -10,6 +10,8 @@ from app.api.schemas import (
     ProbeQueryRequest,
     ProbeQueryResponse,
     ProbeQuerySampleSchema,
+    QueryStatItemSchema,
+    QueryStatsResponse,
 )
 from app.core.user_config import (
     UserSearchConfig,
@@ -17,7 +19,7 @@ from app.core.user_config import (
     load_search_config,
     save_search_config,
 )
-from app.db import ignore_jobs_by_company
+from app.db import get_query_stats_summary, ignore_jobs_by_company
 from app.providers.probe import (
     PROBE_COOLDOWN_SECONDS,
     ProbeCooldownError,
@@ -27,6 +29,34 @@ from app.providers.probe import (
 from app.tailor.template_registry import get_resume_template
 
 router = APIRouter(prefix="/api/config", tags=["config"])
+
+_VALID_QUERY_TARGETS: dict[str, Literal["jobs", "ats", "inhire"]] = {
+    "jobs": "jobs",
+    "ats": "ats",
+    "inhire": "inhire",
+}
+
+
+@router.get("/query-stats", response_model=QueryStatsResponse)
+def api_get_query_stats(
+    session: Annotated[Session, Depends(get_db_session)],
+) -> QueryStatsResponse:
+    rows = get_query_stats_summary(session)
+    stats: list[QueryStatItemSchema] = []
+    for row in rows:
+        target = _VALID_QUERY_TARGETS.get(row.target)
+        if target is None:
+            continue
+        stats.append(
+            QueryStatItemSchema(
+                target=target,
+                query_text=row.query_text,
+                avg_found=row.avg_found,
+                total_found=row.total_found,
+                run_count=row.run_count,
+            )
+        )
+    return QueryStatsResponse(stats=stats)
 
 
 @router.get("", response_model=UserSearchConfig)

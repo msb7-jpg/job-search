@@ -69,7 +69,7 @@ export function SettingsSectionPanel({
       id={`settings-panel-${activeSection}`}
       role="tabpanel"
       aria-labelledby={`settings-tab-${activeSection}`}
-      className="flex-1 bg-white p-5 sm:p-6"
+      className="min-w-0 flex-1 bg-white p-5 sm:p-6"
     >
       {sectionMap.get(activeSection)?.() ?? null}
     </div>

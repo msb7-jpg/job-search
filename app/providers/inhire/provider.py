@@ -1,7 +1,7 @@
 from typing import ClassVar
 
 from app.models.job import JobItem
-from app.providers.base import JobProviderStrategy, ProviderContext
+from app.providers.base import JobProviderStrategy, ProviderContext, record_title_term_stats
 from app.providers.inhire.fetcher import buscar_vagas_candidatas_inhire, enriquecer_vaga_inhire
 from app.providers.registry import ProviderRegistry
 
@@ -27,7 +27,7 @@ class InHireProvider(JobProviderStrategy):
                 termos_vistos.add(termo_limpo)
                 termos_inhire.append(termo_limpo)
 
-        return buscar_vagas_candidatas_inhire(
+        vagas = buscar_vagas_candidatas_inhire(
             caminho_tenants=context.settings.inhire_tenants_file,
             termos_cargo_inhire=termos_inhire,
             apenas_remoto=context.settings.apenas_remoto,
@@ -35,6 +35,8 @@ class InHireProvider(JobProviderStrategy):
             max_workers=context.settings.max_workers_ats,
             timeout=context.settings.http_timeout,
         )
+        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas)
+        return vagas
 
     def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:
         if not context.settings.enriquecer_detalhes_inhire:

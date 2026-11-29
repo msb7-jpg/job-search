@@ -77,6 +77,7 @@ export const WARNING_TYPE = {
  */
 export const KEY_NAME = {
   ENTER: 'Enter',
+  ESCAPE: 'Escape',
   NEXT: 'j',
   PREV: 'k',
   ARROW_LEFT: 'arrowleft',

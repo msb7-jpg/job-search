@@ -174,3 +174,15 @@ class ProbeQueryResponse(BaseModel):
     latency_ms: int
     cooldown_seconds: int
     samples: list[ProbeQuerySampleSchema]
+
+
+class QueryStatItemSchema(BaseModel):
+    target: Literal["jobs", "ats", "inhire"]
+    query_text: str
+    avg_found: float
+    total_found: int
+    run_count: int
+
+
+class QueryStatsResponse(BaseModel):
+    stats: list[QueryStatItemSchema]

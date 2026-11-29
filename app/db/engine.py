@@ -53,6 +53,7 @@ def init_db(db_path: Path) -> Engine:
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_last_seen_at ON jobs (last_seen_at)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_layer1_score ON job_evaluations (layer1_score)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_llm_score ON job_evaluations (llm_score)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_scrape_query_stats_target_query ON scrape_query_stats (target, query_text)"))
         _sanitize_legacy_job_records(conn)
     return engine
 

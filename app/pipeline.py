@@ -20,6 +20,7 @@ from app.db import (
     init_db,
     load_evaluated_job_keys,
     save_evaluation,
+    save_scrape_query_stats,
     upsert_scraped_jobs,
 )
 from app.exporters.pdf_exporter import gerar_relatorio_qualificadas_pdf, gerar_relatorio_rejeitadas_pdf
@@ -28,7 +29,7 @@ from app.matchers.resume_matcher import aplicar_camada_1
 from app.models.job import JobItem
 from app.profiles.base import Profile
 from app.profiles.predefined import DEFAULT_PROFILE
-from app.providers import ProviderContext, ProviderRegistry
+from app.providers import ProviderContext, ProviderRegistry, QueryStatsCollector
 from proxy_pool import rotator
 
 
@@ -46,9 +47,15 @@ def _coletar_vagas_concorrente(
     profile: Profile,
     providers_filter: list[str] | None = None,
     known_evaluated: KnownEvaluatedJobs | None = None,
+    query_stats: QueryStatsCollector | None = None,
 ) -> tuple[list[JobItem], list[str], list[str]]:
     """Executa todos os provedores ativos em paralelo e retorna (vagas_unicas, nomes_provedores, erros)."""
-    contexto = ProviderContext(settings=settings, profile=profile, known_evaluated=known_evaluated)
+    contexto = ProviderContext(
+        settings=settings,
+        profile=profile,
+        known_evaluated=known_evaluated,
+        query_stats=query_stats,
+    )
     provedores_ativos = ProviderRegistry.get_active_providers(settings)
     if providers_filter:
         filtro_lower = {nome.strip().lower() for nome in providers_filter}
@@ -195,9 +202,14 @@ def run_pipeline(
                 _inicializar_proxy_pool(effective_settings)
             try:
                 known_evaluated = load_evaluated_job_keys(session)
+                query_stats_collector = QueryStatsCollector()
                 with timed_stage("provider_fetch"):
                     jobs_coletados, nomes_provedores, erros = _coletar_vagas_concorrente(
-                        effective_settings, effective_profile, providers_filter, known_evaluated
+                        effective_settings,
+                        effective_profile,
+                        providers_filter,
+                        known_evaluated,
+                        query_stats=query_stats_collector,
                     )
                 with timed_stage("sqlite_upsert"):
                     upsert_result = upsert_scraped_jobs(session, jobs_coletados, scrape_run_id=run_row.id)
@@ -210,6 +222,7 @@ def run_pipeline(
                     aprovadas, rejeitadas, pendentes = _avaliar_e_persistir(
                         session, upsert_result.to_evaluate, effective_settings, effective_profile, "Pipeline Unificado", blacklisted
                     )
+                save_scrape_query_stats(session, run_row.id, query_stats_collector.snapshot(), commit=False)
                 complete_scrape_run(
                     session,
                     run_row,

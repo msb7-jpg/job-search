@@ -1,4 +1,4 @@
-from app.providers.base import JobProviderStrategy, ProviderContext
+from app.providers.base import JobProviderStrategy, ProviderContext, QueryStatsCollector
 from app.providers.ciandt import CiandtProvider
 from app.providers.fullstack import FullStackProvider
 from app.providers.gupy import GupyProvider
@@ -15,4 +15,5 @@ __all__ = [
     "LinkedInProvider",
     "ProviderContext",
     "ProviderRegistry",
+    "QueryStatsCollector",
 ]

@@ -5,7 +5,7 @@ import requests
 from app.core.logging import logger
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
-from app.providers.base import JobProviderStrategy, ProviderContext
+from app.providers.base import JobProviderStrategy, ProviderContext, record_title_term_stats
 from app.providers.registry import ProviderRegistry
 from app.shared.html_formatter import html_to_markdown
 
@@ -140,6 +140,7 @@ class FullStackProvider(JobProviderStrategy):
                 logger.warning(f"⚠️ [FULLSTACK] Erro na página {pagina}: {erro}")
                 break
 
+        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas_candidatas)
         return vagas_candidatas
 
     def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:

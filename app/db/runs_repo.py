@@ -1,6 +1,7 @@
 """Scrape run history, deletion, log persistence, and pending-job counts."""
 
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,7 +9,19 @@ from sqlalchemy import delete, desc, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.engine import init_db
-from app.db.orm import JobEvaluationRow, JobRow, ScrapeRunRow
+from app.db.orm import JobEvaluationRow, JobRow, ScrapeQueryStatRow, ScrapeRunRow
+
+
+@dataclass(frozen=True)
+class QueryStatAggregate:
+    """Aggregated yield statistics for a configured query across scrape runs."""
+
+    target: str
+    query_text: str
+    avg_found: float
+    total_found: int
+    run_count: int
+
 
 ACTIVE_WORKFLOW_STATUSES = frozenset(
     {
@@ -119,3 +132,55 @@ def fail_scrape_run(session: Session, run_row: ScrapeRunRow, error_log: str) -> 
     run_row.finished_at, run_row.status = datetime.now(UTC), "FAILED"
     run_row.error_log = error_log
     session.commit()
+
+
+def save_scrape_query_stats(
+    session: Session,
+    scrape_run_id: int,
+    stats: dict[tuple[str, str], int],
+    *,
+    commit: bool = True,
+) -> None:
+    """Persist per-query job counts for a completed scrape run."""
+    rows = [
+        ScrapeQueryStatRow(
+            scrape_run_id=scrape_run_id,
+            target=target,
+            query_text=query_text.strip(),
+            jobs_found=max(0, int(jobs_found)),
+        )
+        for (target, query_text), jobs_found in stats.items()
+        if query_text.strip()
+    ]
+    if not rows:
+        return
+    session.add_all(rows)
+    if commit:
+        session.commit()
+    else:
+        session.flush()
+
+
+def get_query_stats_summary(session: Session) -> list[QueryStatAggregate]:
+    """Return overall average, total jobs found, and run count grouped by (target, query_text)."""
+    stmt = (
+        select(
+            ScrapeQueryStatRow.target,
+            ScrapeQueryStatRow.query_text,
+            func.avg(ScrapeQueryStatRow.jobs_found),
+            func.sum(ScrapeQueryStatRow.jobs_found),
+            func.count(ScrapeQueryStatRow.id),
+        )
+        .group_by(ScrapeQueryStatRow.target, ScrapeQueryStatRow.query_text)
+        .order_by(ScrapeQueryStatRow.target, ScrapeQueryStatRow.query_text)
+    )
+    return [
+        QueryStatAggregate(
+            target=str(row[0]),
+            query_text=str(row[1]),
+            avg_found=round(float(row[2] or 0.0), 1),
+            total_found=int(row[3] or 0),
+            run_count=int(row[4] or 0),
+        )
+        for row in session.execute(stmt)
+    ]

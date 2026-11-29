@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from threading import Lock
 from typing import ClassVar
 
 from tqdm import tqdm
@@ -13,11 +14,49 @@ from app.profiles.base import Profile
 from app.shared.classifiers import avaliar_titulo_flexivel_ti
 
 
+class QueryStatsCollector:
+    """Thread-safe accumulator for per-query job counts during a scrape run."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._counts: dict[tuple[str, str], int] = {}
+
+    def record(self, target: str, query_text: str, jobs_found: int) -> None:
+        """Add `jobs_found` to the count for `(target, query_text)`."""
+        clean = query_text.strip()
+        if not clean:
+            return
+        with self._lock:
+            key = (target, clean)
+            self._counts[key] = self._counts.get(key, 0) + max(0, jobs_found)
+
+    def snapshot(self) -> dict[tuple[str, str], int]:
+        """Return a shallow copy of accumulated `(target, query_text) -> count` metrics."""
+        with self._lock:
+            return dict(self._counts)
+
+
 @dataclass(frozen=True)
 class ProviderContext:
     settings: Settings
     profile: Profile
     known_evaluated: KnownEvaluatedJobs | None = None
+    query_stats: QueryStatsCollector | None = None
+
+
+def record_title_term_stats(context: ProviderContext, terms: list[str], jobs: list[JobItem]) -> None:
+    """Record how many fetched jobs matched each configured title filter term."""
+    if context.query_stats is None or not terms:
+        return
+    seen: set[str] = set()
+    for raw_term in terms:
+        clean = raw_term.strip()
+        lowered = clean.lower()
+        if not clean or lowered in seen:
+            continue
+        seen.add(lowered)
+        matched = sum(1 for job in jobs if lowered in job.titulo.lower())
+        context.query_stats.record("inhire", clean, matched)
 
 
 class JobProviderStrategy(ABC):

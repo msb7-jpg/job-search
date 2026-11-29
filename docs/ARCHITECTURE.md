@@ -79,7 +79,7 @@ job-search/
 - `GET /api/runs/{run_id}/stream` streams SSE events consumed by `EventSource` in `web/src/features/scraper/hooks/`.
 
 ### 3.4 Persistence & Module Boundaries
-- **SQLite WAL (`app/db/`):** 5 core tables (`jobs`, `job_evaluations`, `applications`, `tailored_resumes`, `scrape_runs`) with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`, split by responsibility across `engine.py`, `orm.py`, `dedup.py`, `ingest_repo.py`, `jobs_repo.py`, `runs_repo.py`, and `tailor_repo.py`.
+- **SQLite WAL (`app/db/`):** 6 core tables (`jobs`, `job_evaluations`, `applications`, `tailored_resumes`, `scrape_runs`, `scrape_query_stats`) with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`, split by responsibility across `engine.py`, `orm.py`, `dedup.py`, `ingest_repo.py`, `jobs_repo.py`, `runs_repo.py`, and `tailor_repo.py`.
 - **JSON Config Stores:** `app/data/search_config.json` (`UserSearchConfig`) and `app/data/master_profile.json` (`MasterProfile`).
 - **Enforced Boundaries (`import-linter` in `pyproject.toml`):**
   - `proxy_pool` cannot import `app`.

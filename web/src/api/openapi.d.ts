@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/query-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Get Query Stats */
+        get: operations["api_get_query_stats_api_config_query_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -950,6 +967,27 @@ export interface components {
              */
             portfolio_url: string;
         };
+        /** QueryStatItemSchema */
+        QueryStatItemSchema: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "jobs" | "ats" | "inhire";
+            /** Query Text */
+            query_text: string;
+            /** Avg Found */
+            avg_found: number;
+            /** Total Found */
+            total_found: number;
+            /** Run Count */
+            run_count: number;
+        };
+        /** QueryStatsResponse */
+        QueryStatsResponse: {
+            /** Stats */
+            stats: components["schemas"]["QueryStatItemSchema"][];
+        };
         /**
          * ReadabilityCheckItem
          * @description Avaliação textual de legibilidade e clareza gerada pelo LLM.
@@ -1653,6 +1691,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_get_query_stats_api_config_query_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryStatsResponse"];
                 };
             };
         };

@@ -159,3 +159,12 @@ export type ProbeQueryResponse = Omit<Required<Schemas['ProbeQueryResponse']>, '
   /** Bounded list of matching sample jobs. */
   samples: ProbeQuerySample[];
 };
+
+/** Historical run yield summary for a single configured query or title term. */
+export type QueryStatItem = Required<Schemas['QueryStatItemSchema']>;
+
+/** Aggregated per-query scrape run telemetry returned by `GET /api/config/query-stats`. */
+export type QueryStatsResponse = Omit<Required<Schemas['QueryStatsResponse']>, 'stats'> & {
+  /** Aggregated stats per `(target, query_text)`. */
+  stats: QueryStatItem[];
+};

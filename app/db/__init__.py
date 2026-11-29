@@ -19,17 +19,20 @@ from app.db.jobs_repo import (
     list_jobs,
     update_application_status,
 )
-from app.db.orm import ApplicationRow, Base, JobEvaluationRow, JobRow, ScrapeRunRow, TailoredResumeRow
+from app.db.orm import ApplicationRow, Base, JobEvaluationRow, JobRow, ScrapeQueryStatRow, ScrapeRunRow, TailoredResumeRow
 from app.db.runs_repo import (
     ACTIVE_WORKFLOW_STATUSES,
     ActiveScrapeRunError,
+    QueryStatAggregate,
     complete_scrape_run,
     count_pending_llm_jobs,
     delete_scrape_run,
     fail_scrape_run,
+    get_query_stats_summary,
     get_scrape_run,
     list_scrape_runs,
     save_latest_scrape_run_logs,
+    save_scrape_query_stats,
 )
 from app.db.tailor_repo import get_latest_tailored_resume, get_tailored_job_ids
 
@@ -43,6 +46,8 @@ __all__ = [
     "JobEvaluationRow",
     "JobRow",
     "KnownEvaluatedJobs",
+    "QueryStatAggregate",
+    "ScrapeQueryStatRow",
     "ScrapeRunRow",
     "TailoredResumeRow",
     "UpsertResult",
@@ -58,6 +63,7 @@ __all__ = [
     "get_jobs_for_pdf",
     "get_latest_tailored_resume",
     "get_pending_llm_jobs",
+    "get_query_stats_summary",
     "get_scrape_run",
     "get_tailored_job_ids",
     "ignore_jobs_by_company",
@@ -68,6 +74,7 @@ __all__ = [
     "row_to_job_item",
     "save_evaluation",
     "save_latest_scrape_run_logs",
+    "save_scrape_query_stats",
     "update_application_status",
     "upsert_scraped_jobs",
 ]

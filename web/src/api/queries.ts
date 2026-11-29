@@ -4,6 +4,7 @@ import type {
   JobDetail,
   JobListResponse,
   MasterProfile,
+  QueryStatsResponse,
   ResumeTemplateInfo,
   RunsOverviewResponse,
   ScrapeRunLogsResponse,
@@ -51,6 +52,7 @@ export const runKeys = {
 /** TanStack Query key factory for dynamic search config. */
 export const configKeys = {
   all: ['config'] as const,
+  queryStats: () => [...configKeys.all, 'query-stats'] as const,
 };
 
 /** TanStack Query key factory for the candidate Master Profile. */
@@ -119,6 +121,12 @@ export const configQueries = {
       queryKey: configKeys.all,
       queryFn: () => apiFetch<UserSearchConfig>('/api/config'),
       staleTime: 60_000,
+    }),
+  queryStats: () =>
+    queryOptions({
+      queryKey: configKeys.queryStats(),
+      queryFn: () => apiFetch<QueryStatsResponse>('/api/config/query-stats'),
+      staleTime: 30_000,
     }),
 };
 

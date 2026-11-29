@@ -58,7 +58,10 @@ class LinkedInProvider(JobProviderStrategy):
             for futuro in as_completed(futuros):
                 keyword = futuros[futuro]
                 try:
-                    vagas_coletadas.extend(futuro.result())
+                    resultados = futuro.result()
+                    vagas_coletadas.extend(resultados)
+                    if context.query_stats is not None:
+                        context.query_stats.record("jobs", keyword, len(resultados))
                 except Exception as erro:
                     logger.warning(f"⚠️ [LINKEDIN] Erro na query '{keyword}': {erro}")
                 finally:
