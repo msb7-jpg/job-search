@@ -1,0 +1,37 @@
+{
+  "greenhouse": [
+    { "slug": "gitlab", "name": "GitLab" },
+    { "slug": "canonical", "name": "Canonical" },
+    { "slug": "vercel", "name": "Vercel" },
+    { "slug": "anthropic", "name": "Anthropic" },
+    { "slug": "cloudflare", "name": "Cloudflare" },
+    { "slug": "datadog", "name": "Datadog" }
+  ],
+  "lever": [
+    { "slug": "spotify", "name": "Spotify" },
+    { "slug": "zoox", "name": "Zoox" },
+    { "slug": "palantir", "name": "Palantir" }
+  ],
+  "ashby": [
+    { "slug": "openai", "name": "OpenAI" },
+    { "slug": "linear", "name": "Linear" },
+    { "slug": "replit", "name": "Replit" },
+    { "slug": "cohere", "name": "Cohere" },
+    { "slug": "langchain", "name": "LangChain" },
+    { "slug": "supabase", "name": "Supabase" },
+    { "slug": "posthog", "name": "PostHog" },
+    { "slug": "ramp", "name": "Ramp" },
+    { "slug": "notion", "name": "Notion" },
+    { "slug": "modal", "name": "Modal" },
+    { "slug": "cursor", "name": "Cursor" }
+  ],
+  "workable": [
+    { "slug": "huggingface", "name": "Hugging Face" }
+  ],
+  "recruitee": [
+    { "slug": "bunq", "name": "bunq" }
+  ],
+  "rippling": [
+    { "slug": "rippling", "name": "Rippling" }
+  ]
+}

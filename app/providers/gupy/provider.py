@@ -40,7 +40,7 @@ class GupyProvider(JobProviderStrategy):
                 )
                 logger.info(f"🟣 [GUPY] Query '{query}' -> {len(encontradas)} vagas encontradas")
                 if context.query_stats is not None:
-                    context.query_stats.record("ats", query, len(encontradas))
+                    context.query_stats.record("ats", query, len(encontradas), provider="Gupy")
                 vagas_gupy.extend(encontradas)
                 barra_gupy.update(1)
 

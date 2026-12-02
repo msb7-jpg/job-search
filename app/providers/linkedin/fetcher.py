@@ -12,6 +12,60 @@ from app.shared.html_formatter import html_to_markdown
 from proxy_pool.client import requisicao_com_rotacao
 
 
+def _extrair_vagas_pagina_linkedin(
+    html_texto: str,
+    location: str,
+    senioridade_filtro: str,
+    apenas_remoto: bool,
+) -> tuple[list[JobItem], int]:
+    soup = BeautifulSoup(html_texto, "html.parser")
+    items = soup.find_all("li")
+    vagas_pagina: list[JobItem] = []
+    vagas_na_pagina = 0
+
+    for item_li in items:
+        title_tag = item_li.find("h3", class_="base-search-card__title")
+        company_tag = item_li.find("h4", class_="base-search-card__subtitle")
+        location_tag = item_li.find("span", class_="job-search-card__location")
+        link_tag = item_li.find("a", class_="base-card__full-link")
+        date_tag = item_li.find("time", class_="job-search-card__listdate") or item_li.find("time", class_="job-search-card__listdate--new")
+        if not (title_tag and link_tag):
+            continue
+
+        vagas_na_pagina += 1
+        href_raw = link_tag.get("href")
+        href_str = href_raw if isinstance(href_raw, str) else ""
+        if not href_str:
+            continue
+
+        link = href_str.split("?")[0]
+        titulo = title_tag.get_text().strip()
+        empresa = company_tag.get_text().strip() if company_tag else "N/A"
+        localizacao_txt = location_tag.get_text().strip() if location_tag else location
+        data_postagem = date_tag.get_text().strip() if date_tag else "Recente"
+        match_id = re.search(r"-(\d+)(?:\?|$)", link)
+        url_hash = hashlib.sha256(link.encode("utf-8")).hexdigest()[:16]
+        job_id = match_id.group(1) if match_id else f"job_{url_hash}"
+
+        vagas_pagina.append(
+            JobItem(
+                job_id=job_id,
+                provider="LinkedIn",
+                titulo=titulo,
+                empresa=empresa,
+                localizacao=localizacao_txt,
+                data_postagem=data_postagem,
+                senioridade=(SeniorityEnum.JUNIOR if senioridade_filtro == "JUNIOR" else SeniorityEnum.NAO_ESPECIFICADO),
+                modelo_trabalho=(WorkModelEnum.REMOTO if apenas_remoto else WorkModelEnum.NAO_ESPECIFICADO),
+                link=link,
+                descricao_resumida=f"{empresa} - {localizacao_txt}",
+                descricao_completa="",
+            )
+        )
+
+    return vagas_pagina, vagas_na_pagina
+
+
 def buscar_vagas_linkedin_guest(
     keywords: str,
     location: str,
@@ -22,11 +76,12 @@ def buscar_vagas_linkedin_guest(
     timeout: int,
     max_retries: int,
     max_paginas: int = 10,
+    status_out: list[str] | None = None,
 ) -> list[JobItem]:
     vagas: list[JobItem] = []
     filtro_remoto_param = "&f_WT=2" if apenas_remoto else ""
-    filtro_senioridade_param = "&f_E=2" if senioridade_filtro == "JUNIOR" else ""
     tpr_param = f"&f_TPR={filtro_tempo.linkedin_tpr}" if filtro_tempo.linkedin_tpr else ""
+    query_status = "OK"
 
     logger.debug(f"[LINKEDIN] Buscando '{keywords}' em '{location}'...")
 
@@ -35,7 +90,7 @@ def buscar_vagas_linkedin_guest(
         url = (
             f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
             f"?keywords={urllib.parse.quote(keywords)}&location={urllib.parse.quote(location)}"
-            f"{tpr_param}{filtro_remoto_param}{filtro_senioridade_param}&start={start}"
+            f"{tpr_param}{filtro_remoto_param}&start={start}"
         )
         try:
             response = requisicao_com_rotacao(
@@ -45,61 +100,29 @@ def buscar_vagas_linkedin_guest(
                 max_retries=max_retries,
             )
             if not response or response.status_code != 200:
-                break
-
-            soup = BeautifulSoup(response.text, "html.parser")
-            items = soup.find_all("li")
-            if not items:
-                break
-
-            vagas_na_pagina = 0
-            for item_li in items:
-                title_tag = item_li.find("h3", class_="base-search-card__title")
-                company_tag = item_li.find("h4", class_="base-search-card__subtitle")
-                location_tag = item_li.find("span", class_="job-search-card__location")
-                link_tag = item_li.find("a", class_="base-card__full-link")
-                date_tag = item_li.find("time", class_="job-search-card__listdate") or item_li.find(
-                    "time", class_="job-search-card__listdate--new"
+                status_code = response.status_code if response is not None else "None"
+                logger.warning(
+                    f"⚠️ [LINKEDIN] Paginação interrompida para '{keywords}' em '{location}' na página {pagina + 1} (status={status_code})."
                 )
+                query_status = "TRUNCATED" if vagas else "ERROR"
+                break
 
-                if title_tag and link_tag:
-                    vagas_na_pagina += 1
-                    href_raw = link_tag.get("href")
-                    href_str = href_raw if isinstance(href_raw, str) else ""
-                    if not href_str:
-                        continue
-                    link = href_str.split("?")[0]
-                    titulo = title_tag.get_text().strip()
-                    empresa = company_tag.get_text().strip() if company_tag else "N/A"
-                    localizacao_txt = location_tag.get_text().strip() if location_tag else location
-                    data_postagem = date_tag.get_text().strip() if date_tag else "Recente"
-
-                    match_id = re.search(r"-(\d+)(?:\?|$)", link)
-                    url_hash = hashlib.sha256(link.encode("utf-8")).hexdigest()[:16]
-                    job_id = match_id.group(1) if match_id else f"job_{url_hash}"
-
-                    vagas.append(
-                        JobItem(
-                            job_id=job_id,
-                            provider="LinkedIn",
-                            titulo=titulo,
-                            empresa=empresa,
-                            localizacao=localizacao_txt,
-                            data_postagem=data_postagem,
-                            senioridade=(SeniorityEnum.JUNIOR if senioridade_filtro == "JUNIOR" else SeniorityEnum.NAO_ESPECIFICADO),
-                            modelo_trabalho=(WorkModelEnum.REMOTO if apenas_remoto else WorkModelEnum.NAO_ESPECIFICADO),
-                            link=link,
-                            descricao_resumida=f"{empresa} - {localizacao_txt}",
-                            descricao_completa="",
-                        )
-                    )
-
+            vagas_pagina, vagas_na_pagina = _extrair_vagas_pagina_linkedin(
+                response.text,
+                location=location,
+                senioridade_filtro=senioridade_filtro,
+                apenas_remoto=apenas_remoto,
+            )
+            vagas.extend(vagas_pagina)
             if vagas_na_pagina < 10:
                 break
         except Exception as excecao:
             logger.warning(f"[LINKEDIN] Erro ao buscar '{keywords}' em '{location}': {excecao}")
+            query_status = "TRUNCATED" if vagas else "ERROR"
             break
 
+    if status_out is not None:
+        status_out.append(query_status)
     logger.info(f"[LINKEDIN] '{keywords}' em '{location}': {len(vagas)} vagas extraídas.")
     return vagas
 

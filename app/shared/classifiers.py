@@ -4,6 +4,7 @@ from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.shared.blocklists import (
     BLOQUEADOS_LOCALIZACAO_INCOMPATIVEL,
     BLOQUEADOS_PRESENCIAL,
+    BLOQUEADOS_RESTRICAO_DESCRICAO,
     BLOQUEADOS_RESTRICAO_VAGA,
     BLOQUEADOS_TREINAMENTO_IA,
     EMPRESAS_BLOQUEADAS,
@@ -36,7 +37,7 @@ def _verificar_empresa_ou_ia_bloqueada(
     return None
 
 
-def _verificar_localizacao_ou_restricao(texto_basico: str) -> str | None:
+def _verificar_localizacao_ou_restricao(texto_basico: str, descricao_minusculo: str = "") -> str | None:
     for local_incompativel in BLOQUEADOS_LOCALIZACAO_INCOMPATIVEL:
         if local_incompativel in texto_basico:
             return f"Localização incompatível detectada no título/local: '{local_incompativel.title()}'"
@@ -44,6 +45,11 @@ def _verificar_localizacao_ou_restricao(texto_basico: str) -> str | None:
     for restricao in BLOQUEADOS_RESTRICAO_VAGA:
         if restricao in texto_basico:
             return f"Restrição de contratação/vaga incompatível detectada: '{restricao}'"
+
+    if descricao_minusculo:
+        for restricao_desc in BLOQUEADOS_RESTRICAO_DESCRICAO:
+            if restricao_desc in descricao_minusculo:
+                return f"Restrição geográfica/visto detectada na descrição: '{restricao_desc}'"
     return None
 
 
@@ -86,7 +92,7 @@ def avaliar_pre_filtro_job_bruto(
     if motivo_empresa_ia:
         return False, motivo_empresa_ia
 
-    motivo_local = _verificar_localizacao_ou_restricao(texto_basico)
+    motivo_local = _verificar_localizacao_ou_restricao(texto_basico, descricao_minusculo=descricao_minusculo)
     if motivo_local:
         return False, motivo_local
 

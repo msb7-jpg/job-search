@@ -1,13 +1,16 @@
 import unittest
 from typing import ClassVar
+from unittest.mock import MagicMock, patch
 
 from app.core.config import Settings
-from app.models.enums import SeniorityEnum, WorkModelEnum
+from app.models.enums import SeniorityEnum, TimeFilterEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.profiles.predefined import DEFAULT_PROFILE
 from app.providers import JobProviderStrategy, ProviderContext, ProviderRegistry
-from app.providers.ciandt import extrair_vagas_ciandt_html
+from app.providers.ciandt import parse_ciandt_lever_jobs
 from app.providers.fullstack import converter_item_fullstack
+from app.providers.linkedin.fetcher import buscar_vagas_linkedin_guest
+from app.providers.linkedin.provider import LinkedInProvider
 
 
 class TestProviderStrategyAndOcp(unittest.TestCase):
@@ -86,25 +89,31 @@ class TestProviderStrategyAndOcp(unittest.TestCase):
         finally:
             ProviderRegistry._providers.pop("customportal", None)
 
-    def test_extrair_vagas_ciandt_html(self) -> None:
-        html_amostra = """
-        <div class="opprtunity-item" id="opportunity-1">
-          <span class="sr-only filters-item">País_Brazil Local_Brazil Tipo_de_contrato_Homeoffice Workplace_type_Remote</span>
-          <div class="wp-block-cit-block-ciandt-short-text"><span>Brazil - Brazil</span></div>
-          <h2 class="ciandt-heading">Junior Python Developer, Brazil</h2>
-          <a href="/br/pt-br/carreiras/oportunidades/candidate-se?opportunity=70ef0c61-f0de-422c-9adb-54e39f7eabd9">Candidate-se</a>
-        </div>
-        <div class="opprtunity-item" id="opportunity-2">
-          <span class="sr-only filters-item">País_Brazil Local_Brazil Workplace_type_Remote</span>
-          <h2 class="ciandt-heading">Senior Data Architect, Brazil</h2>
-          <a href="/br/pt-br/carreiras/oportunidades/candidate-se?opportunity=99999999">Candidate-se</a>
-        </div>
-        """
-        vagas = extrair_vagas_ciandt_html(
-            conteudo_html=html_amostra,
-            termos_interesse=["python", "developer"],
+    def test_parse_ciandt_lever_jobs(self) -> None:
+        raw_items = [
+            {
+                "id": "70ef0c61-f0de-422c-9adb-54e39f7eabd9",
+                "text": "Junior Python Developer, Brazil",
+                "hostedUrl": "https://jobs.lever.co/ciandt/70ef0c61-f0de-422c-9adb-54e39f7eabd9",
+                "workplaceType": "remote",
+                "categories": {"location": "Brazil"},
+                "createdAt": 1732800000000,
+                "description": "<p>Python FastAPI</p>",
+            },
+            {
+                "id": "99999999",
+                "text": "On-site Office Manager",
+                "hostedUrl": "https://jobs.lever.co/ciandt/99999999",
+                "workplaceType": "onsite",
+                "categories": {"location": "Campinas"},
+                "createdAt": 1732800000000,
+                "description": "<p>Office operations</p>",
+            },
+        ]
+        vagas = parse_ciandt_lever_jobs(
+            raw_items=raw_items,
+            title_terms=["python", "developer"],
             apenas_remoto=True,
-            senioridade_filtro="JUNIOR",
         )
         self.assertEqual(len(vagas), 1)
         self.assertEqual(vagas[0].provider, "CI&T")
@@ -135,6 +144,46 @@ class TestProviderStrategyAndOcp(unittest.TestCase):
         self.assertEqual(vaga.senioridade, SeniorityEnum.JUNIOR)
         self.assertEqual(vaga.modelo_trabalho, WorkModelEnum.REMOTO)
         self.assertIn("FastAPI", vaga.descricao_completa)
+
+    def test_linkedin_settings_defaults_and_search_url(self) -> None:
+        settings = Settings()
+        self.assertEqual(settings.localizacoes_linkedin, ["Brazil", "Remote"])
+        self.assertEqual(settings.filtro_tempo, TimeFilterEnum.ULTIMA_SEMANA)
+        self.assertEqual(settings.max_paginas_jobs, 20)
+
+        fake_response = MagicMock()
+        fake_response.status_code = 200
+        fake_response.text = "<html><body></body></html>"
+
+        with patch("app.providers.linkedin.fetcher.requisicao_com_rotacao", return_value=fake_response) as mock_req:
+            buscar_vagas_linkedin_guest(
+                keywords="Python",
+                location="Remote",
+                filtro_tempo=settings.filtro_tempo,
+                apenas_remoto=True,
+                senioridade_filtro="JUNIOR",
+                usar_proxy=False,
+                timeout=4,
+                max_retries=1,
+                max_paginas=1,
+            )
+
+        called_url = mock_req.call_args.args[0]
+        self.assertIn("f_TPR=r604800", called_url)
+        self.assertIn("f_WT=2", called_url)
+        self.assertNotIn("f_E=2", called_url)
+
+    def test_linkedin_provider_queries_multiple_locations(self) -> None:
+        settings = Settings(localizacoes_linkedin=["Brazil", "Remote"])
+        profile = DEFAULT_PROFILE.model_copy(update={"queries_jobs": ["Python"]})
+        context = ProviderContext(settings=settings, profile=profile)
+        provider = LinkedInProvider()
+
+        with patch("app.providers.linkedin.provider.buscar_vagas_linkedin_guest", return_value=[]) as mock_search:
+            provider.search_jobs(context)
+
+        locations_called = {call.kwargs["location"] for call in mock_search.call_args_list}
+        self.assertEqual(locations_called, {"Brazil", "Remote"})
 
 
 if __name__ == "__main__":

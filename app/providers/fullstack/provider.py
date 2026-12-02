@@ -140,7 +140,9 @@ class FullStackProvider(JobProviderStrategy):
                 logger.warning(f"⚠️ [FULLSTACK] Erro na página {pagina}: {erro}")
                 break
 
-        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas_candidatas)
+        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas_candidatas, provider="FullStack")
+        if context.query_stats is not None:
+            context.query_stats.record("board", "public_api", len(vagas_candidatas), provider="FullStack")
         return vagas_candidatas
 
     def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:

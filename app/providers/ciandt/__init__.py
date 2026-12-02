@@ -1,3 +1,3 @@
-from app.providers.ciandt.provider import CiandtProvider, extrair_vagas_ciandt_html
+from app.providers.ciandt.provider import CiandtProvider, parse_ciandt_lever_jobs
 
-__all__ = ["CiandtProvider", "extrair_vagas_ciandt_html"]
+__all__ = ["CiandtProvider", "parse_ciandt_lever_jobs"]

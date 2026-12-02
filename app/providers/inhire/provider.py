@@ -35,7 +35,7 @@ class InHireProvider(JobProviderStrategy):
             max_workers=context.settings.max_workers_ats,
             timeout=context.settings.http_timeout,
         )
-        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas)
+        record_title_term_stats(context, context.profile.termos_cargo_inhire, vagas, provider="InHire")
         return vagas
 
     def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:

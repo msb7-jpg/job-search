@@ -20,10 +20,37 @@ BLOQUEADOS_RESTRICAO_VAGA = [
     "top secret",
     "polygraph",
     "sci access",
+    "must reside in the us",
+    "us residents only",
+    "w2 only",
+    "eu residents only",
+    "uk residents only",
     "(m/w/d)",
     "(f/m/d)",
     "(m/ž)",
     "(h/f)",
+]
+
+BLOQUEADOS_RESTRICAO_DESCRICAO = [
+    "must reside in the us",
+    "must be located in the us",
+    "must be based in the us",
+    "based in the united states",
+    "must live in the us",
+    "us residents only",
+    "us citizens only",
+    "w2 only",
+    "authorized to work in the us",
+    "authorized to work in the united states",
+    "work authorization in the united states",
+    "eu residents only",
+    "uk residents only",
+    "right to work in the uk",
+    "eligible to work in the uk",
+    "within the united states only",
+    "must reside in india",
+    "india residents only",
+    "based in india",
 ]
 
 BLOQUEADOS_LOCALIZACAO_INCOMPATIVEL = [
@@ -90,6 +117,12 @@ BLOQUEADOS_LOCALIZACAO_INCOMPATIVEL = [
     "madri",
     "barcelona",
     "cuenca",
+    "san francisco",
+    "foster city",
+    "dallas-fort worth",
+    "cairo",
+    "egito",
+    "egypt",
 ]
 
 BLOQUEADOS_PRESENCIAL = [

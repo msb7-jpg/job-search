@@ -31,17 +31,22 @@ class LinkedInProvider(JobProviderStrategy):
         if not queries:
             return []
 
-        location = context.settings.localizacao_linkedin
-        workers = min(8, max(2, len(queries)))
+        locations = [loc.strip() for loc in context.settings.localizacoes_linkedin if loc.strip()]
+        if not locations:
+            locations = [context.settings.localizacao_linkedin]
+        search_pairs = [(keyword, location) for location in locations for keyword in queries]
+        workers = min(8, max(2, len(search_pairs)))
         vagas_coletadas: list[JobItem] = []
 
-        logger.info(f"💼 [LINKEDIN] Buscando {len(queries)} queries de tecnologia em '{location}'...")
+        logger.info(f"💼 [LINKEDIN] Buscando {len(queries)} queries de tecnologia em {', '.join(locations)}...")
         with (
             ThreadPoolExecutor(max_workers=workers) as executor,
-            tqdm(total=len(queries), desc="💼 [LINKEDIN] Queries", unit="query") as barra,
+            tqdm(total=len(search_pairs), desc="💼 [LINKEDIN] Queries", unit="query") as barra,
         ):
-            futuros = {
-                executor.submit(
+            futuros = {}
+            for keyword, location in search_pairs:
+                status_holder: list[str] = []
+                futuro = executor.submit(
                     buscar_vagas_linkedin_guest,
                     keywords=keyword,
                     location=location,
@@ -52,18 +57,36 @@ class LinkedInProvider(JobProviderStrategy):
                     timeout=context.settings.http_timeout,
                     max_retries=context.settings.http_max_retries,
                     max_paginas=context.settings.max_paginas_jobs,
-                ): keyword
-                for keyword in queries
-            }
+                    status_out=status_holder,
+                )
+                futuros[futuro] = (keyword, location, status_holder)
+
             for futuro in as_completed(futuros):
-                keyword = futuros[futuro]
+                keyword, location, status_holder = futuros[futuro]
                 try:
                     resultados = futuro.result()
                     vagas_coletadas.extend(resultados)
+                    status_label = status_holder[0] if status_holder else "OK"
                     if context.query_stats is not None:
-                        context.query_stats.record("jobs", keyword, len(resultados))
+                        context.query_stats.record(
+                            "jobs",
+                            keyword,
+                            len(resultados),
+                            provider="LinkedIn",
+                            location=location,
+                            status=status_label,
+                        )
                 except Exception as erro:
-                    logger.warning(f"⚠️ [LINKEDIN] Erro na query '{keyword}': {erro}")
+                    logger.warning(f"⚠️ [LINKEDIN] Erro na query '{keyword}' em '{location}': {erro}")
+                    if context.query_stats is not None:
+                        context.query_stats.record(
+                            "jobs",
+                            keyword,
+                            0,
+                            provider="LinkedIn",
+                            location=location,
+                            status="ERROR",
+                        )
                 finally:
                     barra.update(1)
 

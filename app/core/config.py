@@ -24,17 +24,21 @@ class Settings(BaseModel):
 
     # Filtros Globais de Busca e Provedores
     localizacao_linkedin: str = "Brazil"
-    provedores_desabilitados: list[str] = Field(default_factory=list)
-    filtro_tempo: TimeFilterEnum = TimeFilterEnum.ULTIMAS_24H
+    localizacoes_linkedin: list[str] = Field(default_factory=lambda: ["Brazil", "Remote"])
+    provedores_desabilitados: list[str] = Field(default_factory=lambda: ["Remotive"])
+    filtro_tempo: TimeFilterEnum = TimeFilterEnum.ULTIMA_SEMANA
     filtro_tempo_ats: TimeFilterEnum = TimeFilterEnum.QUALQUER_DATA
     apenas_remoto: bool = True
     senioridade_filtro: str = "JUNIOR"
     threshold_minimo_match: int = 60
-    max_paginas_jobs: int = 10
+    max_paginas_jobs: int = 20
     max_paginas_gupy: int = 5
+    max_paginas_boards: int = 3
+    remotive_cooldown_hours: int = 6
     max_workers_ats: int = 20
     enriquecer_detalhes_inhire: bool = True
     inhire_tenants_file: Path = Field(default_factory=lambda: APP_DIR / "providers" / "inhire" / "data" / "inhire_tenants.json")
+    ats_tenants_file: Path = Field(default_factory=lambda: APP_DIR / "providers" / "ats_common" / "data" / "ats_tenants.json")
 
     # Flags de Comportamento e Proxy
     usar_proxy: bool = True

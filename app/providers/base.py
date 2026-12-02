@@ -19,19 +19,33 @@ class QueryStatsCollector:
 
     def __init__(self) -> None:
         self._lock = Lock()
-        self._counts: dict[tuple[str, str], int] = {}
+        self._counts: dict[tuple[str, str, str, str], tuple[int, str]] = {}
 
-    def record(self, target: str, query_text: str, jobs_found: int) -> None:
-        """Add `jobs_found` to the count for `(target, query_text)`."""
+    def record(
+        self,
+        target: str,
+        query_text: str,
+        jobs_found: int,
+        *,
+        provider: str = "",
+        location: str = "",
+        status: str = "OK",
+    ) -> None:
+        """Add `jobs_found` to the count for `(target, provider, query_text, location)`."""
         clean = query_text.strip()
         if not clean:
             return
+        clean_provider = provider.strip()
+        clean_location = location.strip()
+        clean_status = (status or "OK").strip().upper()
         with self._lock:
-            key = (target, clean)
-            self._counts[key] = self._counts.get(key, 0) + max(0, jobs_found)
+            key = (target, clean_provider, clean, clean_location)
+            prev_count, prev_status = self._counts.get(key, (0, "OK"))
+            next_status = clean_status if clean_status != "OK" else prev_status
+            self._counts[key] = (prev_count + max(0, jobs_found), next_status)
 
-    def snapshot(self) -> dict[tuple[str, str], int]:
-        """Return a shallow copy of accumulated `(target, query_text) -> count` metrics."""
+    def snapshot(self) -> dict[tuple[str, str, str, str], tuple[int, str]]:
+        """Return a shallow copy of accumulated `(target, provider, query_text, location) -> (count, status)` metrics."""
         with self._lock:
             return dict(self._counts)
 
@@ -44,7 +58,13 @@ class ProviderContext:
     query_stats: QueryStatsCollector | None = None
 
 
-def record_title_term_stats(context: ProviderContext, terms: list[str], jobs: list[JobItem]) -> None:
+def record_title_term_stats(
+    context: ProviderContext,
+    terms: list[str],
+    jobs: list[JobItem],
+    *,
+    provider: str = "",
+) -> None:
     """Record how many fetched jobs matched each configured title filter term."""
     if context.query_stats is None or not terms:
         return
@@ -56,7 +76,7 @@ def record_title_term_stats(context: ProviderContext, terms: list[str], jobs: li
             continue
         seen.add(lowered)
         matched = sum(1 for job in jobs if lowered in job.titulo.lower())
-        context.query_stats.record("inhire", clean, matched)
+        context.query_stats.record("inhire", clean, matched, provider=provider)
 
 
 class JobProviderStrategy(ABC):
