@@ -17,6 +17,8 @@ interface RecordedCalls {
 
 /**
  * Builds spy handlers and call recorders for `resolveTriageKeyAction` unit tests.
+ *
+ * @returns Recorded call arrays and mock triage key handlers.
  */
 function createHandlerFixture() {
   const calls: RecordedCalls = {
@@ -52,11 +54,11 @@ describe('resolveTriageKeyAction navigation', () => {
 
     const arrowRightAction = resolveTriageKeyAction(
       { key: 'ArrowRight', targetTag: 'DIV', isReviewStudioOpen: false },
-      handlers
+      handlers,
     );
     const nextKeyAction = resolveTriageKeyAction(
       { key: KEY_NAME.NEXT, targetTag: 'DIV', isReviewStudioOpen: false },
-      handlers
+      handlers,
     );
 
     assert.ok(arrowRightAction);
@@ -72,11 +74,11 @@ describe('resolveTriageKeyAction navigation', () => {
 
     const arrowLeftAction = resolveTriageKeyAction(
       { key: 'ArrowLeft', targetTag: 'BODY', isReviewStudioOpen: false },
-      handlers
+      handlers,
     );
     const prevKeyAction = resolveTriageKeyAction(
       { key: KEY_NAME.PREV, targetTag: 'BODY', isReviewStudioOpen: false },
-      handlers
+      handlers,
     );
 
     assert.ok(arrowLeftAction);
@@ -96,7 +98,7 @@ describe('resolveTriageKeyAction guards and actions', () => {
       for (const pressedKey of ['ArrowRight', 'ArrowLeft', KEY_NAME.NEXT, KEY_NAME.PREV]) {
         const action = resolveTriageKeyAction(
           { key: pressedKey, targetTag: inputTag, isReviewStudioOpen: false },
-          handlers
+          handlers,
         );
         assert.equal(action, null);
       }
@@ -109,10 +111,7 @@ describe('resolveTriageKeyAction guards and actions', () => {
     const { calls, handlers } = createHandlerFixture();
 
     for (const pressedKey of ['ArrowRight', 'ArrowLeft', KEY_NAME.NEXT, KEY_NAME.PREV]) {
-      const action = resolveTriageKeyAction(
-        { key: pressedKey, targetTag: 'DIV', isReviewStudioOpen: true },
-        handlers
-      );
+      const action = resolveTriageKeyAction({ key: pressedKey, targetTag: 'DIV', isReviewStudioOpen: true }, handlers);
       assert.equal(action, null);
     }
 
@@ -123,18 +122,12 @@ describe('resolveTriageKeyAction guards and actions', () => {
     const { calls, handlers } = createHandlerFixture();
 
     for (const key of [KEY_NAME.SAVE, KEY_NAME.IGNORE, KEY_NAME.TAILOR, KEY_NAME.OPEN]) {
-      resolveTriageKeyAction(
-        { key, targetTag: 'DIV', isReviewStudioOpen: false },
-        handlers
-      )?.();
+      resolveTriageKeyAction({ key, targetTag: 'DIV', isReviewStudioOpen: false }, handlers)?.();
     }
 
     assert.equal(
-      resolveTriageKeyAction(
-        { key: 'Escape', targetTag: 'DIV', isReviewStudioOpen: false },
-        handlers
-      ),
-      null
+      resolveTriageKeyAction({ key: 'Escape', targetTag: 'DIV', isReviewStudioOpen: false }, handlers),
+      null,
     );
     assert.deepEqual(calls.statuses, [JOB_STATUS.SAVED, JOB_STATUS.IGNORED]);
     assert.deepEqual(calls.studioJobIds, [42]);

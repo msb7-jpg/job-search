@@ -21,11 +21,7 @@ interface SettingsSectionPanelProps {
 /**
  * Renders the single active Settings tabpanel matching `activeSection`.
  */
-export function SettingsSectionPanel({
-  activeSection,
-  draft,
-  onUpdateDraft,
-}: SettingsSectionPanelProps) {
+export function SettingsSectionPanel({ activeSection, draft, onUpdateDraft }: SettingsSectionPanelProps) {
   const sectionMap = new Map<SettingsSection, () => React.ReactNode>([
     [
       SETTINGS_SECTION.FILTERS,
@@ -34,21 +30,13 @@ export function SettingsSectionPanel({
           <ThresholdsCard draft={draft} onChange={onUpdateDraft} />
           <BlacklistCard
             companies={draft.blacklisted_companies}
-            onChange={blacklisted_companies =>
-              onUpdateDraft({ ...draft, blacklisted_companies })
-            }
+            onChange={blacklisted_companies => onUpdateDraft({ ...draft, blacklisted_companies })}
           />
         </div>
       ),
     ],
-    [
-      SETTINGS_SECTION.QUERIES,
-      () => <SearchQueriesSection draft={draft} onChangeDraft={onUpdateDraft} />,
-    ],
-    [
-      SETTINGS_SECTION.SKILLS,
-      () => <SkillsNormalizationSection draft={draft} onChangeDraft={onUpdateDraft} />,
-    ],
+    [SETTINGS_SECTION.QUERIES, () => <SearchQueriesSection draft={draft} onChangeDraft={onUpdateDraft} />],
+    [SETTINGS_SECTION.SKILLS, () => <SkillsNormalizationSection draft={draft} onChangeDraft={onUpdateDraft} />],
     [
       SETTINGS_SECTION.SCORING,
       () => (
@@ -58,10 +46,7 @@ export function SettingsSectionPanel({
         />
       ),
     ],
-    [
-      SETTINGS_SECTION.RESUME,
-      () => <ResumeDefaultsCard draft={draft} onChange={onUpdateDraft} />,
-    ],
+    [SETTINGS_SECTION.RESUME, () => <ResumeDefaultsCard draft={draft} onChange={onUpdateDraft} />],
   ]);
 
   return (

@@ -39,7 +39,12 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
 
   return (
     <>
-      <Dialog open onOpenChange={isOpen => { if (!isOpen) requestClose(); }}>
+      <Dialog
+        open
+        onOpenChange={isOpen => {
+          if (!isOpen) requestClose();
+        }}
+      >
         <DialogContent
           showCloseButton={false}
           className="flex h-[90vh] w-[95vw] max-w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/92 p-0 shadow-2xl backdrop-blur-md sm:max-w-[95vw]"
@@ -69,10 +74,7 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             <TailoringProgressView company={studio.jobCompany} steps={studio.steps} />
           ) : (
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
-              <AtsScoreSidebar
-                breakdown={studio.atsBreakdown}
-                detail={studio.detail}
-              />
+              <AtsScoreSidebar breakdown={studio.atsBreakdown} detail={studio.detail} />
               <TailoredDiffEditor
                 diffDraft={studio.diffDraft}
                 originalHeadline={studio.originalHeadline}
@@ -106,7 +108,9 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             : 'You have edited the tailored resume without re-rendering the PDF. Closing now will discard those edits.'
         }
         confirmLabel={pendingConfirm.value === 'regenerate' ? 'Regenerate' : 'Discard & Close'}
-        onCancel={() => { pendingConfirm.value = null; }}
+        onCancel={() => {
+          pendingConfirm.value = null;
+        }}
         onConfirm={() => {
           const action = pendingConfirm.value;
           pendingConfirm.value = null;

@@ -27,7 +27,7 @@ function formatDiscardLayer(rawLayer: string): string {
  */
 export function buildRejectionColumns(
   onRescue: (jobId: number) => void,
-  onBlacklist: (companyName: string) => void
+  onBlacklist: (companyName: string) => void,
 ): ColumnDef<JobSummary>[] {
   return [
     {
@@ -53,10 +53,7 @@ export function buildRejectionColumns(
       id: 'discard_layer',
       header: 'Discard Layer',
       cell: ({ row }) => {
-        const rawLayer =
-          row.original.evaluation?.discard_layer ||
-          row.original.evaluation?.llm_status ||
-          'Rejected';
+        const rawLayer = row.original.evaluation?.discard_layer || row.original.evaluation?.llm_status || 'Rejected';
         return (
           <div className="shrink-0 whitespace-nowrap">
             <Badge variant="amber" title={rawLayer}>
@@ -71,9 +68,7 @@ export function buildRejectionColumns(
       header: 'Reason',
       cell: ({ row }) => (
         <p className="min-w-[200px] max-w-md whitespace-normal break-words text-xs text-zinc-600">
-          {row.original.evaluation?.discard_reason ||
-            row.original.evaluation?.llm_reasoning ||
-            '—'}
+          {row.original.evaluation?.discard_reason || row.original.evaluation?.llm_reasoning || '—'}
         </p>
       ),
     },
@@ -86,12 +81,7 @@ export function buildRejectionColumns(
             <RotateCcw className="h-3 w-3 text-emerald-600" />
             Rescue
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onBlacklist(row.original.company)}
-            title="Blacklist company"
-          >
+          <Button variant="ghost" size="sm" onClick={() => onBlacklist(row.original.company)} title="Blacklist company">
             <Ban className="h-3 w-3 text-red-500" />
           </Button>
         </div>

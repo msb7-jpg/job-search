@@ -1,11 +1,4 @@
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
+import { DndContext, type DragEndEvent, PointerSensor, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { Inbox } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,7 +31,7 @@ function KanbanColumn({
       ref={setNodeRef}
       className={cn(
         'flex min-h-[420px] flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5 transition-colors',
-        isOver && 'border-emerald-400 bg-emerald-50/40'
+        isOver && 'border-emerald-400 bg-emerald-50/40',
       )}
     >
       <div className="mb-2.5 flex items-center justify-between px-1">
@@ -99,11 +92,7 @@ export function KanbanBoard({
   const columns = showRejected ? TRACKER_STATUS_OPTIONS : KANBAN_COLUMNS;
 
   if (isLoading) {
-    return (
-      <Card className="p-10 text-center text-xs text-zinc-400">
-        Loading tracked applications...
-      </Card>
-    );
+    return <Card className="p-10 text-center text-xs text-zinc-400">Loading tracked applications...</Card>;
   }
 
   if (jobs.length === 0) {
@@ -111,9 +100,7 @@ export function KanbanBoard({
       <Card className="flex flex-col items-center gap-3 p-10 text-center">
         <Inbox className="h-7 w-7 text-zinc-300" />
         <div className="text-xs font-medium text-zinc-700">No tracked applications yet</div>
-        <p className="text-xs text-zinc-500">
-          Save or tailor jobs from your Inbox to start tracking them here.
-        </p>
+        <p className="text-xs text-zinc-500">Save or tailor jobs from your Inbox to start tracking them here.</p>
         <Button variant="outline" size="sm" onClick={onGoToInbox}>
           Go to Inbox
         </Button>
@@ -126,7 +113,9 @@ export function KanbanBoard({
     if (!over) return;
     const jobId = Number(active.id);
     const colMatch = columns.find(col => col.id === String(over.id))?.id;
-    const targetStatus = (colMatch ?? jobs.find(item => item.id === Number(over.id))?.application?.status) as ApplicationStatus | undefined;
+    const targetStatus = (colMatch ?? jobs.find(item => item.id === Number(over.id))?.application?.status) as
+      | ApplicationStatus
+      | undefined;
     const job = jobs.find(item => item.id === jobId);
     if (!job || !targetStatus || job.application?.status === targetStatus) return;
     onMoveStatus(jobId, targetStatus);

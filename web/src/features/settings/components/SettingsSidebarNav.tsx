@@ -89,32 +89,22 @@ function SidebarNavButton({
         'flex shrink-0 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors md:w-full',
         isActive
           ? 'border-emerald-200/80 bg-emerald-50 text-emerald-900'
-          : 'border-transparent text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-950'
+          : 'border-transparent text-zinc-600 hover:bg-zinc-100/90 hover:text-zinc-950',
       )}
     >
-      <Icon
-        className={cn(
-          'mt-0.5 h-3.5 w-3.5 shrink-0',
-          isActive ? 'text-emerald-700' : 'text-zinc-400'
-        )}
-      />
+      <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', isActive ? 'text-emerald-700' : 'text-zinc-400')} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-xs font-medium">{item.label}</span>
           <span className="flex shrink-0 items-center gap-1.5">
             {isDirty && (
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-amber-500"
-                title="Unsaved changes in this section"
-              />
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Unsaved changes in this section" />
             )}
             {count !== null && (
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium',
-                  isActive
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-zinc-200/70 text-zinc-600'
+                  isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-200/70 text-zinc-600',
                 )}
               >
                 {count}
@@ -131,12 +121,7 @@ function SidebarNavButton({
 /**
  * Vertical sidebar navigation (horizontal scrollable on mobile) for switching Settings sections.
  */
-export function SettingsSidebarNav({
-  activeSection,
-  counts,
-  dirtyMap,
-  onSelect,
-}: SettingsSidebarNavProps) {
+export function SettingsSidebarNav({ activeSection, counts, dirtyMap, onSelect }: SettingsSidebarNavProps) {
   return (
     <nav
       aria-label="Settings sections"

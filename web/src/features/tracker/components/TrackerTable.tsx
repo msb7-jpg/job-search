@@ -3,13 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { DataTable } from '@/components/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { JOB_STATUS } from '@/lib/constants';
 import type { ApplicationStatus, JobSummary } from '@/types';
 import { TRACKER_STATUS_OPTIONS } from '../constants';
@@ -31,13 +25,7 @@ interface TrackerTableProps {
 /**
  * Tabular alternative to the Kanban board using TanStack Table v8.
  */
-export function TrackerTable({
-  jobs,
-  onMoveStatus,
-  onSelectNotes,
-  onSelectOutreach,
-  onTailor,
-}: TrackerTableProps) {
+export function TrackerTable({ jobs, onMoveStatus, onSelectNotes, onSelectOutreach, onTailor }: TrackerTableProps) {
   const columns: ColumnDef<JobSummary>[] = [
     {
       accessorKey: 'title',
@@ -66,7 +54,11 @@ export function TrackerTable({
       header: 'Match',
       cell: ({ row }) => {
         const score = row.original.evaluation?.llm_score || row.original.evaluation?.layer1_score || 0;
-        return <Badge variant={score >= 80 ? 'mint' : 'neutral'} className="font-mono">{score}%</Badge>;
+        return (
+          <Badge variant={score >= 80 ? 'mint' : 'neutral'} className="font-mono">
+            {score}%
+          </Badge>
+        );
       },
     },
     {
@@ -77,11 +69,7 @@ export function TrackerTable({
           value={row.original.application?.status ?? JOB_STATUS.SAVED}
           onValueChange={value => onMoveStatus(row.original.id, value as ApplicationStatus)}
         >
-          <SelectTrigger
-            size="sm"
-            aria-label={`Stage for ${row.original.title}`}
-            className="h-7 bg-white px-2 text-xs"
-          >
+          <SelectTrigger size="sm" aria-label={`Stage for ${row.original.title}`} className="h-7 bg-white px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -120,16 +108,19 @@ export function TrackerTable({
               onClick={() => onSelectOutreach(row.original)}
               className={isRecruiterConnected ? 'border-emerald-200 text-emerald-700' : undefined}
             >
-              {isRecruiterConnected && (
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              )}
+              {isRecruiterConnected && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
               Outreach
             </Button>
             <Button variant="outline" size="sm" onClick={() => onTailor(row.original.id)}>
               Tailor
             </Button>
             <Button variant="ghost" size="icon-sm" asChild>
-              <a href={row.original.url} target="_blank" rel="noreferrer" aria-label={`Open ${row.original.title} posting`}>
+              <a
+                href={row.original.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${row.original.title} posting`}
+              >
                 <ExternalLink className="h-3.5 w-3.5 text-zinc-500" />
               </a>
             </Button>

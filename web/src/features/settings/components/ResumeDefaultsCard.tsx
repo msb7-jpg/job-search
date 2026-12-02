@@ -1,12 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { tailorQueries } from '@/api/queries';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DEFAULT_RESUME_TEMPLATE_ID, RESUME_PAGE_SIZE } from '@/lib/constants';
 import type { ResumePageSize, UserSearchConfig } from '@/types';
 
@@ -39,9 +33,7 @@ export function ResumeDefaultsCard({ draft, onChange }: ResumeDefaultsCardProps)
           <span className="text-zinc-500">Default Resume Template</span>
           <Select
             value={activeTemplateValue}
-            onValueChange={value =>
-              onChange({ ...draft, default_resume_template: value })
-            }
+            onValueChange={value => onChange({ ...draft, default_resume_template: value })}
           >
             <SelectTrigger size="sm" aria-label="Default resume template" className="w-full bg-white text-xs">
               <SelectValue />
@@ -81,9 +73,7 @@ export function ResumeDefaultsCard({ draft, onChange }: ResumeDefaultsCardProps)
           </Select>
         </label>
       </div>
-      {activeTemplate && (
-        <p className="text-[11px] text-zinc-500">{activeTemplate.description}</p>
-      )}
+      {activeTemplate && <p className="text-[11px] text-zinc-500">{activeTemplate.description}</p>}
     </section>
   );
 }

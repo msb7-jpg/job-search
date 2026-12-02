@@ -37,14 +37,16 @@ interface TriageKeyHandlers extends UseTriageKeyboardParams {
 /**
  * Resolves a triage keyboard event to its corresponding action callback, or `null` when
  * the event is ignored (input focus, open Review Studio, or unbound key).
+ *
+ * @param context - Keyboard event key, target tag name, and modal open state.
+ * @param handlers - Selection, status, studio, and external URL callbacks.
+ * @returns Action callback to invoke, or `null` when the key is ignored.
  */
 export function resolveTriageKeyAction(
   context: TriageKeyEventContext,
-  handlers: TriageKeyHandlers
+  handlers: TriageKeyHandlers,
 ): (() => void) | null {
-  const isTypingInInput = FORM_INPUT_TAGS.includes(
-    context.targetTag as (typeof FORM_INPUT_TAGS)[number]
-  );
+  const isTypingInInput = FORM_INPUT_TAGS.includes(context.targetTag as (typeof FORM_INPUT_TAGS)[number]);
 
   if (isTypingInInput || context.isReviewStudioOpen) {
     return null;
@@ -81,14 +83,11 @@ export function resolveTriageKeyAction(
 
 /**
  * Binds `J`/`K`/`ArrowLeft`/`ArrowRight`/`S`/`X`/`T`/`O` keyboard shortcuts for rapid inbox triage.
+ *
+ * @param params - Active job selection context and triage action callbacks.
  */
-export function useTriageKeyboard({
-  selectedJobId,
-  selectedJobUrl,
-  isIgnoredTab = false,
-  onMoveSelection,
-  onStatusAction,
-}: UseTriageKeyboardParams) {
+export function useTriageKeyboard(params: UseTriageKeyboardParams) {
+  const { selectedJobId, selectedJobUrl, isIgnoredTab = false, onMoveSelection, onStatusAction } = params;
   useEventListener('keydown', (event: KeyboardEvent) => {
     const action = resolveTriageKeyAction(
       {
@@ -108,7 +107,7 @@ export function useTriageKeyboard({
         onOpenExternalUrl: url => {
           window.open(url, '_blank', 'noopener,noreferrer');
         },
-      }
+      },
     );
 
     if (action) {

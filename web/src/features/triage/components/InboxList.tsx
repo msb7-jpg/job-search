@@ -61,9 +61,7 @@ export function InboxList({
                 onClick={() => onSelectJob(job.id)}
                 className={cn(
                   'w-full text-left px-3.5 py-3 transition-colors cursor-pointer',
-                  isSelected
-                    ? 'bg-emerald-50/70 border-l-2 border-l-emerald-600'
-                    : 'hover:bg-zinc-50'
+                  isSelected ? 'bg-emerald-50/70 border-l-2 border-l-emerald-600' : 'hover:bg-zinc-50',
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -83,9 +81,7 @@ export function InboxList({
                   <span>{job.work_model}</span>
                   <span>•</span>
                   <span>{job.seniority}</span>
-                  <span className="ml-auto font-mono">
-                    {formatRelativeDate(job.first_seen_at)}
-                  </span>
+                  <span className="ml-auto font-mono">{formatRelativeDate(job.first_seen_at)}</span>
                 </div>
               </button>
             );

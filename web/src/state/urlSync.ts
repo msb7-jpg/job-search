@@ -1,9 +1,4 @@
-import {
-  APP_TAB,
-  SETTINGS_SECTION,
-  type SettingsSection,
-  TRACKER_VIEW_MODE,
-} from '@/lib/constants';
+import { APP_TAB, SETTINGS_SECTION, type SettingsSection, TRACKER_VIEW_MODE } from '@/lib/constants';
 import type { AppTab } from './signals';
 
 /** Valid Tracker display modes synchronized with URL `?view=`. */
@@ -28,7 +23,12 @@ export interface UrlNavigationState {
 const VALID_TABS = new Set<string>(Object.values(APP_TAB));
 const VALID_SETTINGS_SECTIONS = new Set<string>(Object.values(SETTINGS_SECTION));
 
-/** Parses a strictly positive integer query parameter, returning `null` if invalid. */
+/**
+ * Parses a strictly positive integer query parameter, returning `null` if invalid.
+ *
+ * @param rawValue - Raw query parameter string, or `null` if absent.
+ * @returns Positive integer value, or `null` when missing or invalid.
+ */
 function parsePositiveInt(rawValue: string | null): number | null {
   if (!rawValue) return null;
   const parsed = Number.parseInt(rawValue, 10);
@@ -37,6 +37,8 @@ function parsePositiveInt(rawValue: string | null): number | null {
 
 /**
  * Reads navigation state from `window.location.search`, falling back to safe defaults.
+ *
+ * @returns Initialized navigation state snapshot.
  */
 export function readUrlState(): UrlNavigationState {
   if (typeof window === 'undefined') {
@@ -53,13 +55,10 @@ export function readUrlState(): UrlNavigationState {
   const rawTab = params.get('tab');
   const tab = rawTab && VALID_TABS.has(rawTab) ? (rawTab as AppTab) : APP_TAB.TRIAGE;
   const rawView = params.get('view');
-  const trackerView =
-    rawView === TRACKER_VIEW_MODE.TABLE ? TRACKER_VIEW_MODE.TABLE : TRACKER_VIEW_MODE.KANBAN;
+  const trackerView = rawView === TRACKER_VIEW_MODE.TABLE ? TRACKER_VIEW_MODE.TABLE : TRACKER_VIEW_MODE.KANBAN;
   const rawSection = params.get('section');
   const settingsSection =
-    rawSection && VALID_SETTINGS_SECTIONS.has(rawSection)
-      ? (rawSection as SettingsSection)
-      : SETTINGS_SECTION.FILTERS;
+    rawSection && VALID_SETTINGS_SECTIONS.has(rawSection) ? (rawSection as SettingsSection) : SETTINGS_SECTION.FILTERS;
 
   return {
     tab,
@@ -71,19 +70,31 @@ export function readUrlState(): UrlNavigationState {
   };
 }
 
-/** Appends a query parameter only when `condition` holds and `value` is non-null. */
+/**
+ * Appends a query parameter only when `condition` holds and `value` is non-null.
+ *
+ * @param params - Mutable `URLSearchParams` instance to update.
+ * @param key - Query parameter name.
+ * @param value - Query parameter value, or `null` to omit.
+ * @param condition - Whether the parameter should be included.
+ */
 function setConditionalParam(
   params: URLSearchParams,
   key: string,
   value: string | number | null,
-  condition = true
+  condition = true,
 ): void {
   if (condition && value !== null) {
     params.set(key, String(value));
   }
 }
 
-/** Encodes active navigation fields into a normalized URL search string. */
+/**
+ * Encodes active navigation fields into a normalized URL search string.
+ *
+ * @param state - Current UI navigation state snapshot.
+ * @returns Leading-`?` query string, or empty string when all fields are at defaults.
+ */
 function buildSearchString(state: UrlNavigationState): string {
   const params = new URLSearchParams();
   setConditionalParam(params, 'tab', state.tab, state.tab !== APP_TAB.TRIAGE);
@@ -93,14 +104,14 @@ function buildSearchString(state: UrlNavigationState): string {
     params,
     'view',
     state.trackerView,
-    state.tab === APP_TAB.TRACKER && state.trackerView !== TRACKER_VIEW_MODE.KANBAN
+    state.tab === APP_TAB.TRACKER && state.trackerView !== TRACKER_VIEW_MODE.KANBAN,
   );
   setConditionalParam(params, 'run', state.historyRunId, state.tab === APP_TAB.SCRAPER);
   setConditionalParam(
     params,
     'section',
     state.settingsSection,
-    state.tab === APP_TAB.SETTINGS && state.settingsSection !== SETTINGS_SECTION.FILTERS
+    state.tab === APP_TAB.SETTINGS && state.settingsSection !== SETTINGS_SECTION.FILTERS,
   );
   const query = params.toString();
   return query ? `?${query}` : '';
@@ -108,6 +119,9 @@ function buildSearchString(state: UrlNavigationState): string {
 
 /**
  * Synchronizes the browser query string with the current navigation signals without reloading.
+ *
+ * @param state - Navigation state snapshot to persist in the URL.
+ * @param pushHistory - Whether to push a new history entry instead of replacing the current one.
  */
 export function syncUrlState(state: UrlNavigationState, pushHistory = true): void {
   if (typeof window === 'undefined') return;

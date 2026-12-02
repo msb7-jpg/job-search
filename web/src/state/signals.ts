@@ -1,6 +1,6 @@
-import { effect, signal } from '@preact/signals-react';
 import { APP_TAB, type SettingsSection, TOAST_VARIANT } from '@/lib/constants';
 import type { MasterProfile, ParsedResumeResult, UserSearchConfig } from '@/types';
+import { effect, signal } from '@preact/signals-react';
 import { readUrlState, syncUrlState, type TrackerViewMode } from './urlSync';
 
 /** Union of valid top-level navigation tab identifiers. */
@@ -86,29 +86,32 @@ effect(() => {
       historyRunId: selectedHistoryRunIdSignal.value,
       settingsSection: settingsSectionSignal.value,
     },
-    !isApplyingPopState
+    !isApplyingPopState,
   );
 });
 
 /** Optional action configuration for a transient toast notification. */
-export interface ToastOptions {
+interface ToastOptions {
   /** Label for an inline undo button (defaults to `Undo`). */
   undoLabel?: string;
   /** Callback invoked when the user clicks the undo button. */
   onUndo?: () => void;
 }
 
+/** Input parameters for `showToast`. */
+type ShowToastOptions = { message: string; variant?: ToastVariant; options?: ToastOptions };
+
 /**
  * Displays a transient toast notification for 4.5 seconds.
+ *
+ * @param toast - Toast notification configuration (`message`, optional `variant`, and `options`).
  */
-export function showToast(
-  message: string,
-  variant: ToastVariant = TOAST_VARIANT.SUCCESS,
-  options?: ToastOptions
-) {
+export function showToast(toast: ShowToastOptions) {
+  const { message, variant = TOAST_VARIANT.SUCCESS, options } = toast;
   if (toastTimerId !== undefined) {
     window.clearTimeout(toastTimerId);
   }
+
   toastSignal.value = {
     message,
     variant,

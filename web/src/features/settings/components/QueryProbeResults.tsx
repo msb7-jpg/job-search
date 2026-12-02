@@ -16,11 +16,7 @@ interface QueryProbeResultsProps {
 /**
  * Renders the opportunity count, bounded sample postings, and quick-add action for a query probe.
  */
-export function QueryProbeResults({
-  result,
-  isAlreadyInDraft,
-  onAddToDraft,
-}: QueryProbeResultsProps) {
+export function QueryProbeResults({ result, isAlreadyInDraft, onAddToDraft }: QueryProbeResultsProps) {
   return (
     <div className="min-w-0 space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -31,9 +27,7 @@ export function QueryProbeResults({
             {result.is_truncated ? '+' : ''} opportunities found
           </span>
           <Badge variant="default">{result.provider}</Badge>
-          <span className="font-mono text-[11px] font-normal text-zinc-500">
-            {result.latency_ms}ms
-          </span>
+          <span className="font-mono text-[11px] font-normal text-zinc-500">{result.latency_ms}ms</span>
         </div>
         <Button
           type="button"

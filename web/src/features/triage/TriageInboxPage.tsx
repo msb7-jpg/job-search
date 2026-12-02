@@ -40,8 +40,7 @@ export function TriageInboxPage() {
           onSelectJob={triage.selectJob}
         />
         <JobDetailPane
-          detail={triage.detail}
-          isLoading={triage.isDetailLoading}
+          selectedId={triage.selectedId}
           onTailor={jobId => {
             studioJobIdSignal.value = jobId;
           }}

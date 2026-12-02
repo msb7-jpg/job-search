@@ -5,12 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { WARNING_TYPE } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import type { TailoredDiff, VerificationWarning } from '@/types';
-import {
-  resolveBulletText,
-  resolveBulletWarningLabel,
-  selectDisplayBullets,
-  updateBulletText,
-} from '../bulletDiff';
+import { resolveBulletText, resolveBulletWarningLabel, selectDisplayBullets, updateBulletText } from '../bulletDiff';
 import { BeforeAfterDiffCard } from './BeforeAfterDiffCard';
 
 /** Props for the verification warnings banner above the diff editor. */
@@ -85,12 +80,8 @@ export function TailoredDiffEditor({
     );
   }
 
-  const overflowWarning = warnings.find(
-    warn => warn.warning_type === WARNING_TYPE.OVERFLOW_PAGES
-  );
-  const bulletWarnings = warnings.filter(
-    warn => warn.warning_type !== WARNING_TYPE.OVERFLOW_PAGES
-  );
+  const overflowWarning = warnings.find(warn => warn.warning_type === WARNING_TYPE.OVERFLOW_PAGES);
+  const bulletWarnings = warnings.filter(warn => warn.warning_type !== WARNING_TYPE.OVERFLOW_PAGES);
   const bullets = selectDisplayBullets(diffDraft, originalBullets, showModifiedOnly.value);
 
   return (
@@ -140,7 +131,7 @@ export function TailoredDiffEditor({
               }}
               className={cn(
                 'rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer',
-                !showModifiedOnly.value ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500'
+                !showModifiedOnly.value ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500',
               )}
             >
               All ({bullets.totalCount})
@@ -152,7 +143,7 @@ export function TailoredDiffEditor({
               }}
               className={cn(
                 'rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer',
-                showModifiedOnly.value ? 'bg-white text-emerald-700 shadow-xs' : 'text-zinc-500'
+                showModifiedOnly.value ? 'bg-white text-emerald-700 shadow-xs' : 'text-zinc-500',
               )}
             >
               Modified ({bullets.modifiedCount})
@@ -177,9 +168,7 @@ export function TailoredDiffEditor({
                 targetTerm={rewrite?.target_term}
                 warningLabel={resolveBulletWarningLabel(bulletWarnings, bulletId)}
                 rows={2}
-                onChange={nextText =>
-                  onChange(updateBulletText(diffDraft, bulletId, nextText, originalBullets))
-                }
+                onChange={nextText => onChange(updateBulletText(diffDraft, bulletId, nextText, originalBullets))}
               />
             );
           })

@@ -1,12 +1,7 @@
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { jobsService } from '@/services';
 import type { ResumeTemplateInfo } from '@/types';
 
 /** Props for the right-hand inline PDF preview pane. */
@@ -39,21 +34,15 @@ export function PdfPreviewPane({
   isRerendering,
   onSelectTemplate,
 }: PdfPreviewPaneProps) {
-  const pdfUrl = `/api/jobs/${jobId}/resume.pdf?v=${pdfVersion}`;
+  const pdfUrl = jobsService.getResumePdfUrl(jobId, pdfVersion);
 
   return (
     <div className="flex min-h-0 flex-col gap-2.5 border-l border-zinc-200/80 bg-zinc-100/80 p-4 lg:col-span-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
-          ATS PDF Preview
-        </span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600">ATS PDF Preview</span>
         <div className="flex items-center gap-1.5">
           {templates.length > 0 && (
-            <Select
-              value={templateId}
-              disabled={isRerendering}
-              onValueChange={onSelectTemplate}
-            >
+            <Select value={templateId} disabled={isRerendering} onValueChange={onSelectTemplate}>
               <SelectTrigger
                 size="sm"
                 aria-label="Resume template"

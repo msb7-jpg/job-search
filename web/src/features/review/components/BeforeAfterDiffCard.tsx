@@ -21,8 +21,7 @@ function WordDiffPreview({ segments }: WordDiffPreviewProps) {
           key={`${segIdx}-${segment.kind}`}
           className={cn(
             segment.kind === 'removed' && 'mx-0.5 rounded bg-red-50 px-1 text-red-700 line-through',
-            segment.kind === 'added' &&
-              'mx-0.5 rounded bg-emerald-50 px-1 font-medium text-emerald-800'
+            segment.kind === 'added' && 'mx-0.5 rounded bg-emerald-50 px-1 font-medium text-emerald-800',
           )}
         >
           {segment.text}{' '}
@@ -47,12 +46,7 @@ interface DiffStatusBadgesProps {
 /**
  * Displays Modified, Unchanged, and verification warning badges plus a 1-click Reset trigger.
  */
-function DiffStatusBadges({
-  warningLabel,
-  hasBaseline,
-  isModified,
-  onReset,
-}: DiffStatusBadgesProps) {
+function DiffStatusBadges({ warningLabel, hasBaseline, isModified, onReset }: DiffStatusBadgesProps) {
   return (
     <div className="flex items-center gap-1.5">
       {warningLabel && <Badge variant="amber">{warningLabel}</Badge>}
@@ -89,11 +83,7 @@ interface RewriteJustificationProps {
 /**
  * Displays the target term chip and justification message for a modified bullet.
  */
-function RewriteJustificationStrip({
-  isModified,
-  targetTerm,
-  rewriteReason,
-}: RewriteJustificationProps) {
+function RewriteJustificationStrip({ isModified, targetTerm, rewriteReason }: RewriteJustificationProps) {
   if (!isModified || (!targetTerm && !rewriteReason)) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-900/90">
@@ -161,17 +151,12 @@ export function BeforeAfterDiffCard({
 
   return (
     <div
-      className={cn(
-        'space-y-2 rounded-xl border p-3 transition-colors',
-        resolveDiffCardBorder(hasWarning, isModified)
-      )}
+      className={cn('space-y-2 rounded-xl border p-3 transition-colors', resolveDiffCardBorder(hasWarning, isModified))}
     >
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            monospaceLabel
-              ? 'font-mono text-[11px] font-medium text-zinc-600'
-              : 'text-xs font-semibold text-zinc-800'
+            monospaceLabel ? 'font-mono text-[11px] font-medium text-zinc-600' : 'text-xs font-semibold text-zinc-800',
           )}
         >
           {label}
@@ -185,11 +170,7 @@ export function BeforeAfterDiffCard({
         />
       </div>
 
-      <RewriteJustificationStrip
-        isModified={isModified}
-        targetTerm={targetTerm}
-        rewriteReason={rewriteReason}
-      />
+      <RewriteJustificationStrip isModified={isModified} targetTerm={targetTerm} rewriteReason={rewriteReason} />
 
       {diffSegments.length > 0 && <WordDiffPreview segments={diffSegments} />}
 

@@ -27,9 +27,7 @@ export function SidebarJobDescription({ detail }: SidebarJobDescriptionProps) {
 
       {matchedSkills.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-            Matched Skills
-          </div>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Matched Skills</div>
           <div className="flex flex-wrap gap-1">
             {matchedSkills.map(skill => (
               <Badge key={skill} variant="mint" className="text-[10px]">
@@ -41,9 +39,7 @@ export function SidebarJobDescription({ detail }: SidebarJobDescriptionProps) {
       )}
 
       <div className="space-y-1.5">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-          Job Description
-        </div>
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Job Description</div>
         <FormattedDescription text={detail.description_md} />
       </div>
     </div>

@@ -63,24 +63,13 @@ export function ReviewStudioHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="mr-1 inline-flex items-center gap-1.5 text-xs text-zinc-600 cursor-pointer">
-          <Switch
-            checked={includeCoverLetter}
-            onCheckedChange={onToggleCoverLetter}
-            aria-label="Cover Letter"
-          />
+          <Switch checked={includeCoverLetter} onCheckedChange={onToggleCoverLetter} aria-label="Cover Letter" />
           Cover Letter
         </label>
 
-        {isDirty && !isGenerating && (
-          <Badge variant="amber">PDF outdated</Badge>
-        )}
+        {isDirty && !isGenerating && <Badge variant="amber">PDF outdated</Badge>}
 
-        <Button
-          variant={hasDiff ? 'outline' : 'primary'}
-          size="sm"
-          onClick={onGenerate}
-          disabled={isGenerating}
-        >
+        <Button variant={hasDiff ? 'outline' : 'primary'} size="sm" onClick={onGenerate} disabled={isGenerating}>
           <Sparkles className="h-3.5 w-3.5" />
           {isGenerating ? 'Tailoring...' : hasDiff ? 'Regenerate' : 'Generate Tailored Resume'}
         </Button>

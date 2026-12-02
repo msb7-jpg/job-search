@@ -32,13 +32,7 @@ export function AtsGaugeCard({ breakdown }: AtsGaugeCardProps) {
 
       <div className="relative mx-auto flex w-40 flex-col items-center pt-1">
         <svg viewBox="0 0 120 70" className="h-24 w-40 overflow-visible">
-          <path
-            d="M 10 60 A 50 50 0 0 1 110 60"
-            fill="none"
-            stroke="#e4e4e7"
-            strokeWidth="9"
-            strokeLinecap="round"
-          />
+          <path d="M 10 60 A 50 50 0 0 1 110 60" fill="none" stroke="#e4e4e7" strokeWidth="9" strokeLinecap="round" />
           <path
             d="M 10 60 A 50 50 0 0 1 110 60"
             fill="none"
@@ -50,27 +44,19 @@ export function AtsGaugeCard({ breakdown }: AtsGaugeCardProps) {
           />
         </svg>
         <div className="-mt-11 text-center">
-          <div className="font-mono text-2xl font-bold tracking-tight text-zinc-950">
-            {breakdown.overall_score}
-          </div>
+          <div className="font-mono text-2xl font-bold tracking-tight text-zinc-950">{breakdown.overall_score}</div>
           <div className="font-mono text-[10px] text-zinc-400">/ 100</div>
         </div>
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-3 py-2">
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-            Original
-          </div>
-          <div className="font-mono text-sm font-semibold text-zinc-700">
-            {breakdown.original_score}%
-          </div>
+          <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Original</div>
+          <div className="font-mono text-sm font-semibold text-zinc-700">{breakdown.original_score}%</div>
         </div>
         <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
         <div className="text-right">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-            Improvement
-          </div>
+          <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Improvement</div>
           <div
             className={cn(
               'font-mono text-sm font-semibold',
@@ -78,7 +64,7 @@ export function AtsGaugeCard({ breakdown }: AtsGaugeCardProps) {
                 ? 'text-emerald-600'
                 : breakdown.improvement < 0
                   ? 'text-amber-600'
-                  : 'text-zinc-600'
+                  : 'text-zinc-600',
             )}
           >
             {improvementSign}

@@ -3,6 +3,8 @@ import { useSignal } from '@preact/signals-react';
 
 /**
  * Manages a 1-second countdown timer for rate-limited query probe buttons.
+ *
+ * @returns Remaining cooldown seconds and a `startCooldown` setter.
  */
 export function useProbeCooldown() {
   const remainingSeconds = useSignal(0);

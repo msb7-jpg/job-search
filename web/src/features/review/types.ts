@@ -100,17 +100,11 @@ export function extractAtsBreakdown(diff: TailoredDiff | null): AtsScoreBreakdow
   const overallScore = rawBreakdown.overall_score;
   const originalScore = rawBreakdown.original_score;
   const improvement = rawBreakdown.improvement;
-  if (
-    typeof overallScore !== 'number' ||
-    typeof originalScore !== 'number' ||
-    typeof improvement !== 'number'
-  ) {
+  if (typeof overallScore !== 'number' || typeof originalScore !== 'number' || typeof improvement !== 'number') {
     return null;
   }
   const rawSections = Array.isArray(rawBreakdown.sections) ? rawBreakdown.sections : [];
-  const sections = rawSections
-    .map(parseSectionScore)
-    .filter((section): section is AtsSectionScore => section !== null);
+  const sections = rawSections.map(parseSectionScore).filter((section): section is AtsSectionScore => section !== null);
   return {
     overall_score: overallScore,
     original_score: originalScore,
@@ -142,7 +136,7 @@ function collectRawEntryBullets(rawEntry: unknown, bulletMap: Record<string, str
 }
 
 /**
- * Builds a lookup map of original bullet texts across professional and academic experiences.
+ * Builds a lookup map of original bullet texts across professional, academic, and project entries.
  */
 export function buildOriginalBulletMap(profile: MasterProfile | undefined): Record<string, string> {
   if (!profile) return {};
@@ -154,6 +148,11 @@ export function buildOriginalBulletMap(profile: MasterProfile | undefined): Reco
   }
   for (const rawEntry of extractAcademicEntries(profile)) {
     collectRawEntryBullets(rawEntry, bulletMap);
+  }
+  for (const project of profile.projects ?? []) {
+    for (const bullet of project.bullets) {
+      bulletMap[bullet.id] = bullet.text;
+    }
   }
   return bulletMap;
 }
@@ -171,9 +170,7 @@ function readCell(matrix: number[][], rowIdx: number, colIdx: number): number {
 function buildLcsMatrix(beforeWords: string[], afterWords: string[]): number[][] {
   const rowCount = beforeWords.length;
   const colCount = afterWords.length;
-  const matrix: number[][] = Array.from({ length: rowCount + 1 }, () =>
-    Array.from({ length: colCount + 1 }, () => 0)
-  );
+  const matrix: number[][] = Array.from({ length: rowCount + 1 }, () => Array.from({ length: colCount + 1 }, () => 0));
   for (let row = rowCount - 1; row >= 0; row -= 1) {
     const currentRow = matrix[row];
     if (!currentRow) continue;
@@ -190,11 +187,7 @@ function buildLcsMatrix(beforeWords: string[], afterWords: string[]): number[][]
 /**
  * Walks the LCS matrix to emit unmerged word-level diff segments.
  */
-function traceWordDiff(
-  beforeWords: string[],
-  afterWords: string[],
-  matrix: number[][]
-): WordDiffSegment[] {
+function traceWordDiff(beforeWords: string[], afterWords: string[], matrix: number[][]): WordDiffSegment[] {
   const segments: WordDiffSegment[] = [];
   let row = 0;
   let col = 0;

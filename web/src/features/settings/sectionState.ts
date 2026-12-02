@@ -17,8 +17,7 @@ const SECTION_FIELD_MAP: Record<SettingsSection, ReadonlyArray<keyof UserSearchC
 
 /** Computes summary item counts displayed as subtle pills in the Settings sidebar. */
 export function getSectionCounts(draft: UserSearchConfig): Record<SettingsSection, number | null> {
-  const totalQueries =
-    draft.queries_jobs.length + draft.queries_ats.length + draft.termos_cargo_inhire.length;
+  const totalQueries = draft.queries_jobs.length + draft.queries_ats.length + draft.termos_cargo_inhire.length;
   return {
     [SETTINGS_SECTION.FILTERS]: draft.blacklisted_companies.length,
     [SETTINGS_SECTION.QUERIES]: totalQueries,
@@ -32,7 +31,7 @@ export function getSectionCounts(draft: UserSearchConfig): Record<SettingsSectio
 function isSliceDirty(
   draft: UserSearchConfig,
   saved: UserSearchConfig | undefined,
-  keys: ReadonlyArray<keyof UserSearchConfig>
+  keys: ReadonlyArray<keyof UserSearchConfig>,
 ): boolean {
   if (!saved) return false;
   return keys.some(key => JSON.stringify(draft[key]) !== JSON.stringify(saved[key]));
@@ -43,33 +42,13 @@ function isSliceDirty(
  */
 export function getSectionDirtyMap(
   draft: UserSearchConfig,
-  saved: UserSearchConfig | undefined
+  saved: UserSearchConfig | undefined,
 ): Record<SettingsSection, boolean> {
   return {
-    [SETTINGS_SECTION.FILTERS]: isSliceDirty(
-      draft,
-      saved,
-      SECTION_FIELD_MAP[SETTINGS_SECTION.FILTERS]
-    ),
-    [SETTINGS_SECTION.QUERIES]: isSliceDirty(
-      draft,
-      saved,
-      SECTION_FIELD_MAP[SETTINGS_SECTION.QUERIES]
-    ),
-    [SETTINGS_SECTION.SKILLS]: isSliceDirty(
-      draft,
-      saved,
-      SECTION_FIELD_MAP[SETTINGS_SECTION.SKILLS]
-    ),
-    [SETTINGS_SECTION.SCORING]: isSliceDirty(
-      draft,
-      saved,
-      SECTION_FIELD_MAP[SETTINGS_SECTION.SCORING]
-    ),
-    [SETTINGS_SECTION.RESUME]: isSliceDirty(
-      draft,
-      saved,
-      SECTION_FIELD_MAP[SETTINGS_SECTION.RESUME]
-    ),
+    [SETTINGS_SECTION.FILTERS]: isSliceDirty(draft, saved, SECTION_FIELD_MAP[SETTINGS_SECTION.FILTERS]),
+    [SETTINGS_SECTION.QUERIES]: isSliceDirty(draft, saved, SECTION_FIELD_MAP[SETTINGS_SECTION.QUERIES]),
+    [SETTINGS_SECTION.SKILLS]: isSliceDirty(draft, saved, SECTION_FIELD_MAP[SETTINGS_SECTION.SKILLS]),
+    [SETTINGS_SECTION.SCORING]: isSliceDirty(draft, saved, SECTION_FIELD_MAP[SETTINGS_SECTION.SCORING]),
+    [SETTINGS_SECTION.RESUME]: isSliceDirty(draft, saved, SECTION_FIELD_MAP[SETTINGS_SECTION.RESUME]),
   };
 }

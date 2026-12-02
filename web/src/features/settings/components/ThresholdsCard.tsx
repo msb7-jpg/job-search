@@ -1,12 +1,6 @@
 import { useSignal } from '@preact/signals-react';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { UserSearchConfig } from '@/types';
 
@@ -36,9 +30,7 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
     <section className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-zinc-900">Filter Thresholds</h3>
-        <p className="text-xs text-zinc-500">
-          Automatic Layer 1 gates applied before jobs reach the LLM judge.
-        </p>
+        <p className="text-xs text-zinc-500">Automatic Layer 1 gates applied before jobs reach the LLM judge.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
         <label className="space-y-1">
@@ -73,7 +65,7 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
                 matchInput.value ?? String(draft.threshold_minimo_match),
                 0,
                 100,
-                draft.threshold_minimo_match
+                draft.threshold_minimo_match,
               );
               matchInput.value = null;
               onChange({ ...draft, threshold_minimo_match: clamped });
@@ -95,7 +87,7 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
                 yearsInput.value ?? String(draft.max_anos_experiencia),
                 0,
                 20,
-                draft.max_anos_experiencia
+                draft.max_anos_experiencia,
               );
               yearsInput.value = null;
               onChange({ ...draft, max_anos_experiencia: clamped });

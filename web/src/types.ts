@@ -62,10 +62,7 @@ export type TailoredResumeSummary = Omit<
 };
 
 /** Full job detail payload including description, cross-provider siblings, and tailored resume. */
-export type JobDetail = Omit<
-  Required<Schemas['JobDetailSchema']>,
-  'application' | 'tailored_resume'
-> & {
+export type JobDetail = Omit<Required<Schemas['JobDetailSchema']>, 'application' | 'tailored_resume'> & {
   /** Optional user application state. */
   application?: JobApplication | null;
   /** Latest tailored resume generated for this job. */
@@ -83,6 +80,9 @@ export type RunsOverviewResponse = Required<Schemas['RunsOverviewResponse']>;
 
 /** Persisted log lines for a historical scrape run. */
 export type ScrapeRunLogsResponse = Required<Schemas['ScrapeRunLogsResponse']>;
+
+/** Full run detail payload with parameter snapshot, query stats, and provider breakdown. */
+export type ScrapeRunDetail = Required<Schemas['ScrapeRunDetailResponse']>;
 
 /** Response returned after deleting a scrape run and its rejected/untriaged jobs. */
 export type DeleteRunResponse = Required<Schemas['DeleteRunResponse']>;
@@ -102,6 +102,12 @@ export type ExperienceEntry = Omit<Required<Schemas['ExperienceEntry']>, 'bullet
   bullets: ExperienceBullet[];
 };
 
+/** Technical or personal project entry containing stack, URL, and bullet pool. */
+export type ProjectEntry = Omit<Required<Schemas['ProjectEntry']>, 'bullets'> & {
+  /** Pool of achievement bullets for this project. */
+  bullets: ExperienceBullet[];
+};
+
 /** Education entry from the Master Profile. */
 export type EducationEntry = Required<Schemas['EducationEntry']>;
 
@@ -111,12 +117,16 @@ export type LanguageEntry = Required<Schemas['LanguageEntry']>;
 /** Canonical candidate profile stored in `master_profile.json`. */
 export type MasterProfile = Omit<
   Required<Schemas['MasterProfile']>,
-  'identity' | 'experiences' | 'education' | 'skill_groups' | 'languages'
+  'identity' | 'experiences' | 'academic_experiences' | 'projects' | 'education' | 'skill_groups' | 'languages'
 > & {
   /** Candidate contact and identity details. */
   identity: ProfileIdentity;
   /** Work experience entries. */
   experiences: ExperienceEntry[];
+  /** Academic, teaching assistantship, and research experience entries. */
+  academic_experiences: ExperienceEntry[];
+  /** Personal, open-source, or technical project entries. */
+  projects: ProjectEntry[];
   /** Education entries. */
   education: EducationEntry[];
   /** Categorized skill groups. */
@@ -138,10 +148,7 @@ export type ResumeTemplateInfo = Required<Schemas['ResumeTemplateInfoSchema']>;
 export type ResumePageSize = UserSearchConfig['resume_page_size'];
 
 /** Response returned after generating or re-rendering a tailored resume PDF. */
-export type TailorResponse = Omit<
-  Required<Schemas['TailorResponse']>,
-  'diff' | 'verification_warnings'
-> & {
+export type TailorResponse = Omit<Required<Schemas['TailorResponse']>, 'diff' | 'verification_warnings'> & {
   /** Structured resume diff. */
   diff: TailoredDiff;
   /** Anti-hallucination and page-count warnings. */

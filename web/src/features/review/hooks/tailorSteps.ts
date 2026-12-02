@@ -1,4 +1,4 @@
-import type { SseStageEvent } from '@/api/sse';
+import type { SseStageEvent } from '@/services';
 import type { TailorProgressStep } from '../types';
 
 const TAILOR_STAGE_DEFINITIONS: ReadonlyArray<{ id: string; label: string }> = [
@@ -11,6 +11,8 @@ const TAILOR_STAGE_DEFINITIONS: ReadonlyArray<{ id: string; label: string }> = [
 
 /**
  * Creates the initial pending stage list for a new SSE tailoring stream.
+ *
+ * @returns Ordered list of pending tailoring progress steps.
  */
 export function createInitialTailorSteps(): TailorProgressStep[] {
   return TAILOR_STAGE_DEFINITIONS.map(stage => ({
@@ -23,11 +25,12 @@ export function createInitialTailorSteps(): TailorProgressStep[] {
 
 /**
  * Applies a backend SSE `stage` event onto the ordered tailoring progress list.
+ *
+ * @param steps - Current ordered tailoring progress steps.
+ * @param event - Incoming SSE stage event from the backend.
+ * @returns Updated tailoring progress step list.
  */
-export function applyTailorStageEvent(
-  steps: TailorProgressStep[],
-  event: SseStageEvent
-): TailorProgressStep[] {
+export function applyTailorStageEvent(steps: TailorProgressStep[], event: SseStageEvent): TailorProgressStep[] {
   const targetIdx = steps.findIndex(step => step.id === event.stage);
   if (targetIdx === -1) return steps;
 
@@ -39,9 +42,7 @@ export function applyTailorStageEvent(
       return step;
     }
     const nextInsights =
-      event.message && !step.insights.includes(event.message)
-        ? [...step.insights, event.message]
-        : step.insights;
+      event.message && !step.insights.includes(event.message) ? [...step.insights, event.message] : step.insights;
     return {
       ...step,
       status: event.status,

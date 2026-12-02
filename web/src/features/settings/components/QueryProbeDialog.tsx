@@ -1,20 +1,8 @@
 import { AlertTriangle, FlaskConical, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { KEY_NAME, PROBE_TARGET, type ProbeTarget } from '@/lib/constants';
 import type { UserSearchConfig } from '@/types';
@@ -40,13 +28,16 @@ interface QueryProbeDialogProps {
 /** Static warning banner explaining rate-limit and IP-block risks for live probes. */
 function ProbeRateLimitBanner() {
   return (
-    <div role="note" className="flex min-w-0 items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900">
+    <div
+      role="note"
+      className="flex min-w-0 items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900"
+    >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
       <div className="min-w-0 space-y-0.5">
         <div className="font-semibold">Rate-limit & IP block warning</div>
         <p className="text-[11px] text-amber-800">
-          Repeated probes—especially against LinkedIn—can trigger temporary HTTP 429 rate limits
-          or IP blocks. Probes fetch page 1 only and enforce a 10s cooldown per target.
+          Repeated probes—especially against LinkedIn—can trigger temporary HTTP 429 rate limits or IP blocks. Probes
+          fetch page 1 only and enforce a 10s cooldown per target.
         </p>
       </div>
     </div>
@@ -100,7 +91,9 @@ export function QueryProbeDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(TARGET_FIELD_MAP).map(([key, meta]) => (
-                    <SelectItem key={key} value={key}>{meta.label}</SelectItem>
+                    <SelectItem key={key} value={key}>
+                      {meta.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -112,8 +105,12 @@ export function QueryProbeDialog({
                 className="w-full min-w-0"
                 value={probe.queryText.value}
                 placeholder={activeMeta.placeholder}
-                onChange={event => { probe.queryText.value = event.target.value; }}
-                onKeyDown={event => { if (event.key === KEY_NAME.ENTER && probe.canProbe) probe.runProbe(); }}
+                onChange={event => {
+                  probe.queryText.value = event.target.value;
+                }}
+                onKeyDown={event => {
+                  if (event.key === KEY_NAME.ENTER && probe.canProbe) probe.runProbe();
+                }}
               />
             </label>
           </div>
@@ -123,7 +120,9 @@ export function QueryProbeDialog({
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-700">
                 <Switch
                   checked={probe.useProxy.value}
-                  onCheckedChange={checked => { probe.useProxy.value = checked; }}
+                  onCheckedChange={checked => {
+                    probe.useProxy.value = checked;
+                  }}
                   aria-label="Use Proxy"
                 />
                 Use Proxy (recommended for LinkedIn)
@@ -132,7 +131,11 @@ export function QueryProbeDialog({
               <span className="text-[11px] text-zinc-400">Direct HTTP request (page 1 only)</span>
             )}
             <Button type="button" variant="primary" disabled={!probe.canProbe} onClick={probe.runProbe}>
-              {probe.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FlaskConical className="h-3.5 w-3.5" />}
+              {probe.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FlaskConical className="h-3.5 w-3.5" />
+              )}
               {probe.isCooldownActive ? `Wait ${probe.remainingSeconds}s` : 'Run Probe'}
             </Button>
           </div>

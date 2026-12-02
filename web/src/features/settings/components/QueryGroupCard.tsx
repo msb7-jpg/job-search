@@ -1,5 +1,3 @@
-import { useSignal } from '@preact/signals-react';
-import { Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { KEY_NAME, type ProbeTarget, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type { QueryStatItem } from '@/types';
+import { useSignal } from '@preact/signals-react';
+import { Plus } from 'lucide-react';
 import { QueryRowItem } from './QueryRowItem';
 
 /** Props for a structured search query group card. */
@@ -53,7 +53,7 @@ export function QueryGroupCard({
     if (!trimmed) return;
     const isDuplicate = queries.some(item => item.toLowerCase() === trimmed.toLowerCase());
     if (isDuplicate) {
-      showToast(`"${trimmed}" is already in this list`, TOAST_VARIANT.INFO);
+      showToast({ message: `"${trimmed}" is already in this list`, variant: TOAST_VARIANT.INFO });
       return;
     }
     onChangeQueries([...queries, trimmed]);
@@ -70,10 +70,14 @@ export function QueryGroupCard({
     const previousQueries = queries;
     onChangeQueries(queries.filter(item => item !== targetQuery));
     pendingDelete.value = null;
-    showToast(`Removed "${targetQuery}" from draft`, TOAST_VARIANT.SUCCESS, {
-      undoLabel: 'Undo',
-      onUndo: () => {
-        onChangeQueries(previousQueries);
+    showToast({
+      message: `Removed "${targetQuery}" from draft`,
+      variant: TOAST_VARIANT.SUCCESS,
+      options: {
+        undoLabel: 'Undo',
+        onUndo: () => {
+          onChangeQueries(previousQueries);
+        },
       },
     });
   };

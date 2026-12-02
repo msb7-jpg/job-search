@@ -1,10 +1,10 @@
-import { useSignal } from '@preact/signals-react';
-import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { KEY_NAME, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type { UserSearchConfig } from '@/types';
+import { useSignal } from '@preact/signals-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 /** Props for the primary skill and skills normalization map section. */
 interface SkillsNormalizationSectionProps {
@@ -17,10 +17,7 @@ interface SkillsNormalizationSectionProps {
 /**
  * Editor for the required primary skill gate and regex-based skill normalization map.
  */
-export function SkillsNormalizationSection({
-  draft,
-  onChangeDraft,
-}: SkillsNormalizationSectionProps) {
+export function SkillsNormalizationSection({ draft, onChangeDraft }: SkillsNormalizationSectionProps) {
   const newSkillKey = useSignal('');
   const newSkillPattern = useSignal('');
 
@@ -29,7 +26,7 @@ export function SkillsNormalizationSection({
     const cleanPattern = newSkillPattern.value.trim();
     if (!cleanKey || !cleanPattern) return;
     if (Object.prototype.hasOwnProperty.call(draft.skills_map, cleanKey)) {
-      showToast(`Skill "${cleanKey}" already exists`, TOAST_VARIANT.ERROR);
+      showToast({ message: `Skill "${cleanKey}" already exists`, variant: TOAST_VARIANT.ERROR });
       return;
     }
     onChangeDraft({
@@ -53,8 +50,8 @@ export function SkillsNormalizationSection({
       <div>
         <h3 className="text-sm font-semibold text-zinc-900">Skills & Aliases</h3>
         <p className="text-xs text-zinc-500">
-          Define your required primary skill and normalize job description keywords into canonical
-          skill names for Layer 1 matching.
+          Define your required primary skill and normalize job description keywords into canonical skill names for Layer
+          1 matching.
         </p>
       </div>
 
@@ -67,9 +64,7 @@ export function SkillsNormalizationSection({
           className="max-w-sm"
           value={draft.primary_skill ?? ''}
           placeholder="e.g. Python"
-          onChange={event =>
-            onChangeDraft({ ...draft, primary_skill: event.target.value || null })
-          }
+          onChange={event => onChangeDraft({ ...draft, primary_skill: event.target.value || null })}
         />
         <p className="text-[11px] text-zinc-500">
           Must match a canonical skill name below. Leave blank to disable the primary skill gate.
@@ -125,9 +120,7 @@ export function SkillsNormalizationSection({
             <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
               {skillEntries.map(([skillKey, pattern]) => (
                 <div key={skillKey} className="grid grid-cols-12 items-center gap-2">
-                  <span className="col-span-4 truncate text-xs font-medium text-zinc-700">
-                    {skillKey}
-                  </span>
+                  <span className="col-span-4 truncate text-xs font-medium text-zinc-700">{skillKey}</span>
                   <Input
                     aria-label={`Pattern for ${skillKey}`}
                     className="col-span-7 h-7 font-mono text-[11px]"

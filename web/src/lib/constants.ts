@@ -47,6 +47,15 @@ export const RUN_STATUS = {
 } as const;
 
 /**
+ * Execution status values persisted per query/board in `scrape_query_stats`.
+ */
+export const QUERY_STAT_STATUS = {
+  OK: 'OK',
+  TRUNCATED: 'TRUNCATED',
+  ERROR: 'ERROR',
+} as const;
+
+/**
  * Tracker display modes.
  */
 export const TRACKER_VIEW_MODE = {

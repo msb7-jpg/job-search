@@ -1,5 +1,3 @@
-import { useSignal } from '@preact/signals-react';
-import { Loader2 } from 'lucide-react';
 import { useGenerateOutreachDm, useUpdateRecruiter } from '@/api/outreach';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +12,8 @@ import {
 import { TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type { JobSummary } from '@/types';
+import { useSignal } from '@preact/signals-react';
+import { Loader2 } from 'lucide-react';
 import { OutreachDmSection, RecruiterLinkSection } from './RecruiterOutreachFields';
 
 /**
@@ -24,9 +24,9 @@ function copyOutreachText(text: string, onCopied: () => void) {
   void navigator.clipboard.writeText(text).then(
     () => {
       onCopied();
-      showToast('Outreach DM copied to clipboard');
+      showToast({ message: 'Outreach DM copied to clipboard' });
     },
-    () => showToast('Unable to access clipboard', TOAST_VARIANT.ERROR)
+    () => showToast({ message: 'Unable to access clipboard', variant: TOAST_VARIANT.ERROR }),
   );
 }
 
@@ -45,12 +45,8 @@ function OutreachModalHeader({
   return (
     <DialogHeader>
       <div className="flex items-center justify-between gap-2 pr-6">
-        <DialogTitle className="text-sm font-semibold text-zinc-900">
-          Recruiter Outreach
-        </DialogTitle>
-        <Badge variant={isConnected ? 'mint' : 'neutral'}>
-          {isConnected ? 'Connected' : 'Not connected'}
-        </Badge>
+        <DialogTitle className="text-sm font-semibold text-zinc-900">Recruiter Outreach</DialogTitle>
+        <Badge variant={isConnected ? 'mint' : 'neutral'}>{isConnected ? 'Connected' : 'Not connected'}</Badge>
       </div>
       <DialogDescription className="text-xs text-zinc-500">
         {title} — {company}
@@ -90,7 +86,7 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
       onSuccess: response => {
         outreachDm.value = response.outreach_dm_md;
         draftedInSession.value = true;
-        showToast('Tailored outreach DM drafted');
+        showToast({ message: 'Tailored outreach DM drafted' });
       },
     });
   };
@@ -102,7 +98,7 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
           jobId: job.id,
           outreachDmMd: initialApp?.outreach_dm_md ?? '',
         },
-        { onSettled: onClose }
+        { onSettled: onClose },
       );
       return;
     }
@@ -128,21 +124,17 @@ export function RecruiterOutreachModal({ job, onClose }: RecruiterOutreachModalP
       },
       {
         onSuccess: () => {
-          showToast('Recruiter outreach saved');
+          showToast({ message: 'Recruiter outreach saved' });
           onClose();
         },
-      }
+      },
     );
   };
 
   return (
     <Dialog open onOpenChange={isOpen => !isOpen && handleCancel()}>
       <DialogContent className="sm:max-w-lg">
-        <OutreachModalHeader
-          title={job.title}
-          company={job.company}
-          isConnected={isConnected.value}
-        />
+        <OutreachModalHeader title={job.title} company={job.company} isConnected={isConnected.value} />
         <div className="space-y-4">
           <RecruiterLinkSection
             linkedinUrl={linkedinUrl.value}

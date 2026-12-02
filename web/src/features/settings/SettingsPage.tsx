@@ -1,5 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { RotateCcw, Save } from 'lucide-react';
 import { useUpdateConfig } from '@/api/mutations';
 import { configQueries } from '@/api/queries';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TOAST_VARIANT } from '@/lib/constants';
 import { settingsDraftSignal, settingsSectionSignal, showToast } from '@/state/signals';
+import { useQuery } from '@tanstack/react-query';
+import { RotateCcw, Save } from 'lucide-react';
 import { SettingsSectionPanel } from './components/SettingsSectionPanel';
 import { SettingsSidebarNav } from './components/SettingsSidebarNav';
 import { getSectionCounts, getSectionDirtyMap } from './sectionState';
@@ -34,7 +34,10 @@ export function SettingsPage() {
       draft.max_anos_experiencia >= 0 &&
       draft.max_anos_experiencia <= 20;
     if (!validThreshold || !validYears) {
-      showToast('Thresholds must be within 0-100% and 0-20 years.', TOAST_VARIANT.ERROR);
+      showToast({
+        message: 'Thresholds must be within 0-100% and 0-20 years.',
+        variant: TOAST_VARIANT.ERROR,
+      });
       return;
     }
     updateConfig.mutate(draft, {
@@ -46,7 +49,7 @@ export function SettingsPage() {
 
   const handleDiscard = () => {
     settingsDraftSignal.value = null;
-    showToast('Unsaved settings discarded', TOAST_VARIANT.INFO);
+    showToast({ message: 'Unsaved settings discarded', variant: TOAST_VARIANT.INFO });
   };
 
   return (

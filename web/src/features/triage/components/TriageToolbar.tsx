@@ -2,26 +2,8 @@ import { HelpCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ALL_PROVIDERS_OPTION } from '@/lib/constants';
-import type { JobSummary } from '@/types';
-
-/** Merges known available providers with loaded job providers and the active filter. */
-export function mergeProviderOptions(
-  available: string[] | undefined,
-  jobs: JobSummary[],
-  activeFilter: string
-): string[] {
-  const merged = new Set([...(available ?? []), ...jobs.map(job => job.provider)]);
-  if (activeFilter) merged.add(activeFilter);
-  return Array.from(merged).sort();
-}
 
 /** Props for the Triage Inbox search and provider filter toolbar. */
 interface TriageToolbarProps {
@@ -63,11 +45,7 @@ export function TriageToolbar({
           value={providerFilter || ALL_PROVIDERS_OPTION}
           onValueChange={value => onProviderChange(value === ALL_PROVIDERS_OPTION ? '' : value)}
         >
-          <SelectTrigger
-            size="sm"
-            aria-label="Filter by provider"
-            className="w-40 bg-white text-xs text-zinc-700"
-          >
+          <SelectTrigger size="sm" aria-label="Filter by provider" className="w-40 bg-white text-xs text-zinc-700">
             <SelectValue placeholder="All providers" />
           </SelectTrigger>
           <SelectContent>
@@ -95,9 +73,7 @@ export function TriageToolbar({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 p-3 font-mono text-[11px] text-zinc-700">
-          <div className="mb-1.5 font-sans text-[11px] font-semibold text-zinc-900">
-            Keyboard Shortcuts
-          </div>
+          <div className="mb-1.5 font-sans text-[11px] font-semibold text-zinc-900">Keyboard Shortcuts</div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1">
             <span>[J / K] or [← / →]</span>
             <span className="text-zinc-500">Navigate</span>

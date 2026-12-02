@@ -19,7 +19,7 @@ export function buildBulletLabels(profile: MasterProfile | undefined): Record<st
 export function resolveBulletText(
   diff: TailoredDiff,
   bulletId: string,
-  originalBullets: Record<string, string>
+  originalBullets: Record<string, string>,
 ): string {
   const rewrite = diff.bullet_rewrites[bulletId];
   return rewrite ? rewrite.text : (originalBullets[bulletId] ?? '');
@@ -32,7 +32,7 @@ export function updateBulletText(
   diff: TailoredDiff,
   bulletId: string,
   nextText: string,
-  originalBullets: Record<string, string>
+  originalBullets: Record<string, string>,
 ): TailoredDiff {
   const baseline = (originalBullets[bulletId] ?? '').trim();
   const nextRewrites: Record<string, BulletRewrite> = { ...diff.bullet_rewrites };
@@ -57,15 +57,10 @@ export function updateBulletText(
 /**
  * Resolves a concise warning label for a bullet card when verification flags an issue.
  */
-export function resolveBulletWarningLabel(
-  warnings: VerificationWarning[],
-  bulletId: string
-): string | undefined {
+export function resolveBulletWarningLabel(warnings: VerificationWarning[], bulletId: string): string | undefined {
   const match = warnings.find(warn => warn.bullet_id === bulletId);
   if (!match) return undefined;
-  return match.warning_type === WARNING_TYPE.REDUNDANT_REWRITE
-    ? 'Redundant rewrite'
-    : 'Check metric';
+  return match.warning_type === WARNING_TYPE.REDUNDANT_REWRITE ? 'Redundant rewrite' : 'Check metric';
 }
 
 /**
@@ -74,12 +69,9 @@ export function resolveBulletWarningLabel(
 export function selectDisplayBullets(
   diff: TailoredDiff,
   originalBullets: Record<string, string>,
-  modifiedOnly: boolean
+  modifiedOnly: boolean,
 ) {
-  const bulletIds =
-    diff.selected_bullet_ids.length > 0
-      ? diff.selected_bullet_ids
-      : Object.keys(diff.bullet_rewrites);
+  const bulletIds = diff.selected_bullet_ids.length > 0 ? diff.selected_bullet_ids : Object.keys(diff.bullet_rewrites);
 
   const modifiedIds = bulletIds.filter(bulletId => {
     const baseline = (originalBullets[bulletId] ?? '').trim();

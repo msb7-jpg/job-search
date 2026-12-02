@@ -33,8 +33,7 @@ interface ProgressStepCardProps {
  */
 function ProgressStepCard({ step }: ProgressStepCardProps) {
   const isPending = step.status === 'pending';
-  const statusLabel =
-    step.status === 'done' ? 'Done' : step.status === 'active' ? 'In progress' : '';
+  const statusLabel = step.status === 'done' ? 'Done' : step.status === 'active' ? 'In progress' : '';
   const cardTone =
     step.status === 'active'
       ? 'border-emerald-200 bg-emerald-50/50 shadow-xs'
@@ -47,18 +46,11 @@ function ProgressStepCard({ step }: ProgressStepCardProps) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <StepStatusIcon status={step.status} />
-          <span
-            className={cn(
-              'text-xs font-semibold',
-              isPending ? 'text-zinc-400' : 'text-zinc-900'
-            )}
-          >
+          <span className={cn('text-xs font-semibold', isPending ? 'text-zinc-400' : 'text-zinc-900')}>
             {step.label}
           </span>
         </div>
-        {statusLabel && (
-          <span className="font-mono text-[11px] font-medium text-emerald-700">{statusLabel}</span>
-        )}
+        {statusLabel && <span className="font-mono text-[11px] font-medium text-emerald-700">{statusLabel}</span>}
       </div>
 
       {!isPending && step.insights.length > 0 && (
@@ -104,9 +96,8 @@ export function TailoringProgressView({ company, steps }: TailoringProgressViewP
             <h2 className="text-lg font-semibold tracking-tight text-zinc-950">{activeLabel}...</h2>
           </div>
           <p className="text-xs text-zinc-500">
-            Tailoring your resume for{' '}
-            <span className="font-medium text-zinc-700">{company || 'this role'}</span>. Insights
-            appear here as each stage completes.
+            Tailoring your resume for <span className="font-medium text-zinc-700">{company || 'this role'}</span>.
+            Insights appear here as each stage completes.
           </p>
         </div>
 

@@ -62,11 +62,7 @@ export function AtsSectionCard({ section, isExpanded, onToggle }: AtsSectionCard
 
   return (
     <Card className="bg-white/95 transition-colors hover:border-zinc-300">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center gap-3 p-3 text-left cursor-pointer"
-      >
+      <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 p-3 text-left cursor-pointer">
         <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
           <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
             <circle cx="18" cy="18" r="15" fill="none" stroke="#e4e4e7" strokeWidth="3" />
@@ -82,9 +78,7 @@ export function AtsSectionCard({ section, isExpanded, onToggle }: AtsSectionCard
               strokeDashoffset={strokeOffset}
             />
           </svg>
-          <span className="absolute font-mono text-[10px] font-bold text-zinc-900">
-            {section.score}
-          </span>
+          <span className="absolute font-mono text-[10px] font-bold text-zinc-900">{section.score}</span>
         </div>
 
         <div className="min-w-0 flex-1">

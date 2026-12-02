@@ -1,5 +1,3 @@
-import { useSignal } from '@preact/signals-react';
-import { Check, FlaskConical, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +12,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { KEY_NAME, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import type { QueryStatItem } from '@/types';
+import { useSignal } from '@preact/signals-react';
+import { Check, FlaskConical, MoreHorizontal, Trash2, X } from 'lucide-react';
 
 /** Props for a single structured search query row. */
 interface QueryRowItemProps {
@@ -43,37 +43,28 @@ function formatStatTooltip(stat?: QueryStatItem): string {
 /**
  * Renders a single search query row with full-text tooltip, double-click inline edit, yield badge, and `...` menu.
  */
-export function QueryRowItem({
-  query,
-  stat,
-  existingQueries,
-  onTest,
-  onEdit,
-  onDelete,
-}: QueryRowItemProps) {
+export function QueryRowItem({ query, stat, existingQueries, onTest, onEdit, onDelete }: QueryRowItemProps) {
   const editing = useSignal(false);
   const draftText = useSignal(query);
 
   const commitEdit = () => {
     const trimmed = draftText.value.trim();
     if (!trimmed) {
-      showToast('Query cannot be empty', TOAST_VARIANT.ERROR);
+      showToast({ message: 'Query cannot be empty', variant: TOAST_VARIANT.ERROR });
       return;
     }
     if (trimmed === query) {
       editing.value = false;
       return;
     }
-    const isDuplicate = existingQueries.some(
-      item => item !== query && item.toLowerCase() === trimmed.toLowerCase()
-    );
+    const isDuplicate = existingQueries.some(item => item !== query && item.toLowerCase() === trimmed.toLowerCase());
     if (isDuplicate) {
-      showToast(`"${trimmed}" is already in this list`, TOAST_VARIANT.INFO);
+      showToast({ message: `"${trimmed}" is already in this list`, variant: TOAST_VARIANT.INFO });
       return;
     }
     onEdit(query, trimmed);
     editing.value = false;
-    showToast('Updated query in draft (click Save Settings to persist)');
+    showToast({ message: 'Updated query in draft (click Save Settings to persist)' });
   };
 
   const cancelEdit = () => {
@@ -148,12 +139,7 @@ export function QueryRowItem({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Actions for ${query}`}
-            >
+            <Button type="button" variant="ghost" size="icon-xs" aria-label={`Actions for ${query}`}>
               <MoreHorizontal className="h-4 w-4 text-zinc-500" />
             </Button>
           </DropdownMenuTrigger>

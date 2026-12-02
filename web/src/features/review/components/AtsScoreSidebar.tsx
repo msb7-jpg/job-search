@@ -28,20 +28,24 @@ export function AtsScoreSidebar({ breakdown, detail }: AtsScoreSidebarProps) {
       <div className="grid grid-cols-2 rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] font-medium">
         <button
           type="button"
-          onClick={() => { activeTab.value = 'ats'; }}
+          onClick={() => {
+            activeTab.value = 'ats';
+          }}
           className={cn(
             'rounded-md py-1 transition-colors cursor-pointer',
-            activeTab.value === 'ats' ? 'bg-emerald-50 text-emerald-800' : 'text-zinc-500 hover:text-zinc-800'
+            activeTab.value === 'ats' ? 'bg-emerald-50 text-emerald-800' : 'text-zinc-500 hover:text-zinc-800',
           )}
         >
           ATS Score
         </button>
         <button
           type="button"
-          onClick={() => { activeTab.value = 'jd'; }}
+          onClick={() => {
+            activeTab.value = 'jd';
+          }}
           className={cn(
             'rounded-md py-1 transition-colors cursor-pointer',
-            activeTab.value === 'jd' ? 'bg-emerald-50 text-emerald-800' : 'text-zinc-500 hover:text-zinc-800'
+            activeTab.value === 'jd' ? 'bg-emerald-50 text-emerald-800' : 'text-zinc-500 hover:text-zinc-800',
           )}
         >
           Job Description
@@ -65,8 +69,7 @@ export function AtsScoreSidebar({ breakdown, detail }: AtsScoreSidebarProps) {
                     section={section}
                     isExpanded={expandedSectionKey.value === section.key}
                     onToggle={() => {
-                      expandedSectionKey.value =
-                        expandedSectionKey.value === section.key ? null : section.key;
+                      expandedSectionKey.value = expandedSectionKey.value === section.key ? null : section.key;
                     }}
                   />
                 ))}

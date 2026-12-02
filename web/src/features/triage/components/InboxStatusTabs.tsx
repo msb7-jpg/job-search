@@ -1,19 +1,7 @@
 import { EyeOff, Inbox } from 'lucide-react';
-import { JOB_STATUS, type JobStatus } from '@/lib/constants';
+import { JOB_STATUS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-
-/** Supported status filters in the Triage Inbox (`NEW` or `IGNORED`). */
-export type InboxStatusFilter = typeof JOB_STATUS.NEW | typeof JOB_STATUS.IGNORED;
-
-/** Status transitions triggered directly from the Triage Inbox. */
-export type TriageActionStatus = Extract<JobStatus, 'SAVED' | 'IGNORED' | 'NEW'>;
-
-/** Toast confirmation copy for each triage action status. */
-export const TRIAGE_STATUS_TOAST: Record<TriageActionStatus, string> = {
-  [JOB_STATUS.SAVED]: 'Saved to Tracker',
-  [JOB_STATUS.IGNORED]: 'Job ignored — hidden from New and skipped in future scrapes',
-  [JOB_STATUS.NEW]: 'Job restored to New inbox',
-};
+import type { InboxStatusFilter } from '../constants';
 
 /** Props for the Triage Inbox `New` / `Ignored` status toggle. */
 interface InboxStatusTabsProps {
@@ -58,7 +46,7 @@ export function InboxStatusTabs({ activeStatus, activeCount, onChange }: InboxSt
               'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap',
               isActive
                 ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-800'
-                : 'border border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                : 'border border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950',
             )}
           >
             <Icon className="h-3.5 w-3.5" />

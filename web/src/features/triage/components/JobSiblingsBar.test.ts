@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  JobSiblingsBar,
-  summarizeSiblings,
-  type SiblingJob,
-  type SiblingsSummary,
-} from '@/features/triage/components/JobSiblingsBar';
+import { JobSiblingsBar } from '@/features/triage/components/JobSiblingsBar';
+import { summarizeSiblings, type SiblingJob, type SiblingsSummary } from '@/features/triage/siblings';
 import type { JobDetail } from '@/types';
 
 /** Builds a minimal sibling job fixture for unit tests. */
@@ -96,10 +92,25 @@ describe('summarizeSiblings', () => {
   it('counts all postings per provider and deduplicates other providers preserving the first entry', () => {
     const siblings: SiblingJob[] = [
       makeSibling({ id: 2, provider: 'FullStack', location: 'Bogotá' }),
-      makeSibling({ id: 3, provider: 'LinkedIn', location: 'São Paulo', url: 'https://linkedin.com/jobs/newest' }),
+      makeSibling({
+        id: 3,
+        provider: 'LinkedIn',
+        location: 'São Paulo',
+        url: 'https://linkedin.com/jobs/newest',
+      }),
       makeSibling({ id: 4, provider: 'FullStack', location: 'Lima' }),
-      makeSibling({ id: 5, provider: 'LinkedIn', location: 'Remote', url: 'https://linkedin.com/jobs/older' }),
-      makeSibling({ id: 6, provider: 'Workday', location: 'LATAM', url: 'https://acme.wd1.myworkdayjobs.com/job-6' }),
+      makeSibling({
+        id: 5,
+        provider: 'LinkedIn',
+        location: 'Remote',
+        url: 'https://linkedin.com/jobs/older',
+      }),
+      makeSibling({
+        id: 6,
+        provider: 'Workday',
+        location: 'LATAM',
+        url: 'https://acme.wd1.myworkdayjobs.com/job-6',
+      }),
     ];
     const summary = summarizeSiblings({
       provider: 'FullStack',
@@ -121,7 +132,7 @@ describe('summarizeSiblings', () => {
         ['FullStack', 3],
         ['LinkedIn', 2],
         ['Workday', 1],
-      ]
+      ],
     );
   });
 });
@@ -134,7 +145,7 @@ describe('JobSiblingsBar', () => {
 
   it('renders location summary and details toggle for same-provider location duplicates', () => {
     const siblings = Array.from({ length: 7 }, (_item, index) =>
-      makeSibling({ id: index + 2, provider: 'FullStack', location: `City ${index + 1}` })
+      makeSibling({ id: index + 2, provider: 'FullStack', location: `City ${index + 1}` }),
     );
     const html = renderToStaticMarkup(createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) }));
 
@@ -150,16 +161,37 @@ describe('JobSiblingsBar', () => {
   it('renders provider counts and links for distinct other providers', () => {
     const siblings: SiblingJob[] = [
       makeSibling({ id: 2, provider: 'FullStack', location: 'Bogotá' }),
-      makeSibling({ id: 3, provider: 'LinkedIn', location: 'São Paulo', url: 'https://linkedin.com/jobs/newest' }),
-      makeSibling({ id: 4, provider: 'LinkedIn', location: 'Remote', url: 'https://linkedin.com/jobs/older' }),
-      makeSibling({ id: 5, provider: 'Workday', location: 'LATAM', url: 'https://acme.wd1.myworkdayjobs.com/job-5' }),
+      makeSibling({
+        id: 3,
+        provider: 'LinkedIn',
+        location: 'São Paulo',
+        url: 'https://linkedin.com/jobs/newest',
+      }),
+      makeSibling({
+        id: 4,
+        provider: 'LinkedIn',
+        location: 'Remote',
+        url: 'https://linkedin.com/jobs/older',
+      }),
+      makeSibling({
+        id: 5,
+        provider: 'Workday',
+        location: 'LATAM',
+        url: 'https://acme.wd1.myworkdayjobs.com/job-5',
+      }),
     ];
     const html = renderToStaticMarkup(createElement(JobSiblingsBar, { detail: makeJobDetail('FullStack', siblings) }));
 
     assert.match(html, /5 postings/);
     assert.match(html, /Also on:/);
-    assert.match(html, /href="https:\/\/linkedin\.com\/jobs\/newest"[^>]*title="LinkedIn — São Paulo"[^>]*>LinkedIn \(2\)<\/a>/);
-    assert.match(html, /href="https:\/\/acme\.wd1\.myworkdayjobs\.com\/job-5"[^>]*title="Workday — LATAM"[^>]*>Workday<\/a>/);
+    assert.match(
+      html,
+      /href="https:\/\/linkedin\.com\/jobs\/newest"[^>]*title="LinkedIn — São Paulo"[^>]*>LinkedIn \(2\)<\/a>/,
+    );
+    assert.match(
+      html,
+      /href="https:\/\/acme\.wd1\.myworkdayjobs\.com\/job-5"[^>]*title="Workday — LATAM"[^>]*>Workday<\/a>/,
+    );
     assert.match(html, /aria-expanded="false"/);
     assert.doesNotMatch(html, /https:\/\/linkedin\.com\/jobs\/older/);
     assert.doesNotMatch(html, /Bogotá/);

@@ -1,32 +1,28 @@
-import { useSignal } from '@preact/signals-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePatchTailor, useUpdateJobStatus } from '@/api/mutations';
 import { configQueries, jobKeys, jobQueries, profileQueries, tailorQueries } from '@/api/queries';
-import { readSseStream } from '@/api/sse';
+import { jobsService } from '@/services';
 import { DEFAULT_RESUME_TEMPLATE_ID, JOB_STATUS, TOAST_VARIANT } from '@/lib/constants';
+import { extractErrorMessage } from '@/lib/utils';
 import { showToast, studioJobIdSignal } from '@/state/signals';
-import type {
-  JobDetail,
-  MasterProfile,
-  TailoredDiff,
-  TailorResponse,
-  VerificationWarning,
-} from '@/types';
+import type { JobDetail, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
+import { useSignal } from '@preact/signals-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { buildBulletLabels } from '../bulletDiff';
-import {
-  buildOriginalBulletMap,
-  extractAtsBreakdown,
-  type TailorProgressStep,
-} from '../types';
+import { buildOriginalBulletMap, extractAtsBreakdown, type TailorProgressStep } from '../types';
 import { applyTailorStageEvent, createInitialTailorSteps } from './tailorSteps';
 
 /**
  * Resolves the active diff draft and verification warnings from overrides or persisted resume data.
+ *
+ * @param detail - Loaded job detail payload, if available.
+ * @param diffOverride - Unsaved local diff override, if any.
+ * @param warningsOverride - Verification warnings from the latest tailor/patch response, if any.
+ * @returns Active diff draft and verification warning list.
  */
 function resolveDiffAndWarnings(
   detail: JobDetail | undefined,
   diffOverride: TailoredDiff | null,
-  warningsOverride: VerificationWarning[] | null
+  warningsOverride: VerificationWarning[] | null,
 ) {
   const persisted = detail ? detail.tailored_resume : null;
   const diffDraft = diffOverride ?? (persisted ? persisted.diff : null);
@@ -39,6 +35,10 @@ function resolveDiffAndWarnings(
 
 /**
  * Resolves display metadata strings from optional job detail and master profile records.
+ *
+ * @param detail - Loaded job detail payload, if available.
+ * @param profile - Candidate master profile, if loaded.
+ * @returns Job title, company, and original profile headline/summary strings.
  */
 function resolveDisplayMeta(detail: JobDetail | undefined, profile: MasterProfile | undefined) {
   return {
@@ -51,6 +51,9 @@ function resolveDisplayMeta(detail: JobDetail | undefined, profile: MasterProfil
 
 /**
  * Manages Review Studio state, live tailoring steps, ATS breakdown, before/after diffing, and PDF preview.
+ *
+ * @param jobId - Database ID of the job open in Review Studio.
+ * @returns Review Studio state, tailoring actions, diff editors, and PDF preview URLs.
  */
 export function useReviewStudio(jobId: number) {
   const queryClient = useQueryClient();
@@ -85,7 +88,7 @@ export function useReviewStudio(jobId: number) {
     diff: TailoredDiff,
     warnings: VerificationWarning[],
     nextPageCount: number,
-    nextTemplateId?: string
+    nextTemplateId?: string,
   ) => {
     diffOverride.value = diff;
     warningsOverride.value = warnings;
@@ -99,29 +102,25 @@ export function useReviewStudio(jobId: number) {
     steps.value = createInitialTailorSteps();
     isGenerating.value = true;
     try {
-      const res = await readSseStream<TailorResponse>(
-        `/api/jobs/${jobId}/tailor/stream`,
+      const res = await jobsService.streamTailorResume(
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            include_cover_letter: includeCoverLetter.value,
-            template_id: templateId,
-          }),
+          jobId,
+          includeCoverLetter: includeCoverLetter.value,
+          templateId,
         },
         {
           onStage: event => {
             steps.value = applyTailorStageEvent(steps.value, event);
           },
-        }
+        },
       );
       applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id);
       await queryClient.invalidateQueries({ queryKey: jobKeys.all });
     } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : 'Tailoring failed',
-        TOAST_VARIANT.ERROR
-      );
+      showToast({
+        message: extractErrorMessage(error, 'Tailoring failed'),
+        variant: TOAST_VARIANT.ERROR,
+      });
     } finally {
       isGenerating.value = false;
     }
@@ -138,9 +137,8 @@ export function useReviewStudio(jobId: number) {
         templateId: nextTemplateId,
       },
       {
-        onSuccess: res =>
-          applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
-      }
+        onSuccess: res => applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
+      },
     );
   };
 
@@ -169,10 +167,10 @@ export function useReviewStudio(jobId: number) {
       { jobId, status: JOB_STATUS.READY_TO_APPLY },
       {
         onSuccess: () => {
-          showToast('Marked Ready to Apply');
+          showToast({ message: 'Marked Ready to Apply' });
           studioJobIdSignal.value = null;
         },
-      }
+      },
     );
   };
 
