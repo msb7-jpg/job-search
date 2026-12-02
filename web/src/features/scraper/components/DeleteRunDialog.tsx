@@ -34,12 +34,10 @@ export function DeleteRunDialog({ runId, isDeleting, onCancel, onConfirm }: Dele
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-sm font-semibold text-zinc-900">
-            Delete Scrape Run #{runId}?
-          </DialogTitle>
+          <DialogTitle className="text-sm font-semibold text-zinc-900">Delete Scrape Run #{runId}?</DialogTitle>
           <DialogDescription className="text-xs text-zinc-500">
-            Rejected and untriaged (NEW) jobs from this run will be permanently deleted. Active
-            applications (Saved, Tailoring, Applied, Interviewing, Offer) will be preserved.
+            Rejected and untriaged (NEW) jobs from this run will be permanently deleted. Active applications (Saved,
+            Tailoring, Applied, Interviewing, Offer) will be preserved.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

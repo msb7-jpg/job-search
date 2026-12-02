@@ -1,21 +1,15 @@
-import { useSignal } from '@preact/signals-react';
-import { useDebounce } from '@reactuses/core';
-import { useQuery } from '@tanstack/react-query';
 import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries } from '@/api/queries';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTable } from '@/components/DataTable';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { buildRejectionColumns } from '@/features/rejections/columns';
 import { JOB_STATUS, LLM_STATUS } from '@/lib/constants';
 import { showToast } from '@/state/signals';
+import { useSignal } from '@preact/signals-react';
+import { useDebounce } from '@reactuses/core';
+import { useQuery } from '@tanstack/react-query';
 
 /** Props for the run-scoped Rejection Audit Log dialog. */
 interface RunAuditLogDialogProps {
@@ -50,11 +44,11 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
     jobId =>
       rescueMutation.mutate(
         { jobId, status: JOB_STATUS.SAVED },
-        { onSuccess: () => showToast('Job rescued to Saved') }
+        { onSuccess: () => showToast({ message: 'Job rescued to Saved' }) },
       ),
     companyName => {
       pendingBlacklistCompany.value = companyName;
-    }
+    },
   );
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -66,9 +60,7 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
 
   const visibleRows = (query.data?.items ?? []).filter(
     item =>
-      !item.application ||
-      item.application.status === JOB_STATUS.NEW ||
-      item.application.status === JOB_STATUS.IGNORED
+      !item.application || item.application.status === JOB_STATUS.NEW || item.application.status === JOB_STATUS.IGNORED,
   );
 
   return (
@@ -97,9 +89,7 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {query.isLoading ? (
-            <div className="py-12 text-center text-xs text-zinc-400">
-              Loading run audit log...
-            </div>
+            <div className="py-12 text-center text-xs text-zinc-400">Loading run audit log...</div>
           ) : (
             <DataTable
               columns={columns}

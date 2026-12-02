@@ -10,12 +10,23 @@ from app.api.deps import get_db_session, get_settings
 from app.api.run_manager import run_manager
 from app.api.schemas import (
     DeleteRunResponse,
+    RunConfigSnapshotSchema,
+    RunProviderStatSchema,
+    RunQueryStatSchema,
     RunsOverviewResponse,
+    ScrapeRunDetailResponse,
     ScrapeRunLogsResponse,
     ScrapeRunSchema,
     TriggerRunRequest,
 )
-from app.db import ActiveScrapeRunError, count_pending_llm_jobs, delete_scrape_run, get_scrape_run, list_scrape_runs
+from app.db import (
+    ActiveScrapeRunError,
+    count_pending_llm_jobs,
+    delete_scrape_run,
+    get_scrape_run,
+    get_scrape_run_details,
+    list_scrape_runs,
+)
 from app.pipeline import rejudge_pending_jobs, run_pipeline
 from app.providers import ProviderRegistry
 
@@ -99,6 +110,52 @@ def api_delete_run(
 
     deleted_jobs, preserved_jobs = result
     return DeleteRunResponse(id=run_id, deleted_jobs=deleted_jobs, preserved_jobs=preserved_jobs)
+
+
+@router.get("/{run_id}/details", response_model=ScrapeRunDetailResponse)
+def api_get_run_details(
+    run_id: int,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> ScrapeRunDetailResponse:
+    details = get_scrape_run_details(session, run_id)
+    if details is None:
+        raise HTTPException(status_code=404, detail="Execução não encontrada.")
+    run_row = details.run
+    return ScrapeRunDetailResponse(
+        id=run_row.id,
+        started_at=run_row.started_at,
+        finished_at=run_row.finished_at,
+        status=run_row.status,
+        providers=json.loads(run_row.providers_json or "[]"),
+        total_fetched=run_row.total_fetched,
+        total_new=run_row.total_new,
+        total_approved=run_row.total_approved,
+        total_rejected=run_row.total_rejected,
+        error_log=run_row.error_log,
+        config_snapshot=RunConfigSnapshotSchema(**details.config_snapshot),
+        query_stats=[
+            RunQueryStatSchema(
+                target=stat.target,
+                provider=stat.provider,
+                query_text=stat.query_text,
+                location=stat.location,
+                jobs_found=stat.jobs_found,
+                status=stat.status,
+            )
+            for stat in details.query_stats
+        ],
+        provider_stats=[
+            RunProviderStatSchema(
+                provider=prov.provider,
+                total_new=prov.total_new,
+                approved=prov.approved,
+                llm_rejected=prov.llm_rejected,
+                c1_skipped=prov.c1_skipped,
+                pending=prov.pending,
+            )
+            for prov in details.provider_stats
+        ],
+    )
 
 
 @router.get("/{run_id}/logs", response_model=ScrapeRunLogsResponse)

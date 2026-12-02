@@ -1,5 +1,6 @@
 import sqlite3
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -15,6 +16,7 @@ from app.db import (
     delete_scrape_run,
     init_db,
     list_jobs,
+    reconcile_orphaned_running_runs,
     save_evaluation,
     update_application_status,
     upsert_scraped_jobs,
@@ -196,6 +198,38 @@ class TestDbRunLineageAndDeletion(unittest.TestCase):
                 for row in remaining:
                     self.assertIsNone(row.scrape_run_id)
             engine.dispose()
+
+    def test_concurrent_init_db_on_fresh_file_is_thread_safe(self) -> None:
+        with TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "concurrent_init.db"
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                engines = list(executor.map(init_db, [db_path] * 8))
+            self.assertEqual(len(engines), 8)
+
+    def test_reconcile_orphaned_running_runs_marks_failed(self) -> None:
+        with TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "reconcile.db"
+            engine = init_db(db_path)
+            with Session(engine) as session:
+                orphan = ScrapeRunRow(status="RUNNING")
+                completed = ScrapeRunRow(status="COMPLETED")
+                session.add_all([orphan, completed])
+                session.commit()
+                orphan_id = orphan.id
+                completed_id = completed.id
+
+            reconciled = reconcile_orphaned_running_runs(db_path)
+            self.assertEqual(reconciled, 1)
+
+            with Session(engine) as session:
+                orphan_row = session.get(ScrapeRunRow, orphan_id)
+                completed_row = session.get(ScrapeRunRow, completed_id)
+                assert orphan_row is not None
+                assert completed_row is not None
+                self.assertEqual(orphan_row.status, "FAILED")
+                self.assertIsNotNone(orphan_row.finished_at)
+                self.assertIn("interrupted", orphan_row.error_log)
+                self.assertEqual(completed_row.status, "COMPLETED")
 
 
 if __name__ == "__main__":

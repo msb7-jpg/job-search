@@ -121,6 +121,7 @@ class ScrapeRunRow(Base):
     total_rejected: Mapped[int] = mapped_column(Integer, default=0)
     error_log: Mapped[str] = mapped_column(Text, default="")
     logs_text: Mapped[str] = mapped_column(Text, default="")
+    config_snapshot_json: Mapped[str] = mapped_column(Text, default="{}")
 
 
 class ScrapeQueryStatRow(Base):
@@ -131,6 +132,9 @@ class ScrapeQueryStatRow(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     scrape_run_id: Mapped[int] = mapped_column(ForeignKey("scrape_runs.id", ondelete="CASCADE"), index=True)
     target: Mapped[str] = mapped_column(String(32), index=True)
+    provider: Mapped[str] = mapped_column(String(64), default="")
     query_text: Mapped[str] = mapped_column(String(255), index=True)
+    location: Mapped[str] = mapped_column(String(128), default="")
     jobs_found: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(32), default="OK")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

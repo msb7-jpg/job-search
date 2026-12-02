@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
 from app.api.main import create_app
-from app.db import ScrapeRunRow, init_db, save_evaluation, update_application_status, upsert_scraped_jobs
+from app.db import ScrapeRunRow, init_db, save_evaluation, save_scrape_query_stats, update_application_status, upsert_scraped_jobs
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 
@@ -35,7 +35,15 @@ class TestApiRunsAndScoping(unittest.TestCase):
         self.engine = init_db(self.db_path)
 
         with Session(self.engine) as session:
-            run_completed = ScrapeRunRow(status="COMPLETED")
+            run_completed = ScrapeRunRow(
+                status="COMPLETED",
+                providers_json='["Gupy", "LinkedIn"]',
+                total_fetched=4,
+                total_new=4,
+                total_approved=3,
+                total_rejected=1,
+                config_snapshot_json='{"senioridade_filtro": "JUNIOR", "apenas_remoto": true, "queries_jobs": ["Python"]}',
+            )
             run_other = ScrapeRunRow(status="COMPLETED")
             run_active = ScrapeRunRow(status="RUNNING")
             session.add_all([run_completed, run_other, run_active])
@@ -44,6 +52,11 @@ class TestApiRunsAndScoping(unittest.TestCase):
             self.run_completed_id = run_completed.id
             self.run_other_id = run_other.id
             self.run_active_id = run_active.id
+            save_scrape_query_stats(
+                session,
+                self.run_completed_id,
+                {("jobs", "LinkedIn", "Python", "Remote"): (12, "OK")},
+            )
 
             pairs_one = upsert_scraped_jobs(
                 session,
@@ -140,6 +153,22 @@ class TestApiRunsAndScoping(unittest.TestCase):
         # Running run still exists
         logs_resp = self.client.get(f"/api/runs/{self.run_active_id}/logs")
         self.assertEqual(logs_resp.status_code, 200)
+
+    def test_get_run_details_endpoint(self) -> None:
+        resp = self.client.get(f"/api/runs/{self.run_completed_id}/details")
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertEqual(payload["config_snapshot"]["senioridade_filtro"], "JUNIOR")
+        self.assertEqual(payload["config_snapshot"]["queries_jobs"], ["Python"])
+        self.assertEqual(len(payload["query_stats"]), 1)
+        self.assertEqual(payload["query_stats"][0]["provider"], "LinkedIn")
+        self.assertEqual(payload["query_stats"][0]["location"], "Remote")
+        self.assertEqual(payload["provider_stats"][0]["provider"], "Gupy")
+        self.assertEqual(payload["provider_stats"][0]["approved"], 3)
+        self.assertEqual(payload["provider_stats"][0]["c1_skipped"], 1)
+
+        missing = self.client.get("/api/runs/999999/details")
+        self.assertEqual(missing.status_code, 404)
 
 
 if __name__ == "__main__":

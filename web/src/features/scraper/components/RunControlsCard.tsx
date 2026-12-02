@@ -1,11 +1,12 @@
-import { Play, SlidersHorizontal } from 'lucide-react';
+import { configQueries } from '@/api/queries';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { APP_TAB } from '@/lib/constants';
 import { activeTabSignal } from '@/state/signals';
-import type { UserSearchConfig } from '@/types';
+import { useQuery } from '@tanstack/react-query';
+import { Play, SlidersHorizontal } from 'lucide-react';
 
 /** Props for the scraper provider selection and run control card. */
 interface RunControlsCardProps {
@@ -13,8 +14,6 @@ interface RunControlsCardProps {
   availableProviders: string[];
   /** Currently selected provider names to scrape. */
   selectedProviders: string[];
-  /** Active search/filter configuration summary, if loaded. */
-  activeConfig?: UserSearchConfig;
   /** Whether the proxy pool is enabled for the next run. */
   useProxy: boolean;
   /** Whether the AI Match Judge is enabled for the next run. */
@@ -39,7 +38,6 @@ interface RunControlsCardProps {
 export function RunControlsCard({
   availableProviders,
   selectedProviders,
-  activeConfig,
   useProxy,
   useLlm,
   isRunning,
@@ -49,9 +47,8 @@ export function RunControlsCard({
   onToggleLlm,
   onTriggerRun,
 }: RunControlsCardProps) {
-  const queryCount = activeConfig
-    ? activeConfig.queries_jobs.length + activeConfig.queries_ats.length
-    : null;
+  const activeConfig = useQuery(configQueries.get()).data;
+  const queryCount = activeConfig ? activeConfig.queries_jobs.length + activeConfig.queries_ats.length : null;
 
   return (
     <Card className="p-4 space-y-4 lg:col-span-5">
@@ -63,9 +60,7 @@ export function RunControlsCard({
       </div>
 
       <div className="space-y-2">
-        <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-          Sources
-        </div>
+        <div className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Sources</div>
         <div className="flex flex-wrap gap-2">
           {availableProviders.map(prov => {
             const isActive = selectedProviders.includes(prov);
@@ -89,27 +84,17 @@ export function RunControlsCard({
 
       <div className="flex flex-wrap gap-4 text-xs text-zinc-700">
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <Switch
-            checked={useProxy}
-            onCheckedChange={onToggleProxy}
-            aria-label="Use Proxy Rotation"
-          />
+          <Switch checked={useProxy} onCheckedChange={onToggleProxy} aria-label="Use Proxy Rotation" />
           Use Proxy Rotation
         </label>
         <Tooltip>
           <TooltipTrigger asChild>
             <label className="inline-flex items-center gap-2 cursor-pointer">
-              <Switch
-                checked={useLlm}
-                onCheckedChange={onToggleLlm}
-                aria-label="Score with AI"
-              />
+              <Switch checked={useLlm} onCheckedChange={onToggleLlm} aria-label="Score with AI" />
               Score with AI
             </label>
           </TooltipTrigger>
-          <TooltipContent>
-            Unchecking queues surviving jobs as Pending for later evaluation
-          </TooltipContent>
+          <TooltipContent>Unchecking queues surviving jobs as Pending for later evaluation</TooltipContent>
         </Tooltip>
       </div>
 
@@ -122,7 +107,9 @@ export function RunControlsCard({
           </span>
           <button
             type="button"
-            onClick={() => { activeTabSignal.value = APP_TAB.SETTINGS; }}
+            onClick={() => {
+              activeTabSignal.value = APP_TAB.SETTINGS;
+            }}
             className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
           >
             <SlidersHorizontal className="h-3 w-3" />

@@ -1,8 +1,11 @@
-import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { selectedHistoryRunIdSignal } from '@/state/signals';
+import { useSignal } from '@preact/signals-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { LiveLogConsole } from './components/LiveLogConsole';
 import { RunAuditLogDialog } from './components/RunAuditLogDialog';
 import { RunControlsCard } from './components/RunControlsCard';
+import { RunDetailsDialog } from './components/RunDetailsDialog';
 import { ScrapeRunsTable } from './components/ScrapeRunsTable';
 import { useScraperActions } from './hooks/useScraperActions';
 
@@ -11,7 +14,20 @@ import { useScraperActions } from './hooks/useScraperActions';
  */
 export function ScraperControlPage() {
   const scraper = useScraperActions();
+  const auditRunId = useSignal<number | null>(null);
+  const detailsRunId = useSignal<number | null>(null);
+  const historyRunId = selectedHistoryRunIdSignal.value;
   const pendingCount = scraper.overview?.pending_llm_count ?? 0;
+
+  const handleDeleteRun = (runId: number) => {
+    scraper.deleteRun(runId, {
+      onSuccess: () => {
+        if (selectedHistoryRunIdSignal.value === runId) selectedHistoryRunIdSignal.value = null;
+        if (auditRunId.value === runId) auditRunId.value = null;
+        if (detailsRunId.value === runId) detailsRunId.value = null;
+      },
+    });
+  };
 
   return (
     <div className="space-y-4">
@@ -24,12 +40,7 @@ export function ScraperControlPage() {
               <code className="font-mono font-semibold">PENDING</code> for LLM evaluation.
             </span>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={scraper.isRunning}
-            onClick={scraper.triggerRejudge}
-          >
+          <Button variant="outline" size="sm" disabled={scraper.isRunning} onClick={scraper.triggerRejudge}>
             <RefreshCw className="h-3.5 w-3.5" />
             Evaluate Pending Now
           </Button>
@@ -40,7 +51,6 @@ export function ScraperControlPage() {
         <RunControlsCard
           availableProviders={scraper.overview?.available_providers ?? []}
           selectedProviders={scraper.selectedProviders}
-          activeConfig={scraper.activeConfig}
           useProxy={scraper.useProxy}
           useLlm={scraper.useLlm}
           isRunning={scraper.isRunning}
@@ -51,26 +61,42 @@ export function ScraperControlPage() {
           onTriggerRun={scraper.triggerRun}
         />
         <LiveLogConsole
-          logs={scraper.consoleLogs}
           isRunning={scraper.isRunning}
-          historyRunId={scraper.historyRunId}
-          isHistoryLoading={scraper.isHistoryLoading}
-          onBackToLive={() => scraper.selectHistoryRun(null)}
+          historyRunId={historyRunId}
+          onBackToLive={() => {
+            selectedHistoryRunIdSignal.value = null;
+          }}
         />
       </div>
 
       <ScrapeRunsTable
         runs={scraper.overview?.runs ?? []}
-        selectedRunId={scraper.historyRunId}
+        selectedRunId={historyRunId}
         isDeletingRun={scraper.isDeletingRun}
-        onSelectRun={runId =>
-          scraper.selectHistoryRun(scraper.historyRunId === runId ? null : runId)
-        }
-        onViewAuditLog={scraper.openAuditLog}
-        onDeleteRun={scraper.deleteRun}
+        onSelectRun={runId => {
+          selectedHistoryRunIdSignal.value = historyRunId === runId ? null : runId;
+        }}
+        onViewAuditLog={runId => {
+          auditRunId.value = runId;
+        }}
+        onViewRunDetails={runId => {
+          detailsRunId.value = runId;
+        }}
+        onDeleteRun={handleDeleteRun}
       />
 
-      <RunAuditLogDialog runId={scraper.auditRunId} onClose={scraper.closeAuditLog} />
+      <RunAuditLogDialog
+        runId={auditRunId.value}
+        onClose={() => {
+          auditRunId.value = null;
+        }}
+      />
+      <RunDetailsDialog
+        runId={detailsRunId.value}
+        onClose={() => {
+          detailsRunId.value = null;
+        }}
+      />
     </div>
   );
 }

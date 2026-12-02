@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api Get Run Details */
+        get: operations["api_get_run_details_api_runs__run_id__details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/logs": {
         parameters: {
             query?: never;
@@ -833,6 +850,8 @@ export interface components {
             experiences?: components["schemas"]["ExperienceEntry"][];
             /** Academic Experiences */
             academic_experiences?: components["schemas"]["ExperienceEntry"][];
+            /** Projects */
+            projects?: components["schemas"]["ProjectEntry"][];
             /** Education */
             education?: components["schemas"]["EducationEntry"][];
             /** Skill Groups */
@@ -967,6 +986,37 @@ export interface components {
              */
             portfolio_url: string;
         };
+        /** ProjectEntry */
+        ProjectEntry: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /** Tech Stack */
+            tech_stack?: string[];
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * Start Date
+             * @default
+             */
+            start_date: string;
+            /**
+             * End Date
+             * @default
+             */
+            end_date: string;
+            /** Bullets */
+            bullets?: components["schemas"]["ExperienceBullet"][];
+        };
         /** QueryStatItemSchema */
         QueryStatItemSchema: {
             /**
@@ -1015,6 +1065,69 @@ export interface components {
              */
             is_default: boolean;
         };
+        /** RunConfigSnapshotSchema */
+        RunConfigSnapshotSchema: {
+            /** Providers Selected */
+            providers_selected?: string[];
+            /** Use Proxy */
+            use_proxy?: boolean | null;
+            /** Use Llm */
+            use_llm?: boolean | null;
+            /**
+             * Senioridade Filtro
+             * @default
+             */
+            senioridade_filtro: string;
+            /** Apenas Remoto */
+            apenas_remoto?: boolean | null;
+            /** Threshold Minimo Match */
+            threshold_minimo_match?: number | null;
+            /** Max Anos Experiencia */
+            max_anos_experiencia?: number | null;
+            /**
+             * Filtro Tempo
+             * @default
+             */
+            filtro_tempo: string;
+            /** Localizacoes Linkedin */
+            localizacoes_linkedin?: string[];
+            /** Queries Jobs */
+            queries_jobs?: string[];
+            /** Queries Ats */
+            queries_ats?: string[];
+            /** Termos Cargo Inhire */
+            termos_cargo_inhire?: string[];
+        };
+        /** RunProviderStatSchema */
+        RunProviderStatSchema: {
+            /** Provider */
+            provider: string;
+            /** Total New */
+            total_new: number;
+            /** Approved */
+            approved: number;
+            /** Llm Rejected */
+            llm_rejected: number;
+            /** C1 Skipped */
+            c1_skipped: number;
+            /** Pending */
+            pending: number;
+        };
+        /** RunQueryStatSchema */
+        RunQueryStatSchema: {
+            /** Target */
+            target: string;
+            /** Provider */
+            provider: string;
+            /** Query Text */
+            query_text: string;
+            /** Location */
+            location: string;
+            /** Jobs Found */
+            jobs_found: number;
+            /** Status */
+            status: string;
+        };
         /** RunsOverviewResponse */
         RunsOverviewResponse: {
             /** Runs */
@@ -1046,6 +1159,37 @@ export interface components {
              * @default false
              */
             requer_todos: boolean;
+        };
+        /** ScrapeRunDetailResponse */
+        ScrapeRunDetailResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Status */
+            status: string;
+            /** Providers */
+            providers: string[];
+            /** Total Fetched */
+            total_fetched: number;
+            /** Total New */
+            total_new: number;
+            /** Total Approved */
+            total_approved: number;
+            /** Total Rejected */
+            total_rejected: number;
+            /** Error Log */
+            error_log: string;
+            config_snapshot: components["schemas"]["RunConfigSnapshotSchema"];
+            /** Query Stats */
+            query_stats: components["schemas"]["RunQueryStatSchema"][];
+            /** Provider Stats */
+            provider_stats: components["schemas"]["RunProviderStatSchema"][];
         };
         /** ScrapeRunLogsResponse */
         ScrapeRunLogsResponse: {
@@ -1618,6 +1762,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_get_run_details_api_runs__run_id__details_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapeRunDetailResponse"];
                 };
             };
             /** @description Validation Error */

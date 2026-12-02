@@ -117,6 +117,45 @@ class ScrapeRunSchema(BaseModel):
     error_log: str
 
 
+class RunConfigSnapshotSchema(BaseModel):
+    providers_selected: list[str] = Field(default_factory=list)
+    use_proxy: bool | None = None
+    use_llm: bool | None = None
+    senioridade_filtro: str = ""
+    apenas_remoto: bool | None = None
+    threshold_minimo_match: int | None = None
+    max_anos_experiencia: int | None = None
+    filtro_tempo: str = ""
+    localizacoes_linkedin: list[str] = Field(default_factory=list)
+    queries_jobs: list[str] = Field(default_factory=list)
+    queries_ats: list[str] = Field(default_factory=list)
+    termos_cargo_inhire: list[str] = Field(default_factory=list)
+
+
+class RunQueryStatSchema(BaseModel):
+    target: str
+    provider: str
+    query_text: str
+    location: str
+    jobs_found: int
+    status: str
+
+
+class RunProviderStatSchema(BaseModel):
+    provider: str
+    total_new: int
+    approved: int
+    llm_rejected: int
+    c1_skipped: int
+    pending: int
+
+
+class ScrapeRunDetailResponse(ScrapeRunSchema):
+    config_snapshot: RunConfigSnapshotSchema
+    query_stats: list[RunQueryStatSchema]
+    provider_stats: list[RunProviderStatSchema]
+
+
 class RunsOverviewResponse(BaseModel):
     runs: list[ScrapeRunSchema]
     pending_llm_count: int

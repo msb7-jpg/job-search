@@ -40,12 +40,20 @@ def test_query_stats_persistence_aggregation_and_cascade(db_session: Session) ->
     save_scrape_query_stats(
         db_session,
         run_one.id,
-        {("jobs", "Python FastAPI"): 10, ("ats", "React"): 4},
+        {
+            ("jobs", "LinkedIn", "Python FastAPI", "Brazil"): (4, "OK"),
+            ("jobs", "LinkedIn", "Python FastAPI", "Remote"): (6, "TRUNCATED"),
+            ("ats", "Gupy", "React", ""): (4, "OK"),
+            ("board", "Ashby", "linear", ""): (2, "OK"),
+        },
     )
     save_scrape_query_stats(
         db_session,
         run_two.id,
-        {("jobs", "Python FastAPI"): 15, ("inhire", "fullstack"): 6},
+        {
+            ("jobs", "LinkedIn", "Python FastAPI", "Brazil"): (15, "OK"),
+            ("inhire", "InHire", "fullstack", ""): (6, "OK"),
+        },
     )
 
     summary = {(row.target, row.query_text): row for row in get_query_stats_summary(db_session)}
@@ -54,6 +62,7 @@ def test_query_stats_persistence_aggregation_and_cascade(db_session: Session) ->
     assert summary[("jobs", "Python FastAPI")].run_count == 2
     assert summary[("ats", "React")].avg_found == 4.0
     assert summary[("inhire", "fullstack")].total_found == 6
+    assert ("board", "linear") not in summary
 
     db_session.delete(run_one)
     db_session.commit()
@@ -93,19 +102,20 @@ def test_collector_and_title_term_stats_aggregate_across_providers() -> None:
         )
     ]
 
-    record_title_term_stats(context, ["fullstack", "python", "FULLSTACK"], inhire_jobs)
-    record_title_term_stats(context, ["fullstack", "python"], ciandt_jobs)
+    record_title_term_stats(context, ["fullstack", "python", "FULLSTACK"], inhire_jobs, provider="InHire")
+    record_title_term_stats(context, ["fullstack", "python"], ciandt_jobs, provider="CI&T")
 
     snap = collector.snapshot()
-    assert snap[("inhire", "fullstack")] == 2
-    assert snap[("inhire", "python")] == 1
+    assert snap[("inhire", "InHire", "fullstack", "")] == (1, "OK")
+    assert snap[("inhire", "CI&T", "fullstack", "")] == (1, "OK")
+    assert snap[("inhire", "CI&T", "python", "")] == (1, "OK")
 
 
 def test_api_get_query_stats_endpoint(db_session: Session) -> None:
     run = ScrapeRunRow(started_at=datetime.now(UTC), status="COMPLETED")
     db_session.add(run)
     db_session.commit()
-    save_scrape_query_stats(db_session, run.id, {("jobs", "Python"): 8})
+    save_scrape_query_stats(db_session, run.id, {("jobs", "LinkedIn", "Python", "Remote"): (8, "OK")})
 
     app.dependency_overrides[get_db_session] = lambda: db_session
     try:

@@ -27,14 +27,26 @@ export interface SeedJobInput {
   outreach_dm_md?: string;
 }
 
+export interface SeedRunInput {
+  providers?: string[];
+  senioridade_filtro?: string;
+  apenas_remoto?: boolean;
+  query_text?: string;
+  query_provider?: string;
+  query_location?: string;
+  jobs_found?: number;
+  query_status?: string;
+}
+
 export async function resetAndSeedE2E(
   request: APIRequestContext,
-  payload: { jobs?: SeedJobInput[]; blacklisted_companies?: string[] } = {}
+  payload: { jobs?: SeedJobInput[]; blacklisted_companies?: string[]; scrape_run?: SeedRunInput } = {}
 ): Promise<{ job_ids: number[] }> {
   const response = await request.post(`${E2E_API_ORIGIN}/__e2e__/reset`, {
     data: {
       jobs: payload.jobs ?? [],
       blacklisted_companies: payload.blacklisted_companies ?? [],
+      scrape_run: payload.scrape_run ?? null,
     },
   });
   expect(response.ok()).toBeTruthy();

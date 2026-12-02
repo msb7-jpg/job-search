@@ -51,4 +51,40 @@ test.describe('Scraper Control -> Evaluate Pending LLM -> Triage Inbox', () => {
     await page.getByRole('button', { name: /^Inbox$/i }).click();
     await expect(page.getByRole('heading', { name: 'Junior Python API Developer' })).toBeVisible();
   });
+
+  test('Given a completed scrape run with query telemetry, When opening View Parameters & Queries, Then snapshot, provider outcomes, and executed queries are shown', async ({
+    page,
+    request,
+  }) => {
+    await resetAndSeedE2E(request, {
+      scrape_run: {
+        providers: ['LinkedIn', 'Ashby'],
+        query_text: 'Python FastAPI Django',
+        query_provider: 'LinkedIn',
+        query_location: 'Remote',
+        jobs_found: 18,
+        query_status: 'TRUNCATED',
+      },
+      jobs: [
+        {
+          provider: 'LinkedIn',
+          title: 'Junior Python Engineer',
+          company: 'TelemetryCo',
+          url: 'https://example.com/jobs/telemetry-1',
+          llm_status: 'APPROVED',
+          llm_approved: true,
+        },
+      ],
+    });
+
+    await page.goto('/?tab=scraper');
+    await page.getByRole('button', { name: /Actions for run #1/i }).click();
+    await page.getByRole('menuitem', { name: /View Parameters & Queries/i }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Run #1 — Parameters & Executed Queries')).toBeVisible();
+    await expect(dialog.getByText('JUNIOR · Remote only', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Python FastAPI Django')).toBeVisible();
+    await expect(dialog.getByText('TRUNCATED')).toBeVisible();
+  });
 });

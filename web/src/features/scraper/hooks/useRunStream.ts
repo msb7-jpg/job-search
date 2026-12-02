@@ -1,12 +1,16 @@
-import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { jobKeys, runKeys } from '@/api/queries';
 import { SSE_EVENT_TYPE, TOAST_VARIANT } from '@/lib/constants';
+import { runsService } from '@/services';
 import { activeRunIdSignal, showToast, sseLogsSignal } from '@/state/signals';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 /**
  * Subscribes to the FastAPI SSE log stream for an active background run,
  * replaying buffered lines on reconnect after page reloads.
+ *
+ * @param activeRunId - Active background run identifier, or `null` when idle.
+ * @param onDone - Optional callback invoked when the stream emits a `done` event.
  */
 export function useRunStream(activeRunId: string | null, onDone?: (runId: string) => void) {
   const queryClient = useQueryClient();
@@ -20,7 +24,7 @@ export function useRunStream(activeRunId: string | null, onDone?: (runId: string
     if (!activeRunId) return;
 
     let completed = false;
-    const eventSource = new EventSource(`/api/runs/${activeRunId}/stream`);
+    const eventSource = runsService.openRunStream(activeRunId);
     eventSource.onmessage = event => {
       try {
         const parsed = JSON.parse(event.data);
@@ -41,7 +45,13 @@ export function useRunStream(activeRunId: string | null, onDone?: (runId: string
     eventSource.onerror = () => {
       eventSource.close();
       if (!completed) {
-        showToast('Live log stream disconnected. Refresh runs to check status.', TOAST_VARIANT.ERROR);
+        activeRunIdSignal.value = null;
+        queryClient.invalidateQueries({ queryKey: runKeys.overview() });
+        queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
+        showToast({
+          message: 'Live log stream disconnected. Refreshing run status.',
+          variant: TOAST_VARIANT.ERROR,
+        });
       }
     };
     return () => eventSource.close();

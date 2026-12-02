@@ -1,3 +1,4 @@
+import json
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -176,6 +177,33 @@ def rejudge_pending_jobs(
         return aprovadas, rejeitadas, ainda_pendentes
 
 
+def _build_run_config_snapshot(
+    settings: Settings,
+    profile: Profile,
+    providers_filter: list[str] | None,
+) -> str:
+    active_names = [prov.provider_name for prov in ProviderRegistry.get_active_providers(settings)]
+    if providers_filter:
+        filtro_lower = {nome.strip().lower() for nome in providers_filter}
+        active_names = [nome for nome in active_names if nome.lower() in filtro_lower]
+
+    payload = {
+        "providers_selected": active_names,
+        "use_proxy": settings.usar_proxy,
+        "use_llm": settings.usar_filtro_llm,
+        "senioridade_filtro": settings.senioridade_filtro,
+        "apenas_remoto": settings.apenas_remoto,
+        "threshold_minimo_match": settings.threshold_minimo_match,
+        "max_anos_experiencia": settings.max_anos_experiencia,
+        "filtro_tempo": settings.filtro_tempo.value,
+        "localizacoes_linkedin": list(settings.localizacoes_linkedin),
+        "queries_jobs": list(profile.queries_jobs),
+        "queries_ats": list(profile.queries_ats),
+        "termos_cargo_inhire": list(profile.termos_cargo_inhire),
+    }
+    return json.dumps(payload, ensure_ascii=False)
+
+
 def run_pipeline(
     settings: Settings = default_settings,
     profile: Profile | None = None,
@@ -193,7 +221,11 @@ def run_pipeline(
     engine = init_db(effective_settings.database_path)
 
     with Session(engine) as session:
-        run_row = ScrapeRunRow(started_at=datetime.now(UTC), status="RUNNING")
+        run_row = ScrapeRunRow(
+            started_at=datetime.now(UTC),
+            status="RUNNING",
+            config_snapshot_json=_build_run_config_snapshot(effective_settings, effective_profile, providers_filter),
+        )
         session.add(run_row)
         session.commit()
 

@@ -1,10 +1,13 @@
 """SQLite WAL engine creation, schema initialization, and idempotent legacy sanitization."""
 
 from pathlib import Path
+from threading import Lock
 
 from sqlalchemy import Engine, create_engine, event, text
 
 from app.db.orm import Base
+
+_INIT_DB_LOCK = Lock()
 
 
 def create_db_engine(db_path: Path) -> Engine:
@@ -22,39 +25,50 @@ def create_db_engine(db_path: Path) -> Engine:
     return engine
 
 
+def _ensure_column(conn, table: str, existing_cols: set[str], col_name: str, alter_sql: str) -> None:
+    if col_name not in existing_cols:
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {alter_sql}"))
+
+
+def _apply_additive_migrations(conn) -> None:
+    """Apply idempotent additive columns and indexes for legacy SQLite databases."""
+    run_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scrape_runs)"))}
+    _ensure_column(conn, "scrape_runs", run_cols, "logs_text", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "scrape_runs", run_cols, "config_snapshot_json", "TEXT NOT NULL DEFAULT '{}'")
+
+    qstat_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scrape_query_stats)"))}
+    _ensure_column(conn, "scrape_query_stats", qstat_cols, "provider", "VARCHAR(64) NOT NULL DEFAULT ''")
+    _ensure_column(conn, "scrape_query_stats", qstat_cols, "location", "VARCHAR(128) NOT NULL DEFAULT ''")
+    _ensure_column(conn, "scrape_query_stats", qstat_cols, "status", "VARCHAR(32) NOT NULL DEFAULT 'OK'")
+
+    job_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(jobs)"))}
+    if "scrape_run_id" not in job_cols:
+        conn.execute(text("ALTER TABLE jobs ADD COLUMN scrape_run_id INTEGER REFERENCES scrape_runs(id) ON DELETE SET NULL"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_scrape_run_id ON jobs (scrape_run_id)"))
+
+    app_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(applications)"))}
+    _ensure_column(conn, "applications", app_cols, "recruiter_linkedin_url", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "applications", app_cols, "recruiter_connected", "BOOLEAN NOT NULL DEFAULT 0")
+    _ensure_column(conn, "applications", app_cols, "outreach_dm_md", "TEXT NOT NULL DEFAULT ''")
+
+    tailor_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tailored_resumes)"))}
+    _ensure_column(conn, "tailored_resumes", tailor_cols, "template_id", "TEXT NOT NULL DEFAULT 'jakes'")
+
+
 def init_db(db_path: Path) -> Engine:
     """Initialize SQLite tables, additive columns, indexes, and legacy record cleanup."""
     engine = create_db_engine(db_path)
-    Base.metadata.create_all(engine)
-    with engine.begin() as conn:
-        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scrape_runs)"))}
-        if "logs_text" not in cols:
-            conn.execute(text("ALTER TABLE scrape_runs ADD COLUMN logs_text TEXT NOT NULL DEFAULT ''"))
-
-        job_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(jobs)"))}
-        if "scrape_run_id" not in job_cols:
-            conn.execute(text("ALTER TABLE jobs ADD COLUMN scrape_run_id INTEGER REFERENCES scrape_runs(id) ON DELETE SET NULL"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_scrape_run_id ON jobs (scrape_run_id)"))
-
-        app_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(applications)"))}
-        if "recruiter_linkedin_url" not in app_cols:
-            conn.execute(text("ALTER TABLE applications ADD COLUMN recruiter_linkedin_url TEXT NOT NULL DEFAULT ''"))
-        if "recruiter_connected" not in app_cols:
-            conn.execute(text("ALTER TABLE applications ADD COLUMN recruiter_connected BOOLEAN NOT NULL DEFAULT 0"))
-        if "outreach_dm_md" not in app_cols:
-            conn.execute(text("ALTER TABLE applications ADD COLUMN outreach_dm_md TEXT NOT NULL DEFAULT ''"))
-
-        tailor_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tailored_resumes)"))}
-        if "template_id" not in tailor_cols:
-            conn.execute(text("ALTER TABLE tailored_resumes ADD COLUMN template_id TEXT NOT NULL DEFAULT 'jakes'"))
-
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_external_id ON jobs (provider, external_id)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_canonical_key ON jobs (provider, canonical_key)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_last_seen_at ON jobs (last_seen_at)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_layer1_score ON job_evaluations (layer1_score)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_llm_score ON job_evaluations (llm_score)"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_scrape_query_stats_target_query ON scrape_query_stats (target, query_text)"))
-        _sanitize_legacy_job_records(conn)
+    with _INIT_DB_LOCK:
+        Base.metadata.create_all(engine)
+        with engine.begin() as conn:
+            _apply_additive_migrations(conn)
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_external_id ON jobs (provider, external_id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_provider_canonical_key ON jobs (provider, canonical_key)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_last_seen_at ON jobs (last_seen_at)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_layer1_score ON job_evaluations (layer1_score)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_job_evaluations_llm_score ON job_evaluations (llm_score)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_scrape_query_stats_target_query ON scrape_query_stats (target, query_text)"))
+            _sanitize_legacy_job_records(conn)
     return engine
 
 

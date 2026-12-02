@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import delete, desc, func, select, update
+from sqlalchemy import case, delete, desc, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.engine import init_db
@@ -21,6 +21,28 @@ class QueryStatAggregate:
     avg_found: float
     total_found: int
     run_count: int
+
+
+@dataclass(frozen=True)
+class RunProviderStat:
+    """Outcome breakdown for a single provider within a scrape run."""
+
+    provider: str
+    total_new: int
+    approved: int
+    llm_rejected: int
+    c1_skipped: int
+    pending: int
+
+
+@dataclass(frozen=True)
+class ScrapeRunDetails:
+    """Full run details including config snapshot, query telemetry, and provider breakdown."""
+
+    run: ScrapeRunRow
+    config_snapshot: dict
+    query_stats: list[ScrapeQueryStatRow]
+    provider_stats: list[RunProviderStat]
 
 
 ACTIVE_WORKFLOW_STATUSES = frozenset(
@@ -91,6 +113,23 @@ def get_scrape_run(session: Session, run_id: int) -> ScrapeRunRow | None:
     return session.get(ScrapeRunRow, run_id)
 
 
+def reconcile_orphaned_running_runs(db_path: Path) -> int:
+    """Mark any leftover RUNNING scrape runs as FAILED after a process restart/reload."""
+    engine = init_db(db_path)
+    with Session(engine) as session:
+        orphaned = list(session.scalars(select(ScrapeRunRow).where(ScrapeRunRow.status == "RUNNING")))
+        if not orphaned:
+            return 0
+        now = datetime.now(UTC)
+        for run_row in orphaned:
+            run_row.status = "FAILED"
+            run_row.finished_at = now
+            if not run_row.error_log:
+                run_row.error_log = "Run interrupted by server restart or reload."
+        session.commit()
+        return len(orphaned)
+
+
 def save_latest_scrape_run_logs(db_path: Path, logs_text: str) -> None:
     """Persist full log output onto the most recent ScrapeRunRow."""
     engine = init_db(db_path)
@@ -137,19 +176,22 @@ def fail_scrape_run(session: Session, run_row: ScrapeRunRow, error_log: str) -> 
 def save_scrape_query_stats(
     session: Session,
     scrape_run_id: int,
-    stats: dict[tuple[str, str], int],
+    stats: dict[tuple[str, str, str, str], tuple[int, str]],
     *,
     commit: bool = True,
 ) -> None:
-    """Persist per-query job counts for a completed scrape run."""
+    """Persist per-query job counts and status for a completed scrape run."""
     rows = [
         ScrapeQueryStatRow(
             scrape_run_id=scrape_run_id,
             target=target,
+            provider=provider.strip(),
             query_text=query_text.strip(),
+            location=location.strip(),
             jobs_found=max(0, int(jobs_found)),
+            status=(status or "OK").strip().upper(),
         )
-        for (target, query_text), jobs_found in stats.items()
+        for (target, provider, query_text, location), (jobs_found, status) in stats.items()
         if query_text.strip()
     ]
     if not rows:
@@ -161,18 +203,82 @@ def save_scrape_query_stats(
         session.flush()
 
 
+def get_scrape_run_details(session: Session, run_id: int) -> ScrapeRunDetails | None:
+    """Load run metadata, config snapshot, per-query stats, and provider outcomes for a single run."""
+    run_row = session.get(ScrapeRunRow, run_id)
+    if run_row is None:
+        return None
+
+    try:
+        parsed_snapshot = json.loads(run_row.config_snapshot_json or "{}")
+    except json.JSONDecodeError:
+        parsed_snapshot = {}
+    config_snapshot = parsed_snapshot if isinstance(parsed_snapshot, dict) else {}
+
+    query_stmt = (
+        select(ScrapeQueryStatRow)
+        .where(ScrapeQueryStatRow.scrape_run_id == run_id)
+        .order_by(ScrapeQueryStatRow.provider, ScrapeQueryStatRow.target, ScrapeQueryStatRow.id)
+    )
+    query_stats = list(session.scalars(query_stmt))
+
+    provider_stmt = (
+        select(
+            JobRow.provider,
+            func.count(JobRow.id),
+            func.sum(case((JobEvaluationRow.llm_status == "APPROVED", 1), else_=0)),
+            func.sum(case((JobEvaluationRow.llm_status == "REJECTED", 1), else_=0)),
+            func.sum(case((JobEvaluationRow.llm_status == "SKIPPED", 1), else_=0)),
+            func.sum(case((JobEvaluationRow.llm_status == "PENDING", 1), else_=0)),
+        )
+        .outerjoin(JobEvaluationRow, JobEvaluationRow.job_id == JobRow.id)
+        .where(JobRow.scrape_run_id == run_id)
+        .group_by(JobRow.provider)
+        .order_by(desc(func.count(JobRow.id)), JobRow.provider)
+    )
+    provider_stats = [
+        RunProviderStat(
+            provider=str(row[0]),
+            total_new=int(row[1] or 0),
+            approved=int(row[2] or 0),
+            llm_rejected=int(row[3] or 0),
+            c1_skipped=int(row[4] or 0),
+            pending=int(row[5] or 0),
+        )
+        for row in session.execute(provider_stmt)
+    ]
+
+    return ScrapeRunDetails(
+        run=run_row,
+        config_snapshot=config_snapshot,
+        query_stats=query_stats,
+        provider_stats=provider_stats,
+    )
+
+
 def get_query_stats_summary(session: Session) -> list[QueryStatAggregate]:
-    """Return overall average, total jobs found, and run count grouped by (target, query_text)."""
+    """Return overall average per run, total jobs found, and distinct run count grouped by (target, query_text)."""
+    run_totals = (
+        select(
+            ScrapeQueryStatRow.target.label("target"),
+            ScrapeQueryStatRow.query_text.label("query_text"),
+            ScrapeQueryStatRow.scrape_run_id.label("run_id"),
+            func.sum(ScrapeQueryStatRow.jobs_found).label("run_found"),
+        )
+        .where(ScrapeQueryStatRow.target.in_(("jobs", "ats", "inhire")))
+        .group_by(ScrapeQueryStatRow.target, ScrapeQueryStatRow.query_text, ScrapeQueryStatRow.scrape_run_id)
+        .subquery()
+    )
     stmt = (
         select(
-            ScrapeQueryStatRow.target,
-            ScrapeQueryStatRow.query_text,
-            func.avg(ScrapeQueryStatRow.jobs_found),
-            func.sum(ScrapeQueryStatRow.jobs_found),
-            func.count(ScrapeQueryStatRow.id),
+            run_totals.c.target,
+            run_totals.c.query_text,
+            func.avg(run_totals.c.run_found),
+            func.sum(run_totals.c.run_found),
+            func.count(run_totals.c.run_id),
         )
-        .group_by(ScrapeQueryStatRow.target, ScrapeQueryStatRow.query_text)
-        .order_by(ScrapeQueryStatRow.target, ScrapeQueryStatRow.query_text)
+        .group_by(run_totals.c.target, run_totals.c.query_text)
+        .order_by(run_totals.c.target, run_totals.c.query_text)
     )
     return [
         QueryStatAggregate(

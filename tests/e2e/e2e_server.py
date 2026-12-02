@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +23,11 @@ from app.db import (
     Base,
     JobEvaluationRow,
     JobRow,
+    ScrapeRunRow,
     compute_canonical_key,
     compute_url_hash,
     init_db,
+    save_scrape_query_stats,
 )
 from app.models.profile import (
     EducationEntry,
@@ -65,11 +68,25 @@ class SeedJobSpec(BaseModel):
     outreach_dm_md: str = ""
 
 
+class SeedRunSpec(BaseModel):
+    """Minimal scrape run specification for E2E telemetry seeding."""
+
+    providers: list[str] = Field(default_factory=lambda: ["LinkedIn", "Ashby"])
+    senioridade_filtro: str = "JUNIOR"
+    apenas_remoto: bool = True
+    query_text: str = "Python FastAPI"
+    query_provider: str = "LinkedIn"
+    query_location: str = "Remote"
+    jobs_found: int = 12
+    query_status: str = "TRUNCATED"
+
+
 class SeedRequest(BaseModel):
     """Payload to reset and seed E2E state in one atomic call."""
 
     jobs: list[SeedJobSpec] = Field(default_factory=list)
     blacklisted_companies: list[str] = Field(default_factory=list)
+    scrape_run: SeedRunSpec | None = None
 
 
 def _default_e2e_profile() -> MasterProfile:
@@ -148,6 +165,51 @@ def _reset_and_seed(payload: SeedRequest, llm_state: FakeLlmState) -> dict[str, 
 
     created_ids: list[int] = []
     with Session(engine) as session:
+        seeded_run_id: int | None = None
+        if payload.scrape_run is not None:
+            run_spec = payload.scrape_run
+            now = datetime.now(UTC)
+            run_row = ScrapeRunRow(
+                started_at=now,
+                finished_at=now,
+                status="COMPLETED",
+                providers_json=json.dumps(run_spec.providers),
+                total_fetched=len(payload.jobs),
+                total_new=len(payload.jobs),
+                total_approved=sum(1 for job in payload.jobs if job.llm_status == "APPROVED"),
+                total_rejected=sum(1 for job in payload.jobs if job.llm_status in ("REJECTED", "SKIPPED")),
+                config_snapshot_json=json.dumps(
+                    {
+                        "providers_selected": run_spec.providers,
+                        "use_proxy": True,
+                        "use_llm": True,
+                        "senioridade_filtro": run_spec.senioridade_filtro,
+                        "apenas_remoto": run_spec.apenas_remoto,
+                        "threshold_minimo_match": 60,
+                        "max_anos_experiencia": 2,
+                        "filtro_tempo": "ULTIMA_SEMANA",
+                        "localizacoes_linkedin": ["Brazil", "Remote"],
+                        "queries_jobs": [run_spec.query_text],
+                        "queries_ats": ["Python"],
+                        "termos_cargo_inhire": ["python"],
+                    }
+                ),
+            )
+            session.add(run_row)
+            session.flush()
+            seeded_run_id = run_row.id
+            save_scrape_query_stats(
+                session,
+                seeded_run_id,
+                {
+                    ("jobs", run_spec.query_provider, run_spec.query_text, run_spec.query_location): (
+                        run_spec.jobs_found,
+                        run_spec.query_status,
+                    )
+                },
+                commit=False,
+            )
+
         for index, spec in enumerate(payload.jobs):
             job_row = JobRow(
                 url_hash=compute_url_hash(spec.url),
@@ -161,6 +223,7 @@ def _reset_and_seed(payload: SeedRequest, llm_state: FakeLlmState) -> dict[str, 
                 seniority=spec.seniority,
                 url=spec.url,
                 description_md=spec.description_md,
+                scrape_run_id=seeded_run_id,
             )
             job_row.evaluation = JobEvaluationRow(
                 layer1_score=spec.layer1_score,

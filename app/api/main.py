@@ -1,6 +1,7 @@
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, Response
@@ -12,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
 from app.api.routers import config, jobs, outreach, profile, runs, tailor
-from app.core.config import PROJECT_ROOT
+from app.core.config import PROJECT_ROOT, settings as default_settings
 from app.core.logging import log_context, logger, request_id_var
+from app.db import reconcile_orphaned_running_runs
 
 WEB_DIST_DIR = PROJECT_ROOT / "web" / "dist"
 
@@ -70,11 +72,23 @@ def _register_observability(app: FastAPI) -> None:
         )
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    reconciled = reconcile_orphaned_running_runs(default_settings.database_path)
+    if reconciled:
+        logger.warning(
+            f"Marked {reconciled} orphaned RUNNING scrape run(s) as FAILED after startup.",
+            extra={"event": "reconcile_orphaned_runs", "count": reconciled},
+        )
+    yield
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Job Search Command Center",
         version="0.2.0",
         description="Local-first API for job triage, tracking, dynamic config, and AI resume tailoring.",
+        lifespan=_lifespan,
     )
 
     _register_observability(app)

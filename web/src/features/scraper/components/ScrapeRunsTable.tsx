@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals-react';
-import { FileSearch, MoreHorizontal, Trash2 } from 'lucide-react';
+import { FileSearch, MoreHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -10,14 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { RUN_STATUS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import type { RunsOverviewResponse } from '@/types';
@@ -35,6 +28,8 @@ interface ScrapeRunsTableProps {
   onSelectRun: (runId: number) => void;
   /** Callback fired to open the run-scoped Rejection Audit Log dialog. */
   onViewAuditLog: (runId: number) => void;
+  /** Callback fired to open the run-scoped Parameters & Queries dialog. */
+  onViewRunDetails: (runId: number) => void;
   /** Callback fired after confirming deletion of a scrape run. */
   onDeleteRun: (runId: number) => void;
 }
@@ -58,6 +53,7 @@ export function ScrapeRunsTable({
   isDeletingRun,
   onSelectRun,
   onViewAuditLog,
+  onViewRunDetails,
   onDeleteRun,
 }: ScrapeRunsTableProps) {
   const pendingDeleteRunId = useSignal<number | null>(null);
@@ -93,87 +89,79 @@ export function ScrapeRunsTable({
               </TableRow>
             ) : (
               runs.map(run => {
-              const isSelected = selectedRunId === run.id;
-              const isRunningRow = run.status === RUN_STATUS.RUNNING;
-              return (
-                <TableRow
-                  key={run.id}
-                  onClick={() => onSelectRun(run.id)}
-                  className={cn(
-                    'cursor-pointer',
-                    isSelected && 'bg-emerald-50/70 hover:bg-emerald-50'
-                  )}
-                >
-                  <TableCell className="px-4 py-2.5 font-mono text-zinc-500">#{run.id}</TableCell>
-                  <TableCell className="px-4 py-2.5">
-                    <Badge
-                      variant={
-                        run.status === RUN_STATUS.COMPLETED
-                          ? 'mint'
-                          : run.status === RUN_STATUS.FAILED
-                            ? 'danger'
-                            : 'amber'
-                      }
-                    >
-                      {run.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 text-zinc-600">
-                    {run.providers.join(', ') || '—'}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono">{run.total_fetched}</TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono">{run.total_new}</TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono text-emerald-700">
-                    {run.total_approved}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono text-zinc-500">
-                    {run.total_rejected}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono text-[11px] text-zinc-500">
-                    {new Date(run.started_at).toLocaleString()}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 font-mono text-[11px] text-zinc-500">
-                    {formatRunDuration(run.started_at, run.finished_at)}
-                  </TableCell>
-                  <TableCell
-                    className="px-3 py-2 text-right"
-                    onClick={event => event.stopPropagation()}
+                const isSelected = selectedRunId === run.id;
+                const isRunningRow = run.status === RUN_STATUS.RUNNING;
+                return (
+                  <TableRow
+                    key={run.id}
+                    onClick={() => onSelectRun(run.id)}
+                    className={cn('cursor-pointer', isSelected && 'bg-emerald-50/70 hover:bg-emerald-50')}
                   >
-                    <div className="inline-flex items-center gap-1">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={`Actions for run #${run.id}`}
-                            onClick={event => event.stopPropagation()}
-                          >
-                            <MoreHorizontal className="h-4 w-4 text-zinc-500" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => onViewAuditLog(run.id)}>
-                            <FileSearch />
-                            View Rejections Log
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            disabled={isRunningRow || isDeletingRun}
-                            onSelect={() => {
-                              pendingDeleteRunId.value = run.id;
-                            }}
-                          >
-                            <Trash2 />
-                            Delete Run
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })
+                    <TableCell className="px-4 py-2.5 font-mono text-zinc-500">#{run.id}</TableCell>
+                    <TableCell className="px-4 py-2.5">
+                      <Badge
+                        variant={
+                          run.status === RUN_STATUS.COMPLETED
+                            ? 'mint'
+                            : run.status === RUN_STATUS.FAILED
+                              ? 'danger'
+                              : 'amber'
+                        }
+                      >
+                        {run.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5 text-zinc-600">{run.providers.join(', ') || '—'}</TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono">{run.total_fetched}</TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono">{run.total_new}</TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono text-emerald-700">{run.total_approved}</TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono text-zinc-500">{run.total_rejected}</TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono text-[11px] text-zinc-500">
+                      {new Date(run.started_at).toLocaleString()}
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5 font-mono text-[11px] text-zinc-500">
+                      {formatRunDuration(run.started_at, run.finished_at)}
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-right" onClick={event => event.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Actions for run #${run.id}`}
+                              onClick={event => event.stopPropagation()}
+                            >
+                              <MoreHorizontal className="h-4 w-4 text-zinc-500" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => onViewRunDetails(run.id)}>
+                              <SlidersHorizontal />
+                              View Parameters &amp; Queries
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onViewAuditLog(run.id)}>
+                              <FileSearch />
+                              View Rejections Log
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              disabled={isRunningRow || isDeletingRun}
+                              onSelect={() => {
+                                pendingDeleteRunId.value = run.id;
+                              }}
+                            >
+                              <Trash2 />
+                              Delete Run
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
