@@ -63,7 +63,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <pre className="mb-5 max-h-28 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-700">
             {this.state.errorMessage}
           </pre>
-          <Button type="button" onClick={this.handleReset} className="w-full bg-emerald-600 text-white hover:bg-emerald-700">
+          <Button
+            type="button"
+            onClick={this.handleReset}
+            className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+          >
             <RotateCcw className="mr-2 h-4 w-4" />
             Reload Dashboard
           </Button>

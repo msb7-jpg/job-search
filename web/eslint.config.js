@@ -6,6 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tsdoc from 'eslint-plugin-tsdoc';
 import tseslint from 'typescript-eslint';
 import noUntypedStringComparison from '../packages/eslint-plugin-no-untyped-string-comparison/src/index.ts';
+import componentExports from '../packages/eslint-plugin-component-exports/src/index.ts';
 
 const ignoresConfig = {
   ignores: ['dist', 'src/api/openapi.d.ts'],
@@ -34,6 +35,7 @@ const baseConfig = {
   },
   settings: {
     'boundaries/elements': [
+      { type: 'services', pattern: 'src/services/*' },
       { type: 'api', pattern: 'src/api/*' },
       { type: 'state', pattern: 'src/state/*' },
       { type: 'lib', pattern: 'src/lib/*' },
@@ -43,8 +45,6 @@ const baseConfig = {
   },
   rules: {
     ...reactHooks.configs.recommended.rules,
-    'quotes': ['error', 'single', { avoidEscape: true }],
-    'arrow-parens': ['error', 'as-needed'],
     '@typescript-eslint/no-explicit-any': 'error',
     'id-length': ['error', { min: 2 }],
     'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
@@ -79,6 +79,14 @@ const baseConfig = {
             name: '@preact/signals-react/runtime',
             message: 'useSignals() is unnecessary with @preact/signals-react-transform.',
           },
+          {
+            name: '@/services/client',
+            message: 'Use a domain service function in src/services/ instead of calling apiFetch/buildApiUrl directly.',
+          },
+          {
+            name: '@/services/sse',
+            message: 'Use a domain service function in src/services/ instead of calling readSseStream directly.',
+          },
         ],
       },
     ],
@@ -90,20 +98,25 @@ const baseConfig = {
         allowEmptyString: true,
       },
     ],
-    'boundaries/element-types': [
+    'boundaries/dependencies': [
       'error',
       {
         default: 'allow',
-        rules: [
+        policies: [
           {
-            from: ['components'],
-            disallow: ['features'],
+            from: { element: { type: 'components' } },
+            disallow: { to: { element: { type: 'features' } } },
             message: 'Shared components must not import feature modules.',
           },
           {
-            from: ['api', 'state', 'lib'],
-            disallow: ['components', 'features'],
-            message: 'API/state/lib layers must not import UI components or features.',
+            from: { element: { type: ['services', 'api', 'state', 'lib'] } },
+            disallow: { to: { element: { type: ['components', 'features'] } } },
+            message: 'Services/API/state/lib layers must not import UI components or features.',
+          },
+          {
+            from: { element: { type: 'services' } },
+            disallow: { to: { element: { type: 'state' } } },
+            message: 'Services must remain pure transport functions and not import UI state.',
           },
         ],
       },
@@ -135,6 +148,14 @@ const hooksConfig = {
             name: '@preact/signals-react/runtime',
             message: 'useSignals() is unnecessary with @preact/signals-react-transform.',
           },
+          {
+            name: '@/services/client',
+            message: 'Use a domain service function in src/services/ instead of calling apiFetch/buildApiUrl directly.',
+          },
+          {
+            name: '@/services/sse',
+            message: 'Use a domain service function in src/services/ instead of calling readSseStream directly.',
+          },
         ],
       },
     ],
@@ -152,6 +173,39 @@ const uiComponentsOverridesConfig = {
   },
 };
 
+const componentExportsConfig = {
+  files: [
+    'src/components/*.tsx',
+    'src/features/**/components/*.tsx',
+    'src/features/**/*Page.tsx',
+    'src/features/**/ReviewStudioModal.tsx',
+    'src/App.tsx',
+  ],
+  plugins: {
+    'component-exports': componentExports,
+  },
+  rules: {
+    'component-exports/only-component-and-props': 'error',
+  },
+};
+
+const servicesConfig = {
+  files: ['src/services/**/*.ts'],
+  rules: {
+    'no-restricted-imports': 'off',
+  },
+};
+
+const nonUiDocsConfig = {
+  files: ['src/services/**/*.ts', 'src/api/**/*.ts', 'src/state/**/*.ts', 'src/lib/**/*.ts', 'src/**/hooks/*.ts'],
+  rules: {
+    'jsdoc/require-param': 'error',
+    'jsdoc/require-param-description': 'error',
+    'jsdoc/require-returns': 'error',
+    'jsdoc/require-returns-description': 'error',
+  },
+};
+
 export default defineConfig([
   ignoresConfig,
   js.configs.recommended,
@@ -160,5 +214,8 @@ export default defineConfig([
   disabledRulesConfig,
   pagesAndModalsConfig,
   hooksConfig,
+  servicesConfig,
+  nonUiDocsConfig,
+  componentExportsConfig,
   uiComponentsOverridesConfig,
 ]);

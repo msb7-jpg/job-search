@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
+    "format": "biome format --write src",
+    "format:check": "biome format src",
     "lint": "eslint src",
     "analyze": "fallow --only dead-code,dupes,health",
     "preview": "vite preview"
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.9",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@preact/signals-react-transform": "^0.8.3",

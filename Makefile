@@ -53,6 +53,7 @@ check: ## Executa todos os gates mecânicos (ruff, hygiene AST, pyright, import-
 	uv run lint-imports
 	uv run pytest -q
 	bun run --cwd web typecheck
+	bun run --cwd web format:check
 	bun run --cwd web lint
 	bun run --cwd web analyze
 

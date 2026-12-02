@@ -14,14 +14,7 @@ import {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 /** Props for the generic TanStack Table v8 wrapper. */
 interface DataTableProps<TData, TValue> {
@@ -53,9 +46,7 @@ export function DataTable<TData, TValue>({
   const debouncedSearch = useDebounce(searchInput.value, 250);
   const effectiveColumnFilters = useComputed<ColumnFiltersState>(() => {
     const base = columnFilters.value.filter(filter => filter.id !== searchColumn);
-    return searchColumn && debouncedSearch
-      ? [...base, { id: searchColumn, value: debouncedSearch }]
-      : base;
+    return searchColumn && debouncedSearch ? [...base, { id: searchColumn, value: debouncedSearch }] : base;
   });
 
   const table = useReactTable({
@@ -69,8 +60,7 @@ export function DataTable<TData, TValue>({
       sorting.value = typeof updater === 'function' ? updater(sorting.value) : updater;
     },
     onColumnFiltersChange: updater => {
-      columnFilters.value =
-        typeof updater === 'function' ? updater(columnFilters.value) : updater;
+      columnFilters.value = typeof updater === 'function' ? updater(columnFilters.value) : updater;
     },
     initialState: { pagination: { pageSize } },
     state: { sorting: sorting.value, columnFilters: effectiveColumnFilters.value },
@@ -88,9 +78,7 @@ export function DataTable<TData, TValue>({
             }}
             className="max-w-xs"
           />
-          <span className="font-mono text-[11px] text-zinc-500">
-            {table.getFilteredRowModel().rows.length} rows
-          </span>
+          <span className="font-mono text-[11px] text-zinc-500">{table.getFilteredRowModel().rows.length} rows</span>
         </div>
       )}
 
@@ -101,9 +89,7 @@ export function DataTable<TData, TValue>({
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map(header => (
                   <TableHead key={header.id} className="text-[11px] font-medium text-zinc-500">
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
               </TableRow>
@@ -145,12 +131,7 @@ export function DataTable<TData, TValue>({
             <ChevronLeft className="h-3.5 w-3.5" />
             Prev
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-          >
+          <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
             Next
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
