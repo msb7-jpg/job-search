@@ -1,3 +1,6 @@
+import type { paths } from '@/api/openapi';
+import { type ApiFetchOptions, type MethodsFor, prepareRequest } from '@/services/client';
+
 const SSE_EVENT = {
   STAGE: 'stage',
   ERROR: 'error',
@@ -26,6 +29,9 @@ export interface SseStreamHandlers {
 
 /**
  * Parses a single raw SSE frame block into its event name and JSON payload.
+ *
+ * @param block - Raw SSE frame text delimited by blank lines.
+ * @returns Parsed event name and concatenated data payload, or `null` when empty.
  */
 function parseSseFrame(block: string): { eventName: string; dataText: string } | null {
   let eventName = 'message';
@@ -45,6 +51,9 @@ function parseSseFrame(block: string): { eventName: string; dataText: string } |
 
 /**
  * Extracts a human-readable error message from a non-2xx HTTP response.
+ *
+ * @param response - Non-OK Fetch `Response` object.
+ * @returns Extracted error detail string.
  */
 async function extractHttpError(response: Response): Promise<string> {
   const rawText = await response.text().catch(() => '');
@@ -59,11 +68,12 @@ async function extractHttpError(response: Response): Promise<string> {
 
 /**
  * Dispatches one raw SSE frame block to `onStage` or returns a `complete` payload.
+ *
+ * @param block - Raw SSE frame text.
+ * @param onStage - Callback invoked for `stage` progress events.
+ * @returns Parsed `complete` payload when a terminal event arrives, otherwise `undefined`.
  */
-function dispatchSseBlock<T>(
-  block: string,
-  onStage: (event: SseStageEvent) => void
-): T | undefined {
+function dispatchSseBlock<T>(block: string, onStage: (event: SseStageEvent) => void): T | undefined {
   const frame = parseSseFrame(block);
   if (!frame) return undefined;
   const parsed = JSON.parse(frame.dataText) as Record<string, unknown>;
@@ -85,13 +95,19 @@ function dispatchSseBlock<T>(
 }
 
 /**
- * Sends a `fetch` request to a POST SSE endpoint and streams `stage`, `complete`, and `error` events.
+ * Sends an OpenAPI-typed request to a POST SSE endpoint and streams `stage`, `complete`, and `error` events.
+ *
+ * @param path - OpenAPI streaming endpoint path template.
+ * @param options - Typed method, path/query params, and JSON or `FormData` body.
+ * @param handlers - Stream event callbacks.
+ * @returns Final `complete` event payload typed as `T`.
  */
-export async function readSseStream<T>(
-  url: string,
-  init: RequestInit,
-  handlers: SseStreamHandlers
+export async function readSseStream<T, Path extends keyof paths, Method extends MethodsFor<Path>>(
+  path: Path,
+  options: ApiFetchOptions<Path, Method>,
+  handlers: SseStreamHandlers,
 ): Promise<T> {
+  const { url, init } = prepareRequest(path, options);
   const response = await fetch(url, init);
   if (!response.ok) {
     throw new Error(await extractHttpError(response));
