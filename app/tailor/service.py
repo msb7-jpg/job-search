@@ -141,7 +141,7 @@ def generate_tailored_diff(
             on_progress(stage, status, message)
 
     _emit("reading_profile", "active", "Loading MasterProfile experiences & skills")
-    has_profile_content = bool(profile.experiences or profile.academic_experiences or profile.default_summary)
+    has_profile_content = bool(profile.experiences or profile.academic_experiences or profile.projects or profile.default_summary)
     if not has_profile_content:
         raise TailorGenerationError.empty_profile()
     total_bullets = len(profile.all_experience_bullets())
@@ -167,6 +167,16 @@ def generate_tailored_diff(
             "bullets": [{"id": bullet.id, "text": bullet.text, "tags": bullet.tags} for bullet in academic.bullets],
         }
         for academic in profile.academic_experiences
+    ]
+    project_catalog = [
+        {
+            "name": project.name,
+            "role": project.role,
+            "tech_stack": project.tech_stack,
+            "url": project.url,
+            "bullets": [{"id": bullet.id, "text": bullet.text, "tags": bullet.tags} for bullet in project.bullets],
+        }
+        for project in profile.projects
     ]
     skill_catalog = [{"category": group.category, "skills": group.skills} for group in profile.skill_groups]
 
@@ -196,12 +206,12 @@ def generate_tailored_diff(
         "}\n\n"
         "STRICT ANTI-HALLUCINATION, VERBATIM-DEFAULT & GLOBAL DEDUPLICATION RULES:\n"
         "1. NEVER invent companies, dates, degrees, or numeric metrics.\n"
-        "2. Put ALL chosen bullet IDs in `selected_bullet_ids` using ONLY exact IDs from the professional or academic catalogs (target a crisp 1-2 page ATS resume).\n"
+        "2. Put ALL chosen bullet IDs in `selected_bullet_ids` using ONLY exact IDs from the professional, academic, or project catalogs (target a crisp 1-2 page ATS resume).\n"
         "3. VERBATIM BY DEFAULT: leave `bullet_rewrites` EMPTY `{}` for bullets that already fit well in the target language. NEVER paraphrase for style or swap synonyms (e.g. do NOT replace 'alta disponibilidade' with 'estabilidade' or 'fluxos' with 'rotinas').\n"
         "4. HOLISTIC RESUME-WIDE DEDUPLICATION: Before adding ANY entry to `bullet_rewrites` for a JD `target_term`, verify that `target_term` is NOT already present in `tailored_summary`, `selected_skill_groups`, or ANY other bullet in `selected_bullet_ids`. If it is already covered anywhere else in the selected resume, DO NOT rewrite another bullet to repeat it.\n"
         "5. NO FACT AMPUTATION: NEVER delete real technologies, tools, infrastructure specifics, or metrics from an original bullet just because they are absent from the JD.\n"
         "6. Only add an entry to `bullet_rewrites` for: (a) cross-language translation (PT <-> EN), or (b) naturally surfacing an exact JD `target_term` that the candidate genuinely performed in that bullet and that is missing elsewhere in the selected resume, always filling `reason` and `target_term`.\n"
-        "7. Include relevant academic experiences and monitorias bullet IDs in `selected_bullet_ids` when they reinforce qualifications for the role.\n"
+        "7. Include relevant academic experiences, monitorias, and project bullet IDs in `selected_bullet_ids` when they reinforce qualifications for the role.\n"
         "8. In `selected_skill_groups`, ONLY include skills the candidate actually has, reordered to prioritize JD matches.\n"
         "9. Put missing technical skills/tools in BOTH `jd_rubric.skill_alignments` (with `met: false`, `matched_by: []`) and `missing_keywords_honest_note`; keep degrees, education, and seniority ONLY in `jd_rubric.qualifications`."
     )
@@ -210,6 +220,7 @@ def generate_tailored_diff(
         f"Default Summary: {profile.default_summary}\n"
         f"Experiences Catalog: {bullet_catalog}\n"
         f"Academic Experiences & Monitorias Catalog: {academic_catalog}\n"
+        f"Projects Catalog: {project_catalog}\n"
         f"Skills Catalog: {skill_catalog}\n"
         f"Education: {[edu.model_dump(mode='json') for edu in profile.education]}\n"
         f"Languages: {[lang_item.model_dump(mode='json') for lang_item in profile.languages]}"

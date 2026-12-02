@@ -1,3 +1,4 @@
+import io
 import json
 import tempfile
 import unittest
@@ -5,6 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from pypdf import PdfWriter
+from pypdf.annotations import Link
 
 from app.models.profile import (
     EducationEntry,
@@ -13,10 +15,11 @@ from app.models.profile import (
     LanguageEntry,
     MasterProfile,
     ProfileIdentity,
+    ProjectEntry,
     SkillGroup,
 )
 from app.tailor.models import BulletRewrite, TailoredDiff
-from app.tailor.parser import parse_resume_with_llm
+from app.tailor.parser import extract_text_from_upload, parse_resume_with_llm
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.service import verify_tailored_diff
 
@@ -167,6 +170,61 @@ class TestTailorStudioV2(unittest.TestCase):
         bullet_ids = [bullet.id for bullet in academic.bullets]
         self.assertEqual(len(set(bullet_ids)), 2)
         self.assertIn("Monitoria", parsed.profile.to_llm_summary_text())
+
+    def test_parse_resume_extracts_projects_and_pdf_annot_links(self) -> None:
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.add_annotation(
+            page_number=0,
+            annotation=Link(rect=(50, 700, 200, 720), url="https://github.com/ada/compiler-viz"),
+        )
+        pdf_buf = io.BytesIO()
+        writer.write(pdf_buf)
+        extracted = extract_text_from_upload("resume.pdf", pdf_buf.getvalue())
+        self.assertIn("[Extracted Links]", extracted)
+        self.assertIn("https://github.com/ada/compiler-viz", extracted)
+
+        project_profile = MasterProfile(
+            projects=[
+                ProjectEntry(
+                    id="proj_compiler_viz",
+                    name="Compiler Viz",
+                    tech_stack=["Python", "React"],
+                    url="https://github.com/ada/compiler-viz",
+                    bullets=[ExperienceBullet(id="proj_compiler_viz_1", text="Built AST visualizer.")],
+                )
+            ]
+        )
+        self.assertIn("proj_compiler_viz_1", project_profile.all_experience_bullets())
+        self.assertIn("[Projeto] Compiler Viz", project_profile.to_llm_summary_text())
+
+        mock_payload = {
+            "profile": {
+                "version": "v1",
+                "identity": {"full_name": "Ada Lovelace"},
+                "projects": [
+                    {
+                        "id": "",
+                        "name": "Compiler Viz",
+                        "tech_stack": ["Python", "React"],
+                        "url": "https://github.com/ada/compiler-viz",
+                        "bullets": [{"id": "", "text": "Built interactive AST visualizer."}],
+                    }
+                ],
+            }
+        }
+        mock_response = MagicMock()
+        mock_response.json.return_value = {"choices": [{"message": {"content": json.dumps(mock_payload)}}]}
+        mock_response.raise_for_status.return_value = None
+
+        with patch("app.llm.client.requests.post", return_value=mock_response):
+            parsed = parse_resume_with_llm("Ada Lovelace — Projects: Compiler Viz")
+
+        self.assertEqual(len(parsed.profile.projects), 1)
+        project = parsed.profile.projects[0]
+        self.assertTrue(project.id.startswith("proj_"))
+        self.assertEqual(len(project.bullets), 1)
+        self.assertTrue(project.bullets[0].id.startswith("proj_"))
 
     def test_two_page_guardrail_allows_two_pages_and_warns_above_two(self) -> None:
         diff = TailoredDiff(

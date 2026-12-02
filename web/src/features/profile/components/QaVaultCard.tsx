@@ -1,10 +1,10 @@
-import { useSignal } from '@preact/signals-react';
-import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { KEY_NAME, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
+import { useSignal } from '@preact/signals-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 /** Props for the Q&A Fact Vault key-value editor card. */
 interface QaVaultCardProps {
@@ -24,7 +24,7 @@ export function QaVaultCard({ qaVault, onChange }: QaVaultCardProps) {
     const cleanKey = newKey.value.trim();
     if (!cleanKey) return;
     if (Object.prototype.hasOwnProperty.call(qaVault, cleanKey)) {
-      showToast(`Field "${cleanKey}" already exists`, TOAST_VARIANT.ERROR);
+      showToast({ message: `Field "${cleanKey}" already exists`, variant: TOAST_VARIANT.ERROR });
       return;
     }
     onChange({ ...qaVault, [cleanKey]: '' });
@@ -55,13 +55,7 @@ export function QaVaultCard({ qaVault, onChange }: QaVaultCardProps) {
           placeholder="New key (e.g. notice_period)..."
           className="h-8 text-xs"
         />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!newKey.value.trim()}
-          onClick={handleAddField}
-        >
+        <Button type="button" variant="outline" size="sm" disabled={!newKey.value.trim()} onClick={handleAddField}>
           <Plus className="h-3.5 w-3.5" />
           Add Field
         </Button>
@@ -70,10 +64,7 @@ export function QaVaultCard({ qaVault, onChange }: QaVaultCardProps) {
       <div className="space-y-2">
         {Object.entries(qaVault).map(([fieldKey, fieldValue]) => (
           <div key={fieldKey} className="grid grid-cols-12 items-center gap-2">
-            <label
-              htmlFor={`qa-${fieldKey}`}
-              className="col-span-4 truncate font-mono text-[11px] text-zinc-500"
-            >
+            <label htmlFor={`qa-${fieldKey}`} className="col-span-4 truncate font-mono text-[11px] text-zinc-500">
               {fieldKey}
             </label>
             <Input

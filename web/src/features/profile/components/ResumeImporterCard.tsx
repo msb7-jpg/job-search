@@ -1,14 +1,5 @@
 import { useSignal } from '@preact/signals-react';
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Circle,
-  FileUp,
-  Loader2,
-  Sparkles,
-  Wand2,
-} from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Circle, FileUp, Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -51,9 +42,7 @@ function ParseProgressPanel({ parseSteps }: { parseSteps: ParseProgressStep[] })
               {step.label}
             </span>
           </div>
-          {step.message && (
-            <span className="truncate font-mono text-[11px] text-zinc-500">{step.message}</span>
-          )}
+          {step.message && <span className="truncate font-mono text-[11px] text-zinc-500">{step.message}</span>}
         </div>
       ))}
     </div>
@@ -114,11 +103,7 @@ function ResumeInputArea({
           disabled={isParsing || (!selectedFile && !rawResumeText.trim())}
           onClick={onParse}
         >
-          {isParsing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5" />
-          )}
+          {isParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
           {isParsing ? 'Parsing via SSE...' : 'Parse Resume with LLM'}
         </Button>
       </div>
@@ -148,7 +133,9 @@ export function ResumeImporterCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => { isExpanded.value = !isExpanded.value; }}
+          onClick={() => {
+            isExpanded.value = !isExpanded.value;
+          }}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-950 cursor-pointer"
         >
           <Wand2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -162,7 +149,13 @@ export function ResumeImporterCard({
               {parsedPreview.suggested_queries_jobs.length + parsedPreview.suggested_queries_ats.length} queries ·{' '}
               {Object.keys(parsedPreview.suggested_skills_map).length} skills
             </Badge>
-            <Button variant="outline" size="sm" onClick={() => { showSyncPreview.value = true; }}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                showSyncPreview.value = true;
+              }}
+            >
               <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
               Sync Suggested Queries & Skills to Scraper
             </Button>
@@ -190,7 +183,9 @@ export function ResumeImporterCard({
       )}
       <SyncSuggestionsDialog
         preview={showSyncPreview.value ? parsedPreview : null}
-        onClose={() => { showSyncPreview.value = false; }}
+        onClose={() => {
+          showSyncPreview.value = false;
+        }}
         onConfirmSync={onSyncSuggestions}
       />
     </Card>

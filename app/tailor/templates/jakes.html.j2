@@ -202,6 +202,41 @@
   </section>
   {% endif %}
 
+  {% if projects %}
+  <section>
+    <h2>{{ labels.projects }}</h2>
+    {% for project in projects %}
+    <div class="entry">
+      <div class="entry-row">
+        <span class="entry-primary">
+          {{ project.name }}{% if project.tech_stack %} <span class="entry-secondary">| {{ project.tech_stack }}</span>{% endif %}
+        </span>
+        {% if project.start_date or project.end_date %}
+        <span class="entry-date">{{ project.start_date }}{% if project.end_date %} – {{ project.end_date }}{% endif %}</span>
+        {% elif project.url_href %}
+        <span class="entry-date"><a href="{{ project.url_href }}" style="color:#000;text-decoration:underline;">{{ project.url_label }}</a></span>
+        {% endif %}
+      </div>
+      {% if project.role or ((project.start_date or project.end_date) and project.url_href) %}
+      <div class="entry-row">
+        <span class="entry-secondary">{{ project.role }}</span>
+        {% if (project.start_date or project.end_date) and project.url_href %}
+        <span class="entry-location"><a href="{{ project.url_href }}" style="color:#000;text-decoration:underline;">{{ project.url_label }}</a></span>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if project.bullets %}
+      <ul>
+        {% for bullet_text in project.bullets %}
+        <li>{{ bullet_text }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
   {% if profile.education %}
   <section>
     <h2>{{ labels.education }}</h2>

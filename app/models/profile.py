@@ -39,6 +39,17 @@ class ExperienceEntry(BaseModel):
     bullets: list[ExperienceBullet] = Field(default_factory=list, max_length=15)
 
 
+class ProjectEntry(BaseModel):
+    id: str = Field(max_length=80)
+    name: str = Field(max_length=160)
+    role: str = Field(default="", max_length=160)
+    tech_stack: list[str] = Field(default_factory=list, max_length=20)
+    url: str = Field(default="", max_length=300)
+    start_date: str = Field(default="", max_length=40)
+    end_date: str = Field(default="", max_length=40)
+    bullets: list[ExperienceBullet] = Field(default_factory=list, max_length=10)
+
+
 class EducationEntry(BaseModel):
     institution: str = Field(max_length=160)
     degree: str = Field(max_length=160)
@@ -66,6 +77,7 @@ class MasterProfile(BaseModel):
     default_summary: str = Field(default="", max_length=2000)
     experiences: list[ExperienceEntry] = Field(default_factory=list, max_length=15)
     academic_experiences: list[ExperienceEntry] = Field(default_factory=list, max_length=10)
+    projects: list[ProjectEntry] = Field(default_factory=list, max_length=15)
     education: list[EducationEntry] = Field(default_factory=list, max_length=8)
     skill_groups: list[SkillGroup] = Field(default_factory=list, max_length=15)
     languages: list[LanguageEntry] = Field(default_factory=list, max_length=10)
@@ -81,10 +93,10 @@ class MasterProfile(BaseModel):
     )
 
     def all_experience_bullets(self) -> dict[str, str]:
-        """Return {bullet_id: text} across professional and academic experiences."""
+        """Return {bullet_id: text} across professional, academic, and project entries."""
         bullets: dict[str, str] = {}
-        for exp in (*self.experiences, *self.academic_experiences):
-            for bullet in exp.bullets:
+        for entry in (*self.experiences, *self.academic_experiences, *self.projects):
+            for bullet in entry.bullets:
                 bullets[bullet.id] = bullet.text
         return bullets
 
@@ -101,6 +113,10 @@ class MasterProfile(BaseModel):
         for academic in self.academic_experiences:
             bullets_txt = "; ".join(bullet.text for bullet in academic.bullets[:3])
             parts.append(f"- [Acadêmico] {academic.role} @ {academic.company} ({academic.start_date} - {academic.end_date}): {bullets_txt}")
+        for project in self.projects:
+            bullets_txt = "; ".join(bullet.text for bullet in project.bullets[:3])
+            stack_txt = f" ({', '.join(project.tech_stack)})" if project.tech_stack else ""
+            parts.append(f"- [Projeto] {project.name}{stack_txt}: {bullets_txt}")
         if self.skill_groups:
             skills_txt = " | ".join(f"{group.category}: {', '.join(group.skills)}" for group in self.skill_groups)
             parts.append(f"Stack: {skills_txt}")

@@ -10,10 +10,14 @@ test.describe('Profile Studio -> Parse Resume -> Sync to Settings', () => {
 
     await page.goto('/?tab=profile');
 
-    // When: paste resume text and click Parse Resume with LLM
-    await page
-      .getByPlaceholder('Or paste raw resume Markdown / text here...')
-      .fill('Ana Silva - Junior Software Engineer. Python, FastAPI, React, PostgreSQL. UFPE Computer Science.');
+    // When: expand importer if collapsed, paste resume text, and click Parse Resume with LLM
+    const rawResumeInput = page.getByPlaceholder('Or paste raw resume Markdown / text here...');
+    if (!(await rawResumeInput.isVisible())) {
+      await page.getByRole('button', { name: /Import & Parse Resume with AI/i }).click();
+    }
+    await rawResumeInput.fill(
+      'Ana Silva - Junior Software Engineer. Python, FastAPI, React, PostgreSQL. UFPE Computer Science.'
+    );
 
     const parseRes = page.waitForResponse(
       res =>
@@ -22,15 +26,21 @@ test.describe('Profile Studio -> Parse Resume -> Sync to Settings', () => {
         res.status() === 200
     );
     await page.getByRole('button', { name: /Parse Resume with LLM/i }).click();
+    const confirmParseBtn = page.getByRole('button', { name: /Parse & Replace/i });
+    if (await confirmParseBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await confirmParseBtn.click();
+    }
     await parseRes;
 
     const llmLog = await getRecordedLlmRequests(request);
     expect(llmLog.count).toBe(1);
 
-    // Then: parsed profile populates and Sync button appears
+    // Then: parsed profile populates (including academic experiences & projects) and Sync button appears
     const syncButton = page.getByRole('button', { name: /Sync Suggested Queries & Skills to Scraper/i });
     await expect(syncButton).toBeVisible();
     await expect(page.locator('input[value="Ana Silva E2E"]')).toBeVisible();
+    await expect(page.locator('input[value="Teaching Assistant"]')).toBeVisible();
+    await expect(page.locator('input[value="Job Tracker CLI"]')).toBeVisible();
 
     // When: sync suggested queries & skills to scraper config
     const syncConfigRes = page.waitForResponse(
@@ -40,6 +50,7 @@ test.describe('Profile Studio -> Parse Resume -> Sync to Settings', () => {
         res.status() === 200
     );
     await syncButton.click();
+    await page.getByRole('button', { name: /Confirm & Sync to Settings/i }).click();
     await syncConfigRes;
 
     // When: save Master Profile
@@ -61,5 +72,6 @@ test.describe('Profile Studio -> Parse Resume -> Sync to Settings', () => {
     await page.getByRole('button', { name: /^Profile$/i }).click();
     await page.reload();
     await expect(page.locator('input[value="Ana Silva E2E"]')).toBeVisible();
+    await expect(page.locator('input[value="Job Tracker CLI"]')).toBeVisible();
   });
 });

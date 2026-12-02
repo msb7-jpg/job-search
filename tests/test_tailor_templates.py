@@ -21,6 +21,7 @@ from app.models.profile import (
     LanguageEntry,
     MasterProfile,
     ProfileIdentity,
+    ProjectEntry,
     SkillGroup,
 )
 from app.tailor.models import TailoredDiff
@@ -82,6 +83,14 @@ class TestResumeTemplatesAndSettings(unittest.TestCase):
                     end_date="2024",
                     bullets=[ExperienceBullet(id="acad_lab_1", text="Mentored 50 students in data structures.", tags=["algorithms"])],
                 )
+            ],
+            projects=[
+                ProjectEntry(
+                    id="proj_ats_cli",
+                    name="ATS Resume CLI",
+                    tech_stack=["Python"],
+                    bullets=[ExperienceBullet(id="proj_ats_cli_1", text="Generated ATS-safe PDFs.")],
+                ),
             ],
             education=[
                 EducationEntry(

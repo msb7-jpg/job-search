@@ -41,11 +41,7 @@ function SuggestionTagGroup({ label, items }: { label: string; items: string[] }
 /**
  * Confirmation modal previewing LLM-suggested queries, skills, and scoring rules before syncing to Settings.
  */
-export function SyncSuggestionsDialog({
-  preview,
-  onClose,
-  onConfirmSync,
-}: SyncSuggestionsDialogProps) {
+export function SyncSuggestionsDialog({ preview, onClose, onConfirmSync }: SyncSuggestionsDialogProps) {
   if (!preview) return null;
 
   const skillEntries = Object.entries(preview.suggested_skills_map);
@@ -54,9 +50,7 @@ export function SyncSuggestionsDialog({
     <Dialog open onOpenChange={isOpen => !isOpen && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col gap-4 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-sm font-semibold text-zinc-900">
-            Preview Suggested Search Settings
-          </DialogTitle>
+          <DialogTitle className="text-sm font-semibold text-zinc-900">Preview Suggested Search Settings</DialogTitle>
           <DialogDescription className="text-xs text-zinc-500">
             Syncing will overwrite matching fields in your Scraper &amp; Filter Settings.
           </DialogDescription>
@@ -76,9 +70,7 @@ export function SyncSuggestionsDialog({
 
           {skillEntries.length > 0 && (
             <div className="space-y-1">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Skills Map ({skillEntries.length})
-              </div>
+              <div className="text-[11px] font-medium text-zinc-500">Skills Map ({skillEntries.length})</div>
               <div className="flex flex-wrap gap-1">
                 {skillEntries.map(([skill, pattern]) => (
                   <Badge key={skill} variant="outline" className="font-mono text-[10px]">
@@ -91,10 +83,8 @@ export function SyncSuggestionsDialog({
 
           {preview.suggested_scoring_rules.length > 0 && (
             <div className="text-[11px] text-zinc-600">
-              <strong className="font-medium text-zinc-800">
-                {preview.suggested_scoring_rules.length}
-              </strong>{' '}
-              scoring rule(s) will also be synced.
+              <strong className="font-medium text-zinc-800">{preview.suggested_scoring_rules.length}</strong> scoring
+              rule(s) will also be synced.
             </div>
           )}
         </div>

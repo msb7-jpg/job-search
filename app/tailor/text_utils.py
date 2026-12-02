@@ -182,6 +182,9 @@ def collect_resume_text(profile: MasterProfile, diff: TailoredDiff | None = None
     for exp in (*profile.experiences, *profile.academic_experiences):
         if any(bullet.id in active_ids for bullet in exp.bullets):
             segments.extend([exp.role, exp.company])
+    for project in profile.projects:
+        if any(bullet.id in active_ids for bullet in project.bullets):
+            segments.extend([project.name, project.role, *project.tech_stack])
     segments.extend(active_bullets.values())
 
     skill_groups = diff.selected_skill_groups if diff and diff.selected_skill_groups else profile.skill_groups

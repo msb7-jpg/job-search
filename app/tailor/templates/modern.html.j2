@@ -164,6 +164,36 @@
   </section>
   {% endif %}
 
+  {% if projects %}
+  <section>
+    <h2>{{ labels.projects }}</h2>
+    {% for project in projects %}
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-title">
+          {{ project.name }}{% if project.role %} — {{ project.role }}{% endif %}
+        </span>
+        {% if project.start_date or project.end_date %}
+        <span class="entry-meta">{{ project.start_date }}{% if project.end_date %} – {{ project.end_date }}{% endif %}</span>
+        {% endif %}
+      </div>
+      {% if project.tech_stack or project.url_href %}
+      <div class="entry-sub">
+        {{ project.tech_stack }}{% if project.tech_stack and project.url_href %} · {% endif %}{% if project.url_href %}<a href="{{ project.url_href }}" style="color:#047857;text-decoration:none;">{{ project.url_label }}</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if project.bullets %}
+      <ul>
+        {% for bullet_text in project.bullets %}
+        <li>{{ bullet_text }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
   {% if skill_groups %}
   <section>
     <h2>{{ labels.skills }}</h2>

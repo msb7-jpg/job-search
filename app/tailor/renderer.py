@@ -5,7 +5,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pypdf import PdfReader
 
 from app.core.config import DATA_DIR
-from app.models.profile import ExperienceEntry, MasterProfile, ProfileIdentity
+from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, ProjectEntry
 from app.shared.pdf import render_html_to_pdf
 from app.tailor.models import TailoredDiff, VerificationWarning
 from app.tailor.scoring import MAX_RESUME_PAGES
@@ -52,6 +52,21 @@ def _build_contact_items(identity: ProfileIdentity) -> list[dict[str, str | None
     return items
 
 
+def _select_entry_bullets(
+    bullets: list[ExperienceBullet],
+    diff: TailoredDiff,
+    has_selection: bool,
+    selected_set: set[str],
+) -> list[str]:
+    selected_bullets: list[str] = []
+    for bullet in bullets:
+        if bullet.id in diff.bullet_rewrites:
+            selected_bullets.append(diff.bullet_rewrites[bullet.id].text)
+        elif not has_selection or bullet.id in selected_set:
+            selected_bullets.append(bullet.text)
+    return selected_bullets
+
+
 def _select_rendered_experiences(
     entries: list[ExperienceEntry],
     diff: TailoredDiff,
@@ -61,12 +76,7 @@ def _select_rendered_experiences(
     selected_set = set(diff.selected_bullet_ids)
     rendered: list[dict[str, object]] = []
     for entry in entries:
-        selected_bullets: list[str] = []
-        for bullet in entry.bullets:
-            if bullet.id in diff.bullet_rewrites:
-                selected_bullets.append(diff.bullet_rewrites[bullet.id].text)
-            elif not has_selection or bullet.id in selected_set:
-                selected_bullets.append(bullet.text)
+        selected_bullets = _select_entry_bullets(entry.bullets, diff, has_selection, selected_set)
         if selected_bullets:
             rendered.append(
                 {
@@ -75,6 +85,33 @@ def _select_rendered_experiences(
                     "location": entry.location,
                     "start_date": entry.start_date,
                     "end_date": entry.end_date,
+                    "bullets": selected_bullets,
+                }
+            )
+    return rendered
+
+
+def _select_rendered_projects(
+    entries: list[ProjectEntry],
+    diff: TailoredDiff,
+) -> list[dict[str, object]]:
+    """Seleciona projetos e seus bullets para o template HTML."""
+    has_selection = bool(diff.selected_bullet_ids or diff.bullet_rewrites)
+    selected_set = set(diff.selected_bullet_ids)
+    rendered: list[dict[str, object]] = []
+    for project in entries:
+        selected_bullets = _select_entry_bullets(project.bullets, diff, has_selection, selected_set)
+        if selected_bullets or not project.bullets:
+            url_label, url_href = _format_url_label(project.url) if project.url else ("", "")
+            rendered.append(
+                {
+                    "name": project.name,
+                    "role": project.role,
+                    "tech_stack": ", ".join(project.tech_stack),
+                    "url_label": url_label,
+                    "url_href": url_href,
+                    "start_date": project.start_date,
+                    "end_date": project.end_date,
                     "bullets": selected_bullets,
                 }
             )
@@ -99,6 +136,7 @@ def render_tailored_resume_pdf(
             "summary": "Resumo Profissional",
             "experience": "Experiência Profissional",
             "academic_experience": "Experiência Acadêmica & Monitorias",
+            "projects": "Projetos",
             "skills": "Competências Técnicas",
             "education": "Formação Acadêmica",
             "languages": "Idiomas",
@@ -108,6 +146,7 @@ def render_tailored_resume_pdf(
             "summary": "Summary",
             "experience": "Experience",
             "academic_experience": "Academic Experience & Teaching",
+            "projects": "Projects",
             "skills": "Technical Skills",
             "education": "Education",
             "languages": "Languages",
@@ -116,6 +155,7 @@ def render_tailored_resume_pdf(
 
     rendered_experiences = _select_rendered_experiences(profile.experiences, diff)
     rendered_academic = _select_rendered_experiences(profile.academic_experiences, diff)
+    rendered_projects = _select_rendered_projects(profile.projects, diff)
     contact_items = _build_contact_items(profile.identity)
     contact_parts = [
         part
@@ -140,6 +180,7 @@ def render_tailored_resume_pdf(
         summary=diff.tailored_summary or profile.default_summary,
         experiences=rendered_experiences,
         academic_experiences=rendered_academic,
+        projects=rendered_projects,
         skill_groups=diff.selected_skill_groups or profile.skill_groups,
         labels=labels,
     )

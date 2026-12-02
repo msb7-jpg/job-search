@@ -19,9 +19,11 @@ const IDENTITY_FIELDS: ReadonlyArray<{
   { key: 'full_name', label: 'Full Name', placeholder: 'Jane Doe' },
   { key: 'headline', label: 'Headline', placeholder: 'Senior Python Engineer' },
   { key: 'email', label: 'Email', placeholder: 'jane@example.com' },
+  { key: 'phone', label: 'Phone', placeholder: '+1 555-0100' },
   { key: 'location', label: 'Location', placeholder: 'São Paulo, Brazil' },
   { key: 'linkedin_url', label: 'LinkedIn URL', placeholder: 'https://linkedin.com/in/...' },
   { key: 'github_url', label: 'GitHub URL', placeholder: 'https://github.com/...' },
+  { key: 'portfolio_url', label: 'Portfolio URL', placeholder: 'https://janedoe.dev' },
 ];
 
 /**

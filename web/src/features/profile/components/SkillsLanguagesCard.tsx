@@ -2,34 +2,28 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import type { EducationEntry, LanguageEntry, SkillGroup } from '@/types';
+import type { LanguageEntry, SkillGroup } from '@/types';
 
-/** Props for the Skills, Languages & Education editor section. */
+/** Props for the Skills & Languages editor section. */
 interface SkillsLanguagesCardProps {
   /** Categorized technical skill groups. */
   skillGroups: SkillGroup[];
   /** Spoken languages and proficiency levels. */
   languages: LanguageEntry[];
-  /** Formal education entries. */
-  education: EducationEntry[];
   /** Updates skill groups. */
   onChangeSkillGroups: (next: SkillGroup[]) => void;
   /** Updates languages. */
   onChangeLanguages: (next: LanguageEntry[]) => void;
-  /** Updates education entries. */
-  onChangeEducation: (next: EducationEntry[]) => void;
 }
 
 /**
- * Editable cards for Master Profile skill groups, spoken languages, and education.
+ * Editable cards for Master Profile skill groups and spoken languages.
  */
 export function SkillsLanguagesCard({
   skillGroups,
   languages,
-  education,
   onChangeSkillGroups,
   onChangeLanguages,
-  onChangeEducation,
 }: SkillsLanguagesCardProps) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -42,7 +36,8 @@ export function SkillsLanguagesCard({
             size="xs"
             onClick={() => onChangeSkillGroups([...skillGroups, { category: 'Core', skills: [] }])}
           >
-            <Plus className="h-3 w-3" />Add Group
+            <Plus className="h-3 w-3" />
+            Add Group
           </Button>
         </div>
         <div className="space-y-2">
@@ -64,7 +59,10 @@ export function SkillsLanguagesCard({
                 value={group.skills.join(', ')}
                 onChange={event => {
                   const next = [...skillGroups];
-                  const skills = event.target.value.split(',').map(item => item.trim()).filter(Boolean);
+                  const skills = event.target.value
+                    .split(',')
+                    .map(item => item.trim())
+                    .filter(Boolean);
                   next[idx] = { ...group, skills };
                   onChangeSkillGroups(next);
                 }}
@@ -85,27 +83,16 @@ export function SkillsLanguagesCard({
 
       <Card className="p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-800">Languages & Education</span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => onChangeLanguages([...languages, { language: '', proficiency: '' }])}
-            >
-              <Plus className="h-3 w-3" />Language
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() =>
-                onChangeEducation([...education, { institution: '', degree: '', location: '', start_date: '', end_date: '', highlights: [] }])
-              }
-            >
-              <Plus className="h-3 w-3" />Education
-            </Button>
-          </div>
+          <span className="text-xs font-semibold text-zinc-800">Languages</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => onChangeLanguages([...languages, { language: '', proficiency: '' }])}
+          >
+            <Plus className="h-3 w-3" />
+            Language
+          </Button>
         </div>
         <div className="space-y-2">
           {languages.map((lang, idx) => (
@@ -136,49 +123,6 @@ export function SkillsLanguagesCard({
                 size="icon-xs"
                 aria-label={`Remove language ${lang.language}`}
                 onClick={() => onChangeLanguages(languages.filter((_item, cur) => cur !== idx))}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-zinc-400 hover:text-red-500" />
-              </Button>
-            </div>
-          ))}
-          {education.map((edu, idx) => (
-            <div key={`edu-${idx}`} className="grid grid-cols-12 items-center gap-2 border-t border-zinc-100 pt-2">
-              <Input
-                className="col-span-5"
-                placeholder="Institution"
-                value={edu.institution}
-                onChange={event => {
-                  const next = [...education];
-                  next[idx] = { ...edu, institution: event.target.value };
-                  onChangeEducation(next);
-                }}
-              />
-              <Input
-                className="col-span-4"
-                placeholder="Degree"
-                value={edu.degree}
-                onChange={event => {
-                  const next = [...education];
-                  next[idx] = { ...edu, degree: event.target.value };
-                  onChangeEducation(next);
-                }}
-              />
-              <Input
-                className="col-span-2"
-                placeholder="End"
-                value={edu.end_date}
-                onChange={event => {
-                  const next = [...education];
-                  next[idx] = { ...edu, end_date: event.target.value };
-                  onChangeEducation(next);
-                }}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Remove education ${edu.institution}`}
-                onClick={() => onChangeEducation(education.filter((_item, cur) => cur !== idx))}
               >
                 <Trash2 className="h-3.5 w-3.5 text-zinc-400 hover:text-red-500" />
               </Button>

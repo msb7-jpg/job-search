@@ -96,6 +96,24 @@ def build_default_fixtures() -> dict[str, Any]:
                         ],
                     }
                 ],
+                "projects": [
+                    {
+                        "id": "proj_job_tracker",
+                        "name": "Job Tracker CLI",
+                        "role": "Creator",
+                        "tech_stack": ["Python", "FastAPI", "SQLite"],
+                        "url": "https://github.com/anasilva/job-tracker",
+                        "start_date": "2024-02",
+                        "end_date": "2024-05",
+                        "bullets": [
+                            {
+                                "id": "proj_job_tracker_1",
+                                "text": "Automated ATS job ingestion and deduplication across 5 boards.",
+                                "tags": ["python", "fastapi"],
+                            }
+                        ],
+                    }
+                ],
                 "education": [
                     {
                         "institution": "UFPE",

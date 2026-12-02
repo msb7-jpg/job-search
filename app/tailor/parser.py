@@ -7,10 +7,17 @@ from pypdf import PdfReader
 
 from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
-from app.models.profile import ExperienceEntry, MasterProfile, ParsedResumeResult
+from app.models.profile import (
+    ExperienceBullet,
+    ExperienceEntry,
+    MasterProfile,
+    ParsedResumeResult,
+    ProjectEntry,
+)
 from app.tailor.models import ProgressCallback
 
 MAX_RESUME_PDF_PAGES = 2
+_MAX_RESUME_INPUT_CHARS = 14_000
 
 
 class ResumeParseError(RuntimeError):
@@ -52,21 +59,64 @@ def _sanitize_nulls(value: object) -> object:
     return value
 
 
+def _extract_pdf_links(reader: PdfReader, existing_text: str) -> list[str]:
+    """Extrai URIs de anotações (/Annots) em PDFs para recuperar links ocultos em hiperlinks LaTeX."""
+    seen: set[str] = set()
+    links: list[str] = []
+    for page in reader.pages:
+        annots = page.get("/Annots")
+        if not annots:
+            continue
+        annot_list = annots.get_object() if hasattr(annots, "get_object") else annots
+        if not isinstance(annot_list, list):
+            continue
+        for annot_ref in annot_list:
+            annot_obj = annot_ref.get_object() if hasattr(annot_ref, "get_object") else annot_ref
+            if not isinstance(annot_obj, dict):
+                continue
+            action = annot_obj.get("/A")
+            if action is None:
+                continue
+            action_obj = action.get_object() if hasattr(action, "get_object") else action
+            if not isinstance(action_obj, dict):
+                continue
+            uri = action_obj.get("/URI")
+            if isinstance(uri, str):
+                clean_uri = uri.strip()
+                if clean_uri.startswith(("http://", "https://")) and clean_uri not in seen and clean_uri not in existing_text:
+                    seen.add(clean_uri)
+                    links.append(clean_uri)
+    return links
+
+
 def extract_text_from_upload(filename: str, content_bytes: bytes) -> str:
-    """Extrai texto de arquivos PDF, Markdown ou TXT enviados pela UI."""
+    """Extrai texto e hiperlinks de arquivos PDF, Markdown ou TXT enviados pela UI."""
     lower = (filename or "").lower()
     if lower.endswith(".pdf"):
         reader = PdfReader(io.BytesIO(content_bytes))
         if len(reader.pages) > MAX_RESUME_PDF_PAGES:
             raise ResumeParseError.too_many_pages(len(reader.pages))
         pages = [page.extract_text() or "" for page in reader.pages]
-        return "\n".join(pages).strip()
+        body_text = "\n".join(pages).strip()
+        links = _extract_pdf_links(reader, body_text)
+        if links:
+            return f"{body_text}\n\n[Extracted Links]\n" + "\n".join(links)
+        return body_text
     return content_bytes.decode("utf-8", errors="replace").strip()
 
 
 def _slugify(value: str) -> str:
     clean = re.sub(r"[^a-z0-9]+", "_", (value or "").lower()).strip("_")
     return clean[:24] or "item"
+
+
+def _dedupe_bullet_ids(entry_id: str, bullets: list[ExperienceBullet], seen_ids: set[str]) -> None:
+    for bullet_idx, bullet in enumerate(bullets, start=1):
+        candidate_id = bullet.id or f"{entry_id}_{bullet_idx}"
+        while candidate_id in seen_ids:
+            candidate_id = f"{candidate_id}_{bullet_idx}"
+        bullet.id = candidate_id
+        seen_ids.add(candidate_id)
 
 
 def _ensure_unique_experience_ids(
@@ -78,12 +128,18 @@ def _ensure_unique_experience_ids(
     for entry_idx, entry in enumerate(entries, start=1):
         if not entry.id:
             entry.id = f"{prefix}_{_slugify(entry.company)}_{entry_idx}"
-        for bullet_idx, bullet in enumerate(entry.bullets, start=1):
-            candidate_id = bullet.id or f"{entry.id}_{bullet_idx}"
-            while candidate_id in seen_ids:
-                candidate_id = f"{candidate_id}_{bullet_idx}"
-            bullet.id = candidate_id
-            seen_ids.add(candidate_id)
+        _dedupe_bullet_ids(entry.id, entry.bullets, seen_ids)
+
+
+def _ensure_unique_project_ids(
+    entries: list[ProjectEntry],
+    seen_ids: set[str],
+) -> None:
+    """Garante IDs únicos e estáveis para projetos e seus bullets."""
+    for project_idx, project in enumerate(entries, start=1):
+        if not project.id:
+            project.id = f"proj_{_slugify(project.name)}_{project_idx}"
+        _dedupe_bullet_ids(project.id, project.bullets, seen_ids)
 
 
 def parse_resume_with_llm(
@@ -126,6 +182,13 @@ def parse_resume_with_llm(
         '        "bullets": [{"id": "acad_university_1", "text": "exact academic achievement or monitoria bullet", "tags": ["algorithms", "python"]}]\n'
         "      }\n"
         "    ],\n"
+        '    "projects": [\n'
+        "      {\n"
+        '        "id": "proj_project_slug",\n'
+        '        "name": "Project Name", "role": "Creator / Developer", "tech_stack": ["Python", "FastAPI"], "url": "https://github.com/...", "start_date": "...", "end_date": "...",\n'
+        '        "bullets": [{"id": "proj_project_slug_1", "text": "exact project achievement bullet", "tags": ["python"]}]\n'
+        "      }\n"
+        "    ],\n"
         '    "education": [{"institution": "...", "degree": "...", "location": "...", "start_date": "...", "end_date": "...", "highlights": ["..."]}],\n'
         '    "skill_groups": [{"category": "Backend", "skills": ["Python", "FastAPI"]}],\n'
         '    "languages": [{"language": "English", "proficiency": "Fluent"}],\n'
@@ -142,9 +205,10 @@ def parse_resume_with_llm(
         '  "suggested_inhire_terms": ["python", "backend", "software engineer"]\n'
         "}\n"
         "Rules:\n"
-        "- Preserve ALL factual dates, companies, metrics, and achievements from the resume without inventing anything.\n"
+        "- Preserve ALL factual dates, companies, metrics, URLs, and achievements from the resume without inventing anything.\n"
         "- Extract university teaching assistantships (monitorias), research labs, extension projects, and academic experiences into `academic_experiences` with unique IDs like acad_<org>_1 (do NOT omit them).\n"
-        "- Assign unique deterministic bullet IDs like exp_<company>_1, exp_<company>_2, and acad_<org>_1.\n"
+        "- Extract personal, open-source, hackathon, or side technical projects into `projects` with unique IDs like proj_<name>_1 (do NOT omit them or merge them into work experience).\n"
+        "- Assign unique deterministic bullet IDs like exp_<company>_1, acad_<org>_1, and proj_<name>_1.\n"
         "- Suggested scoring rules should total roughly 100 points across the candidate's core stack.\n"
         "- Return ONLY valid JSON."
     )
@@ -153,10 +217,10 @@ def parse_resume_with_llm(
         "model": settings.llm_model_name,
         "messages": [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"=== RAW RESUME ===\n{cleaned[:9000]}"},
+            {"role": "user", "content": f"=== RAW RESUME ===\n{cleaned[:_MAX_RESUME_INPUT_CHARS]}"},
         ],
         "temperature": 0.1,
-        "max_tokens": 3500,
+        "max_tokens": 5000,
     }
 
     _emit("structuring_profile", "active", "Structuring experiences, skills & search queries via LLM")
@@ -186,6 +250,7 @@ def parse_resume_with_llm(
     seen_ids: set[str] = set()
     _ensure_unique_experience_ids(result.profile.experiences, "exp", seen_ids)
     _ensure_unique_experience_ids(result.profile.academic_experiences, "acad", seen_ids)
+    _ensure_unique_project_ids(result.profile.projects, seen_ids)
     _emit(
         "validating_result",
         "done",

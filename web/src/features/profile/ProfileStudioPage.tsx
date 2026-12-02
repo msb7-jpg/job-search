@@ -3,8 +3,10 @@ import { Save } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { EducationCard } from './components/EducationCard';
 import { ExperiencePoolCard } from './components/ExperiencePoolCard';
 import { IdentitySummaryCard } from './components/IdentitySummaryCard';
+import { ProjectsPoolCard } from './components/ProjectsPoolCard';
 import { QaVaultCard } from './components/QaVaultCard';
 import { ResumeImporterCard } from './components/ResumeImporterCard';
 import { SkillsLanguagesCard } from './components/SkillsLanguagesCard';
@@ -19,7 +21,8 @@ export function ProfileStudioPage() {
   }
 
   const draft = studio.draft;
-  const hasExistingProfile = Boolean(draft.identity.full_name.trim()) || draft.experiences.length > 0;
+  const hasExistingProfile =
+    Boolean(draft.identity.full_name.trim()) || draft.experiences.length > 0 || (draft.projects ?? []).length > 0;
 
   const requestParse = (file: File | undefined, rawText: string | undefined) => {
     if (hasExistingProfile) {
@@ -35,7 +38,8 @@ export function ProfileStudioPage() {
         <div>
           <h2 className="text-sm font-semibold text-zinc-900">Master Profile & LLM Resume Parser</h2>
           <p className="text-xs text-zinc-500">
-            Upload or paste any resume. The LLM structures it into editable bullets, skills, and search queries.
+            Upload or paste any resume. The LLM structures it into editable bullets, projects, skills, and search
+            queries.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -64,9 +68,12 @@ export function ProfileStudioPage() {
       <SkillsLanguagesCard
         skillGroups={draft.skill_groups}
         languages={draft.languages}
-        education={draft.education}
         onChangeSkillGroups={skill_groups => studio.setDraft({ ...draft, skill_groups })}
         onChangeLanguages={languages => studio.setDraft({ ...draft, languages })}
+      />
+
+      <EducationCard
+        education={draft.education}
         onChangeEducation={education => studio.setDraft({ ...draft, education })}
       />
 
@@ -75,13 +82,30 @@ export function ProfileStudioPage() {
         onChange={experiences => studio.setDraft({ ...draft, experiences })}
       />
 
+      <ExperiencePoolCard
+        title="Academic Experiences & Teaching"
+        addLabel="Add Academic Role"
+        defaultCompany="University / Lab"
+        defaultRole="Teaching Assistant"
+        idPrefix="acad"
+        experiences={draft.academic_experiences ?? []}
+        onChange={academic_experiences => studio.setDraft({ ...draft, academic_experiences })}
+      />
+
+      <ProjectsPoolCard
+        projects={draft.projects ?? []}
+        onChange={projects => studio.setDraft({ ...draft, projects })}
+      />
+
       <ConfirmDialog
         open={pendingParse.value !== null}
         title="Replace current Master Profile draft?"
-        description="Parsing this resume with the LLM will overwrite your current identity, summary, and experience bullets in the draft."
+        description="Parsing this resume with the LLM will overwrite your current identity, summary, projects, and experience bullets in the draft."
         confirmLabel="Parse & Replace"
         confirmVariant="primary"
-        onCancel={() => { pendingParse.value = null; }}
+        onCancel={() => {
+          pendingParse.value = null;
+        }}
         onConfirm={() => {
           const payload = pendingParse.value;
           pendingParse.value = null;
