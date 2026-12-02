@@ -6,12 +6,12 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 
 ## 1. Scrape Run & Live SSE Log Streaming
 
-1. User opens **Scraper** tab (`ScraperControlPage.tsx`), reviews the read-only active search config summary (with an **Edit in Settings** shortcut), selects providers (`linkedin`, `gupy`, `inhire`, `ciandt`, `fullstack`) and proxy/LLM toggles, and clicks **Run Scrape Now**.
+1. User opens **Scraper** tab (`ScraperControlPage.tsx`), reviews the read-only active search config summary (with an **Edit in Settings** shortcut), selects active providers (BR/general boards, open remote boards, and JSON ATSs enabled in `Settings`, excluding `Remotive` which is disabled by default) and proxy/LLM toggles, and clicks **Run Scrape Now**.
 2. Frontend calls `POST /api/runs/trigger` → `BackgroundRunManager.start_run(kind="scrape")` creates a `ScrapeRunRow` (`status="RUNNING"`) and returns `run_id` (or `409` if another run is active).
 3. Frontend opens `EventSource` to `GET /api/runs/{run_id}/stream`.
 4. `run_pipeline()` loads already-evaluated job keys (`KnownEvaluatedJobs`) from SQLite into `ProviderContext`, executes active providers concurrently via `ThreadPoolExecutor` (skipping HTTP `enrich_job()` for already-evaluated jobs), normalizes HTML to `description_md`, deduplicates by `url_hash`, `(provider, external_id)`, and intra-provider `(provider, canonical_key)`, upserts into SQLite (`UpsertResult`), runs Layer 1 pre-filter, and runs Layer 2 concurrent LLM judge only on newly inserted or pending/unevaluated jobs.
 5. Backend log handler pushes each log line to the SSE queue and `ScrapeRunRow.logs_text` in real time.
-6. On completion, `ScrapeRunRow` updates totals (`total_fetched`, `total_new` strictly counting newly inserted jobs, `total_approved`, `total_rejected`) and `status="COMPLETED"` (or `"FAILED"`). Frontend invalidates `runKeys` and `jobKeys`.
+6. On completion, `ScrapeRunRow` updates totals (`total_fetched`, `total_new` strictly counting newly inserted jobs, `total_approved`, `total_rejected`), `config_snapshot_json`, and `status="COMPLETED"` (or `"FAILED"`), and persists per-provider/query/board telemetry to `scrape_query_stats`. Frontend invalidates `runKeys` and `jobKeys`.
 
 ---
 
@@ -33,9 +33,9 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 
 ---
 
-## 4. Run-Scoped Audit Log & Rescue / Blacklist
+## 4. Run-Scoped Audit Log, Parameters & Rescue / Blacklist
 
-1. In **Scraper**, user clicks **Audit** directly on a `ScrapeRunRow` (or opens its `...` menu → **View Audit Log**).
+1. In **Scraper**, user opens a `ScrapeRunRow`'s `...` menu → **View Parameters & Queries** (`RunDetailsDialog`, calling `GET /api/runs/{run_id}/details`) to inspect the run's configuration snapshot, per-provider outcome counts, and executed queries/boards (`Found`, `Location`, `Status`), or **View Rejections Log** (`RunAuditLogDialog`).
 2. `RunAuditLogDialog` queries rejected jobs scoped to `scrape_run_id` and displays Layer 1 / Layer 2 discard reasons.
 3. User can **Rescue** a false-negative job (`PATCH /api/jobs/{id}/status` → `SAVED`) or **Blacklist** its company (after confirmation, `POST /api/config/blacklist`), persisting to `search_config.json`.
 4. User can also **Delete Run** (`DELETE /api/runs/{run_id}`), which removes rejected/`NEW` jobs from that run while preserving active workflow applications.
@@ -67,7 +67,7 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 
 ## 7. Profile Studio & Dynamic Search Config
 
-1. **Profile (`ProfileStudioPage.tsx`):** User edits `MasterProfile` (identity, summary, skill groups, languages, education, Q&A vault, and experience bullets, enforced by Pydantic `max_length` schema bounds) via `PUT /api/profile` or uploads/pastes a resume (`POST /api/profile/parse/stream`, streaming `extracting_text`, `structuring_profile`, and `validating_result` SSE stages and rejecting PDFs exceeding **2 pages**) for `parse_resume_with_llm()` to extract structured experiences, bullets, skills, and suggested search queries (inspected in a preview modal before syncing to Settings).
+1. **Profile (`ProfileStudioPage.tsx`):** User edits `MasterProfile` (identity including `phone` & `portfolio_url`, summary, skill groups, languages, full education details, Q&A vault, work experiences, academic experiences, and technical projects, enforced by Pydantic `max_length` schema bounds) via `PUT /api/profile` or uploads/pastes a resume (`POST /api/profile/parse/stream`, streaming `extracting_text`, `structuring_profile`, and `validating_result` SSE stages, extracting PDF `/Annots` hyperlinks alongside text, and rejecting PDFs exceeding **2 pages**) for `parse_resume_with_llm()` to extract structured experiences, academic experiences, projects, skills, and suggested search queries (preserving existing `qa_vault` entries and inspected in a preview modal before syncing to Settings).
 2. **Settings (`SettingsPage.tsx`):** Unified two-pane container with a 5-section vertical sidebar (`Filters & Blacklist`, `Search Queries`, `Skills & Aliases`, `Scoring Rules`, `Resume & PDF`, synced to `?section=` in the URL) and per-section unsaved indicators. User edits filter thresholds & `blacklisted_companies`, queries (`queries_jobs`, `queries_ats`, `termos_cargo_inhire`), `primary_skill` & `skills_map`, `regras_pontuacao` (`ScoringRule[]`), and `default_resume_template` & `resume_page_size` (`a4`/`letter`), with global **Discard** and **Save Settings** (`PUT /api/config`), persisted to `app/data/search_config.json`.
    - **Structured Search Queries (`SearchQueriesSection.tsx`, `QueryGroupCard.tsx`, `QueryRowItem.tsx`):** Each query group renders structured rows with an inline add input (`Enter` or **+ Add**, case-insensitive duplicate prevention), a cropped query label with a hover tooltip showing the full string, **double-click** inline editing (with toast confirmation on update), a historical yield badge (`~N/run` or `—`, fetched from `GET /api/config/query-stats` backed by `scrape_query_stats`, with a hover tooltip showing total jobs and run count), and a `...` row menu (**Test query**, **Delete** with `ConfirmDialog` and toast confirmation + **Undo**).
    - **Query Probe (`QueryProbeDialog.tsx`):** From **Search Queries** (either the header **Test Query** button or a row's `...` -> **Test query**, which pre-fills target and query), opens a dry-run modal with a rate-limit/IP-block warning and a `10s` per-target cooldown (`POST /api/config/probe-query`) that fetches page 1 only (`jobs`, `ats`, `inhire`) without SQLite or LLM writes, previews up to 5 postings, and lets the user click **Add to list** to append to the draft.

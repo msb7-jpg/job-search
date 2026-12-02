@@ -6,7 +6,8 @@ Canonical source of domain invariants and system behavior.
 
 ## 1. Scraping & Deduplication
 
-- **Multi-Provider Concurrency:** Active providers (`linkedin`, `gupy`, `inhire`, `ciandt`, `fullstack`) implement `JobProviderStrategy`, register in `ProviderRegistry`, and run concurrently via `ThreadPoolExecutor`.
+- **Multi-Provider Concurrency:** Active providers (BR/general: `linkedin`, `gupy`, `inhire`, `ciandt` via Lever JSON, `fullstack`; Phase 1 open remote boards: `himalayas` via `/jobs/api/search`, `get on board` with company expansion, `hn hiring`, `remoteok`, `jobicy`, `arbeitnow`, `wwr`, plus `remotive` disabled by default; Phase 2 JSON ATSs driven by `ats_tenants.json`: `greenhouse`, `lever`, `ashby`, `workable`, `recruitee`, `rippling`) implement `JobProviderStrategy`, register in `ProviderRegistry`, and run concurrently via `ThreadPoolExecutor`. ATS title-term filtering enforces word-boundary matching (`matches_title_terms`), and `Ashby` prioritizes `workplaceType` (`hybrid`/`onsite`) over `isRemote`.
+- **Per-Run Parameter Snapshot & Query Telemetry:** Every `run_pipeline()` persists `ScrapeRunRow.config_snapshot_json` (active filters, toggles, and configured query lists) and per-query/board `ScrapeQueryStatRow` records (`target`, `provider`, `query_text`, `location`, `jobs_found`, `status`). Settings query-yield badges (`GET /api/config/query-stats`) aggregate distinct runs across `("jobs", "ats", "inhire")`.
 - **HTML Structure Preservation:** Scraped job descriptions containing `<p>`, `<br>`, `<ul>`/`<li>`, or headings must preserve Markdown structure in `description_md`.
 - **Multi-Key Deterministic Deduplication (`app/db.py`):**
   - `url_hash` (**UNIQUE**, 16-char `sha256` of normalized URL with `utm_*`, `trk`, `refid`, `trackingid` stripped and regional `*.linkedin.com` hosts normalized to `www.linkedin.com`): prevents duplicate rows for the same posting URL.
@@ -24,7 +25,7 @@ Canonical source of domain invariants and system behavior.
 
 - **Dynamic Configuration (`UserSearchConfig`):** Queries, `skills_map`, `regras_pontuacao`, filter thresholds, and `blacklisted_companies` are loaded from `app/data/search_config.json` — never hardcoded.
 - **Layer 1 Pre-Filter (`app/shared/classifiers.py`):**
-  - Rejects jobs matching `blacklisted_companies`, AI-training-only filters, restricted locations, or mismatched seniority/remote rules, recording `discard_layer` and `discard_reason`.
+  - Rejects jobs matching `blacklisted_companies`, AI-training-only filters, restricted locations (including US/EU/UK-only remote clauses in descriptions), or mismatched seniority/remote rules, recording `discard_layer` and `discard_reason`.
   - Computes deterministic `layer1_score`, `matched_skills`, and `missing_skills`.
 - **Layer 2 Fail-Closed LLM Judge (`app/matchers/llm_matcher.py`):**
   - Evaluates Layer 1 survivors concurrently (`ThreadPoolExecutor`).
