@@ -73,7 +73,7 @@ def colher_slugs_urlscan(timeout: int = 15) -> set[str]:
     return slugs
 
 
-def _validar_slug_tenant(slug: str, timeout: int) -> dict[str, str | int] | None:
+def _validar_slug_tenant(slug: str, timeout: int) -> dict[str, str] | None:
     headers = {**HEADERS_VALIDACAO, "X-Tenant": slug}
     try:
         resposta = requests.get(URL_API_INHIRE, headers=headers, timeout=timeout)
@@ -82,11 +82,9 @@ def _validar_slug_tenant(slug: str, timeout: int) -> dict[str, str | int] | None
         dados = resposta.json()
         if isinstance(dados, dict) and "tenantName" in dados:
             tenant_nome = dados.get("tenantName") or slug
-            jobs_count = len(dados.get("jobsPage", []))
             return {
                 "slug": slug,
-                "tenantName": tenant_nome.strip(),
-                "jobsCount": jobs_count,
+                "tenantName": str(tenant_nome).strip(),
             }
     except Exception as exc:
         logger.debug(f"[HARVESTER] Slug '{slug}' validation failed: {exc}")
@@ -97,10 +95,10 @@ def colher_e_validar_novos_tenants(
     caminho_arquivo_tenants: Path | None = None,
     max_workers: int = 15,
     timeout: int = 8,
-) -> list[dict[str, str | int]]:
+) -> list[dict[str, str]]:
     arquivo_destino = caminho_arquivo_tenants or settings.inhire_tenants_file
     slugs_existentes: set[str] = set()
-    tenants_existentes: list[dict[str, str | int]] = []
+    tenants_existentes: list[dict[str, str]] = []
 
     if arquivo_destino.exists():
         try:
@@ -120,7 +118,7 @@ def colher_e_validar_novos_tenants(
         logger.info("✨ [HARVESTER] Nenhum novo tenant para validar.")
         return tenants_existentes
 
-    novos_confirmados: list[dict[str, str | int]] = []
+    novos_confirmados: list[dict[str, str]] = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futuros = {executor.submit(_validar_slug_tenant, slug=slug, timeout=timeout): slug for slug in novos_candidatos}
         with tqdm(total=len(novos_candidatos), desc="🔎 [HARVESTER] Validando Tenants", unit="slug") as barra:
@@ -137,7 +135,7 @@ def colher_e_validar_novos_tenants(
     logger.info(f"🎉 [HARVESTER] {len(novos_confirmados)} novos tenants reais confirmados!")
     todos_tenants = tenants_existentes + novos_confirmados
     # Deduplicar por slug
-    tenants_dedup: dict[str, dict[str, str | int]] = {}
+    tenants_dedup: dict[str, dict[str, str]] = {}
     for tenant in todos_tenants:
         slug_chave = str(tenant["slug"]).lower()
         tenants_dedup[slug_chave] = tenant
