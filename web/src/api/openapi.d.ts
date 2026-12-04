@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/clip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Clip Job */
+        post: operations["api_clip_job_api_jobs_clip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -295,6 +312,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/bullets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Add Profile Bullet */
+        post: operations["api_add_profile_bullet_api_profile_bullets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/parse": {
         parameters: {
             query?: never;
@@ -453,6 +487,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddProfileBulletRequest */
+        AddProfileBulletRequest: {
+            /** Entry Id */
+            entry_id: string;
+            /** Bullet Id */
+            bullet_id: string;
+            /** Text */
+            text: string;
+            /** Tags */
+            tags?: string[];
+        };
+        /**
+         * AddedBullet
+         * @description Novo bullet criado explicitamente sob instrução customizada do usuário.
+         */
+        AddedBullet: {
+            /** Id */
+            id: string;
+            /** Entry Id */
+            entry_id: string;
+            /** Text */
+            text: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Target Term
+             * @default
+             */
+            target_term: string;
+        };
         /** ApplicationSchema */
         ApplicationSchema: {
             /** Status */
@@ -570,6 +637,44 @@ export interface components {
              * @default
              */
             target_term: string;
+        };
+        /** ClipJobRequest */
+        ClipJobRequest: {
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /** Raw Text */
+            raw_text: string;
+            /**
+             * Raw Html
+             * @default
+             */
+            raw_html: string;
+        };
+        /** ClipJobResponse */
+        ClipJobResponse: {
+            /** Job Id */
+            job_id: number;
+            /** Created */
+            created: boolean;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string;
+            /** Work Model */
+            work_model: string;
+            /** Seniority */
+            seniority: string;
+            /** Url */
+            url: string;
+            /** Application Status */
+            application_status: string;
+            /** Llm Status */
+            llm_status: string;
         };
         /** DeleteRunResponse */
         DeleteRunResponse: {
@@ -1280,6 +1385,11 @@ export interface components {
             include_cover_letter: boolean;
             /** Template Id */
             template_id?: string | null;
+            /**
+             * Custom Instructions
+             * @default
+             */
+            custom_instructions: string;
         };
         /** TailorResponse */
         TailorResponse: {
@@ -1339,6 +1449,16 @@ export interface components {
             bullet_rewrites?: {
                 [key: string]: components["schemas"]["BulletRewrite"];
             };
+            /** Added Bullets */
+            added_bullets?: components["schemas"]["AddedBullet"][];
+            /** Localized Roles */
+            localized_roles?: {
+                [key: string]: string;
+            };
+            /** Localized Education */
+            localized_education?: components["schemas"]["EducationEntry"][];
+            /** Localized Languages */
+            localized_languages?: components["schemas"]["LanguageEntry"][];
             jd_rubric?: components["schemas"]["JdRubric"] | null;
             /**
              * Cover Letter Md
@@ -1522,6 +1642,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_clip_job_api_jobs_clip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipJobResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2039,6 +2192,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MasterProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_add_profile_bullet_api_profile_bullets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProfileBulletRequest"];
             };
         };
         responses: {

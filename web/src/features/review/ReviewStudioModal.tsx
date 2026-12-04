@@ -77,13 +77,17 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
               <AtsScoreSidebar breakdown={studio.atsBreakdown} detail={studio.detail} />
               <TailoredDiffEditor
                 diffDraft={studio.diffDraft}
+                profile={studio.profile}
                 originalHeadline={studio.originalHeadline}
                 originalSummary={studio.originalSummary}
                 originalBullets={studio.originalBullets}
-                bulletLabels={studio.bulletLabels}
                 warnings={studio.warnings}
                 pageCount={studio.pageCount}
+                customInstructions={studio.customInstructions}
+                isSavingBullet={studio.isSavingBullet}
                 onChange={studio.setDiffDraft}
+                onChangeCustomInstructions={studio.setCustomInstructions}
+                onSaveBulletToProfile={studio.handleSaveBulletToProfile}
               />
               <PdfPreviewPane
                 jobId={jobId}

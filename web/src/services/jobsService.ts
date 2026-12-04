@@ -55,6 +55,8 @@ export interface StreamTailorParams {
   includeCoverLetter: boolean;
   /** Selected resume template identifier. */
   templateId: string;
+  /** Optional user instructions for tailoring emphasis or real bullet additions. */
+  customInstructions?: string;
 }
 
 /**
@@ -157,7 +159,7 @@ export async function streamTailorResume(
   params: StreamTailorParams,
   handlers: SseStreamHandlers,
 ): Promise<TailorResponse> {
-  return readSseStream<TailorResponse, '/api/jobs/{job_id}/tailor/stream', 'post'>(
+  return readSseStream(
     '/api/jobs/{job_id}/tailor/stream',
     {
       method: 'post',
@@ -165,6 +167,7 @@ export async function streamTailorResume(
       body: {
         include_cover_letter: params.includeCoverLetter,
         template_id: params.templateId,
+        custom_instructions: params.customInstructions ?? '',
       },
     },
     handlers,

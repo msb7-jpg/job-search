@@ -24,6 +24,36 @@ export async function updateProfile(profile: MasterProfile): Promise<MasterProfi
   })) as MasterProfile;
 }
 
+/** Variables for promoting a tailored bullet permanently into MasterProfile. */
+export interface AddProfileBulletParams {
+  /** Target experience, academic, or project ID in MasterProfile. */
+  entryId: string;
+  /** Deterministic bullet identifier. */
+  bulletId: string;
+  /** Bullet text to persist. */
+  text: string;
+  /** Optional skill tags. */
+  tags?: string[];
+}
+
+/**
+ * Appends a new bullet to an existing MasterProfile entry and persists it.
+ *
+ * @param params - Target entry ID, bullet ID, text, and optional tags.
+ * @returns Updated `MasterProfile`.
+ */
+export async function addProfileBullet(params: AddProfileBulletParams): Promise<MasterProfile> {
+  return (await apiFetch('/api/profile/bullets', {
+    method: 'post',
+    body: {
+      entry_id: params.entryId,
+      bullet_id: params.bulletId,
+      text: params.text,
+      tags: params.tags ?? [],
+    },
+  })) as MasterProfile;
+}
+
 /**
  * Streams LLM resume parsing progress via SSE from a PDF upload or raw text input.
  *

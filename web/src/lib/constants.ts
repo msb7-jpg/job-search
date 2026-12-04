@@ -155,3 +155,16 @@ export type ProbeTarget = (typeof PROBE_TARGET)[keyof typeof PROBE_TARGET];
  * (Radix Select.Item disallows empty string values).
  */
 export const ALL_PROVIDERS_OPTION = '__all__' as const;
+
+/**
+ * Resume section categories used to group bullets in Tailor Studio.
+ */
+export const BULLET_SECTION_KIND = {
+  EXPERIENCE: 'experience',
+  ACADEMIC: 'academic',
+  PROJECT: 'project',
+  OTHER: 'other',
+} as const;
+
+/** A valid resume bullet section category. */
+export type BulletSectionKind = (typeof BULLET_SECTION_KIND)[keyof typeof BULLET_SECTION_KIND];

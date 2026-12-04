@@ -4,6 +4,7 @@ import { extractErrorMessage } from '@/lib/utils';
 import { configService, jobsService, profileService, runsService } from '@/services';
 import type { BlacklistCompanyParams } from '@/services/configService';
 import type { PatchTailorParams, UpdateJobStatusParams } from '@/services/jobsService';
+import type { AddProfileBulletParams } from '@/services/profileService';
 import type { TriggerRunPayload } from '@/services/runsService';
 import { showToast } from '@/state/signals';
 import type { MasterProfile, UserSearchConfig } from '@/types';
@@ -198,6 +199,28 @@ export function useRejudgeRun() {
     onError: err => {
       showToast({
         message: extractErrorMessage(err, 'Failed to start rejudge'),
+        variant: TOAST_VARIANT.ERROR,
+      });
+    },
+  });
+}
+
+/**
+ * Promotes an instruction-added bullet permanently into the candidate MasterProfile.
+ *
+ * @returns TanStack mutation handle for adding a bullet to MasterProfile.
+ */
+export function useAddProfileBullet() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: AddProfileBulletParams) => profileService.addProfileBullet(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: profileKeys.all });
+    },
+    onError: err => {
+      showToast({
+        message: extractErrorMessage(err, 'Failed to save bullet to Master Profile'),
         variant: TOAST_VARIANT.ERROR,
       });
     },

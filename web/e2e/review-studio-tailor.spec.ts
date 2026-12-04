@@ -40,6 +40,8 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     expect(llmLog.count).toBe(1);
     await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
     await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
+    await expect(page.locator('section[aria-label^="Experience:"]').first()).toBeVisible();
+    await expect(page.locator('[data-slot="badge"]', { hasText: /^(Modified|Unchanged)$/ })).toHaveCount(0);
     const templateSelect = page.getByRole('combobox', { name: 'Resume template' });
     await expect(templateSelect).toContainText(/Jake/i);
 
