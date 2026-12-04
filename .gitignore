@@ -27,8 +27,10 @@ app/data/master_profile.json
 web/node_modules/
 packages/*/node_modules/
 web/dist/
+extension/dist/
 .fallow/
 web/.fallow/
+extension/.fallow/
 web/.vite
 web/test-results/
 web/playwright-report/

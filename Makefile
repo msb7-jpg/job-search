@@ -2,7 +2,7 @@
 PYTHON := uv run python
 RUFF := uv run ruff
 
-.PHONY: help run all rejudge export-pdf harvest api web dev build-web serve gen-api-types check test test-e2e test-evals test-llm lint format sync clean
+.PHONY: help run all rejudge export-pdf harvest api web dev build-web build-ext serve gen-api-types check test test-e2e test-evals test-llm lint format sync clean
 
 help: ## Exibe esta lista de ajuda com todos os comandos disponíveis
 	@echo "======================================================================="
@@ -39,6 +39,9 @@ dev: ## Inicia backend (porta 8000) e frontend (porta 5173) juntos com reload au
 build-web: ## Gera o bundle de produção do frontend em web/dist
 	bun run --cwd web build
 
+build-ext: ## Compila a extensão Chrome (Tailwind CSS v4 + Manifest V3) em extension/dist
+	bunx --cwd web vite build --config ../extension/vite.config.mjs
+
 serve: build-web ## Compila o frontend e serve tudo via FastAPI na porta 8000
 	uv run uvicorn app.api.main:app --reload --host 127.0.0.1 --port 8000
 
@@ -56,6 +59,11 @@ check: ## Executa todos os gates mecânicos (ruff, hygiene AST, pyright, import-
 	bun run --cwd web format:check
 	bun run --cwd web lint
 	bun run --cwd web analyze
+	cd extension && ../web/node_modules/.bin/biome format src
+	cd extension && ../web/node_modules/.bin/eslint src
+	web/node_modules/.bin/fallow --root extension --only dead-code,dupes,health
+	bun test extension/src/linkedin.test.mjs
+	bunx --cwd web vite build --config ../extension/vite.config.mjs
 
 test: ## Executa a suíte de testes unitários do projeto
 	$(PYTHON) -m unittest discover tests

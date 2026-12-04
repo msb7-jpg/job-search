@@ -1,0 +1,9 @@
+{
+  "entry": ["src/popup.js"],
+  "ignorePatterns": ["dist/**", "src/**/*.test.mjs"],
+  "health": {
+    "maxCyclomatic": 15,
+    "maxCognitive": 20,
+    "maxCrap": 100
+  }
+}

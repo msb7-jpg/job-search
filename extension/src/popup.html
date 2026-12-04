@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Search Clipper</title>
+  </head>
+  <body class="bg-[#FAFAFA] text-[#09090B] p-4">
+    <main class="space-y-3.5">
+      <header class="flex items-center justify-between border-b border-zinc-200 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-xs font-semibold text-white">
+            JS
+          </span>
+          <div>
+            <h1 class="text-sm font-semibold leading-tight text-zinc-950">Job Search Clipper</h1>
+            <p class="text-[11px] text-zinc-500">Send directly to Command Center Inbox</p>
+          </div>
+        </div>
+        <a
+          id="open-dashboard-link"
+          href="http://127.0.0.1:8000"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+        >
+          Open Inbox
+        </a>
+      </header>
+
+      <div
+        id="linkedin-banner"
+        class="hidden items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
+      >
+        <span id="linkedin-banner-text" class="truncate font-medium"></span>
+        <button
+          id="reextract-btn"
+          type="button"
+          class="shrink-0 rounded-md border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-700 transition hover:bg-emerald-100"
+        >
+          Re-extract
+        </button>
+      </div>
+
+      <form id="clip-form" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs">
+        <div class="space-y-1">
+          <label for="job-url" class="block text-xs font-medium text-zinc-700">
+            Job URL <span class="font-normal text-zinc-400">(optional)</span>
+          </label>
+          <input
+            id="job-url"
+            name="url"
+            type="url"
+            placeholder="https://www.linkedin.com/jobs/view/..."
+            class="w-full rounded-lg border border-zinc-200 bg-[#FAFAFA] px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <label for="job-text" class="block text-xs font-medium text-zinc-700">
+              Job Description
+            </label>
+            <div class="flex items-center gap-2">
+              <span
+                id="html-lock-badge"
+                class="hidden rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700"
+              >
+                HTML locked
+              </span>
+              <button
+                id="unlock-edit-btn"
+                type="button"
+                class="hidden text-[11px] font-medium text-zinc-500 underline underline-offset-2 hover:text-zinc-900"
+              >
+                Edit manually
+              </button>
+              <span id="char-count" class="font-mono text-[11px] text-zinc-400">0 chars</span>
+            </div>
+          </div>
+          <textarea
+            id="job-text"
+            name="raw_text"
+            rows="8"
+            required
+            minlength="20"
+            placeholder="Paste the job posting text here (or open a LinkedIn Jobs tab to auto-extract)..."
+            class="w-full resize-y rounded-lg border border-zinc-200 bg-[#FAFAFA] px-2.5 py-2 text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+          ></textarea>
+        </div>
+
+        <button
+          id="submit-btn"
+          type="submit"
+          class="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span id="submit-label">Clip to Inbox</span>
+        </button>
+      </form>
+
+      <section
+        id="status-box"
+        class="hidden rounded-xl border px-3 py-2.5 text-xs"
+        aria-live="polite"
+      ></section>
+    </main>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>
