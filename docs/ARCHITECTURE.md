@@ -31,9 +31,9 @@ job-search/
 │   │   └── routers/          # jobs, outreach, runs, config, profile, tailor
 │   ├── core/                 # Settings, logging, UserSearchConfig (search_config.json)
 │   ├── data/                 # SQLite DB, search_config.json, master_profile.json, resumes/
-│   ├── db/                   # SQLite WAL engine, ORM models, dedup, ingest/jobs/runs/tailor repositories
+│   ├── db/                   # SQLite WAL engine, ORM models, dedup, ingest/jobs/runs/tailor/clip repositories
 │   ├── exporters/            # Jinja2-backed qualified/rejected job PDF & Markdown report exporters
-│   ├── llm/                  # Shared OpenAI-compatible HTTP client, health check & JSON extraction
+│   ├── llm/                  # Shared OpenAI-compatible HTTP client, health check, JSON extraction & job clipper parser
 │   ├── matchers/             # Keyword scoring & concurrent fail-closed LLM Judge
 │   ├── models/               # Pydantic models, StrEnums & MasterProfile domain/persistence
 │   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
@@ -43,6 +43,7 @@ job-search/
 │   ├── tailor/               # LLM resume parser, TailoredDiff, ATS scoring, verifier, PDF renderer
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> optional PDF
 │   └── main.py               # CLI entrypoint (run, rejudge, export-pdf)
+├── extension/                # Manifest V3 Chrome Extension (Tailwind CSS v4 + LinkedIn Jobs auto-extractor -> extension/dist/)
 ├── web/
 │   └── src/
 │       ├── api/              # openapi.d.ts, queryOptions, mutations
@@ -65,7 +66,7 @@ job-search/
 ## 3. Frontend ↔ Backend ↔ Database Communication
 
 ### 3.1 Serving & Proxy Topology
-- **Development (`make api` + `make web`):** Vite dev server (`:5173`) serves React and proxies `/api/*` requests to FastAPI (`:8000`). CORS allows `:5173` and `:4173`.
+- **Development (`make api` + `make web`):** Vite dev server (`:5173`) serves React and proxies `/api/*` requests to FastAPI (`:8000`). CORS allows `:5173`, `:4173`, and `chrome-extension://*` origins for the local Chrome Clipper extension (`make build-ext` → `extension/dist/`).
 - **Production (`make serve`):** FastAPI serves the built `web/dist/` static assets (`/assets/*`) and falls back non-API paths to `web/dist/index.html` (SPA routing).
 
 ### 3.2 Typed API Contract Pipeline

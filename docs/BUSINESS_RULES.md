@@ -62,18 +62,20 @@ Canonical source of domain invariants and system behavior.
   - Candidate identity, immutable job titles/dates, `experiences`, `academic_experiences`, `projects`, `skills`, `education`, and `qa_vault` live in `MasterProfile`.
   - Calling `POST /api/jobs/{job_id}/tailor` with an empty `MasterProfile` (no identity/experiences) MUST fail with HTTP `400`.
 - **Constrained `TailoredDiff`:**
-  - The LLM never writes a full resume; it only returns `TailoredDiff` (summary, selected skill groups, `selected_bullet_ids`, justified `bullet_rewrites`, `jd_rubric`, optional `cover_letter`, and `missing_keywords_honest_note`).
-  - Bullets are selected verbatim by default; rewrites are opt-in exceptions with `reason` and `target_term`.
+  - The LLM never writes a full resume; it only returns `TailoredDiff` (summary, selected skill groups, `selected_bullet_ids`, justified `bullet_rewrites`, optional `added_bullets` only when `custom_instructions` is provided, optional cross-language `localized_roles`/`localized_education`/`localized_languages`, `jd_rubric`, optional `cover_letter`, and `missing_keywords_honest_note`).
+  - Bullets are selected verbatim by default and rendered in the descending relevance order of `selected_bullet_ids` within each entry; rewrites are opt-in exceptions with `reason` and `target_term`.
+  - **User-Instructed Additions & Promotion:** Unprompted `added_bullets` (without `custom_instructions`) are flagged as `unprompted_added_bullet`; when explicitly instructed by the user against a valid `entry_id`, they are rendered, scored, and surfaced in Review Studio with a one-click **Save to Profile** action (`POST /api/profile/bullets`).
+  - Deterministic post-processing (`app/tailor/postprocess.py`, `app/tailor/skill_reconciler.py`) normalizes split/miscased technical terms (`FastAPI`, `LangChain`, `LLMs`, `APIs`), enforces implied 1st-person past action verbs on Portuguese bullets (`Projetei`, `Construí`, `Implementei` — never 3rd-person `Projetou`), and reconciles `selected_skill_groups` by domain (routing AI, Backend, Cloud/Data, Testing, and Frontend skills to matching groups, translating practice terms to PT-BR, and deduplicating bidirectional aliases like `GCP`/`Google Cloud` and `AWS`/`AWS S3`) so technologies evidenced in selected bullets and present in `MasterProfile` are never dropped or dumped into a generic bucket.
 - **Deterministic Verification (`verify_tailored_diff()`):**
   - Flags any unknown `bullet_id` not present in `MasterProfile`.
-  - Flags any newly introduced numeric metrics or percentages not present in the original bullet as `VerificationWarning`.
+  - Flags any newly introduced numeric metrics or percentages not present in the original bullet as `VerificationWarning`, normalizing PT/EN thousand and decimal separators (`1,500` == `1.500`) to avoid cross-language false positives.
 - **Multi-Template PDF Rendering & Guardrail (`MAX_RESUME_PAGES = 2`):**
   - `app/tailor/template_registry.py` registers selectable ATS HTML templates with **Jake's Resume** (`jakes`, `jakes.html.j2`) as the primary default and **Modern Emerald** (`modern`, `modern.html.j2`) as a secondary option.
   - `UserSearchConfig` persists `default_resume_template` (default `"jakes"`) and `resume_page_size` (`"a4"` or `"letter"`, default `"a4"`), and `TailoredResumeRow` persists `template_id` per tailored resume.
   - `render_tailored_resume_pdf()` renders the selected template via Headless Chromium with the configured `@page` size and checks page count with `pypdf`.
   - Switching templates on an existing tailored resume re-renders via `PATCH /api/jobs/{job_id}/tailor` without re-calling the LLM.
   - If `page_count > 2`, an overflow `VerificationWarning` is surfaced in Review Studio.
-- **Language Alignment:** Tailoring auto-detects PT vs EN from the job description and outputs section labels and text in that language.
+- **Language Alignment:** Tailoring auto-detects PT vs EN from the job description and localizes section labels, role titles (`localized_roles`), dates, locations/work modes, education (`localized_education`), languages (`localized_languages`), and bullet text into that target language via `app/tailor/localization.py`.
 
 ---
 
