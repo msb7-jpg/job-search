@@ -4,9 +4,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db_session
+from app.api.deps import get_db_session, get_settings
 from app.api.schemas import (
     ApplicationSchema,
+    ClipJobRequest,
+    ClipJobResponse,
     JobDetailSchema,
     JobEvaluationSchema,
     JobListResponse,
@@ -15,14 +17,22 @@ from app.api.schemas import (
     TailoredResumeSummarySchema,
     UpdateJobStatusRequest,
 )
+from app.core.user_config import load_search_config
 from app.db import (
+    CLIPPER_PROVIDER,
     JobRow,
     get_job_detail,
     get_latest_tailored_resume,
     get_tailored_job_ids,
     list_jobs,
+    resolve_clipped_url,
     update_application_status,
+    upsert_clipped_job,
 )
+from app.llm.job_clipper import ClippedJobExtractionError, parse_clipped_job_with_llm
+from app.matchers.resume_matcher import avaliar_compatibilidade
+from app.models.job import JobItem
+from app.shared.html_formatter import html_to_markdown
 from app.tailor.models import TailoredDiff
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -108,6 +118,53 @@ def api_list_jobs(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.post("/clip", response_model=ClipJobResponse)
+def api_clip_job(
+    payload: ClipJobRequest,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> ClipJobResponse:
+    try:
+        extracted = parse_clipped_job_with_llm(payload.raw_text, payload.url, settings=get_settings())
+    except ClippedJobExtractionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    formatted_html_md = html_to_markdown(payload.raw_html) if payload.raw_html.strip() else ""
+    description_md = formatted_html_md or extracted.description_md
+
+    resolved_url, external_id = resolve_clipped_url(payload.url, payload.raw_text)
+    item = JobItem(
+        job_id=external_id,
+        provider=CLIPPER_PROVIDER,
+        titulo=extracted.title,
+        empresa=extracted.company,
+        localizacao=extracted.location,
+        senioridade=extracted.seniority,
+        modelo_trabalho=extracted.work_model,
+        link=resolved_url,
+        descricao_completa=description_md,
+    )
+    profile = load_search_config().to_profile()
+    match = avaliar_compatibilidade(item, profile)
+    job_row, created = upsert_clipped_job(
+        session,
+        item,
+        layer1_score=match.perfil.score_porcentagem if match.perfil else 0,
+        matched_skills=match.perfil.habilidades_compativeis if match.perfil else [],
+    )
+    return ClipJobResponse(
+        job_id=job_row.id,
+        created=created,
+        title=job_row.title,
+        company=job_row.company,
+        location=job_row.location,
+        work_model=job_row.work_model,
+        seniority=job_row.seniority,
+        url=job_row.url,
+        application_status=job_row.application.status if job_row.application else "NEW",
+        llm_status=job_row.evaluation.llm_status if job_row.evaluation else "APPROVED",
     )
 
 

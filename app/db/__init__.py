@@ -1,5 +1,6 @@
 """Database package public API (ORM models, engine, deduplication, repositories)."""
 
+from app.db.clip_repo import CLIPPER_PROVIDER, resolve_clipped_url, upsert_clipped_job
 from app.db.dedup import KnownEvaluatedJobs, compute_canonical_key, compute_url_hash, deduplicate_job_items
 from app.db.engine import create_db_engine, init_db
 from app.db.ingest_repo import (
@@ -42,6 +43,7 @@ from app.db.tailor_repo import get_latest_tailored_resume, get_tailored_job_ids
 
 __all__ = [
     "ACTIVE_WORKFLOW_STATUSES",
+    "CLIPPER_PROVIDER",
     "VALID_APPLICATION_STATUSES",
     "ActiveScrapeRunError",
     "ApplicationRow",
@@ -79,10 +81,12 @@ __all__ = [
     "list_scrape_runs",
     "load_evaluated_job_keys",
     "reconcile_orphaned_running_runs",
+    "resolve_clipped_url",
     "row_to_job_item",
     "save_evaluation",
     "save_latest_scrape_run_logs",
     "save_scrape_query_stats",
     "update_application_status",
+    "upsert_clipped_job",
     "upsert_scraped_jobs",
 ]

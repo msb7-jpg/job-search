@@ -91,6 +91,25 @@ class UpdateJobStatusRequest(BaseModel):
     notes: str | None = None
 
 
+class ClipJobRequest(BaseModel):
+    url: str = Field(default="", max_length=2000)
+    raw_text: str = Field(min_length=20, max_length=50_000)
+    raw_html: str = Field(default="", max_length=250_000)
+
+
+class ClipJobResponse(BaseModel):
+    job_id: int
+    created: bool
+    title: str
+    company: str
+    location: str
+    work_model: str
+    seniority: str
+    url: str
+    application_status: str
+    llm_status: str
+
+
 class TriggerRunRequest(BaseModel):
     providers: list[str] | None = None
     use_proxy: bool = True
