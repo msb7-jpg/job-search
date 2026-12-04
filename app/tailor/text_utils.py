@@ -179,11 +179,13 @@ def collect_resume_text(profile: MasterProfile, diff: TailoredDiff | None = None
     active_bullets = diff.effective_bullets(original_bullets) if diff else original_bullets
     active_ids = set(active_bullets.keys())
 
+    added_entry_ids = {added.entry_id for added in diff.added_bullets} if diff else set()
+
     for exp in (*profile.experiences, *profile.academic_experiences):
-        if any(bullet.id in active_ids for bullet in exp.bullets):
+        if exp.id in added_entry_ids or any(bullet.id in active_ids for bullet in exp.bullets):
             segments.extend([exp.role, exp.company])
     for project in profile.projects:
-        if any(bullet.id in active_ids for bullet in project.bullets):
+        if project.id in added_entry_ids or any(bullet.id in active_ids for bullet in project.bullets):
             segments.extend([project.name, project.role, *project.tech_stack])
     segments.extend(active_bullets.values())
 

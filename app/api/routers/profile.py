@@ -2,10 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_settings, stream_worker_sse
-from app.models.profile import MasterProfile, ParsedResumeResult, load_master_profile, save_master_profile
+from app.models.profile import (
+    ExperienceBullet,
+    MasterProfile,
+    ParsedResumeResult,
+    load_master_profile,
+    save_master_profile,
+)
 from app.tailor.models import ProgressCallback
 from app.tailor.parser import ResumeParseError, extract_text_from_upload, parse_resume_with_llm
 
@@ -17,9 +24,37 @@ def api_get_profile() -> MasterProfile:
     return load_master_profile()
 
 
+class AddProfileBulletRequest(BaseModel):
+    entry_id: str = Field(max_length=80)
+    bullet_id: str = Field(max_length=80)
+    text: str = Field(min_length=1, max_length=500)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+
 @router.put("", response_model=MasterProfile)
 def api_update_profile(payload: MasterProfile) -> MasterProfile:
     return save_master_profile(payload)
+
+
+@router.post("/bullets", response_model=MasterProfile)
+def api_add_profile_bullet(payload: AddProfileBulletRequest) -> MasterProfile:
+    profile = load_master_profile()
+    target_entry = next(
+        (entry for entry in (*profile.experiences, *profile.academic_experiences, *profile.projects) if entry.id == payload.entry_id),
+        None,
+    )
+    if target_entry is None:
+        raise HTTPException(status_code=404, detail=f"Entrada '{payload.entry_id}' não encontrada no MasterProfile.")
+
+    clean_text = payload.text.strip()
+    norm_text = " ".join(clean_text.lower().split())
+    already_exists = any(
+        bullet.id == payload.bullet_id or " ".join(bullet.text.lower().split()) == norm_text for bullet in target_entry.bullets
+    )
+    if not already_exists:
+        target_entry.bullets.append(ExperienceBullet(id=payload.bullet_id, text=clean_text, tags=payload.tags))
+        save_master_profile(profile)
+    return profile
 
 
 @router.post("/parse", response_model=ParsedResumeResult)

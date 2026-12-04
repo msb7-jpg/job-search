@@ -66,6 +66,8 @@
       border-bottom: 0.75pt solid #000000;
       padding-bottom: 1pt;
       margin-bottom: 4.5pt;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .summary {
       font-size: 9.5pt;
@@ -120,6 +122,8 @@
     }
     .skills-list {
       padding-left: 8pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .skill-row {
       font-size: 9.3pt;
@@ -140,10 +144,12 @@
     {% if headline %}
     <div class="headline">{{ headline }}</div>
     {% endif %}
-    {% if contact_items %}
+    {% if contact_rows %}
     <div class="contact">
-      {% for item in contact_items %}
-        {% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}{% if not loop.last %}<span class="contact-sep">|</span>{% endif %}
+      {% for row in contact_rows %}
+      <div class="contact-row">
+        {% for item in row %}{% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}{% if not loop.last %}<span class="contact-sep">|</span>{% endif %}{% endfor %}
+      </div>
       {% endfor %}
     </div>
     {% endif %}
@@ -208,18 +214,18 @@
     {% for project in projects %}
     <div class="entry">
       <div class="entry-row">
-        <span class="entry-primary">
-          {{ project.name }}{% if project.tech_stack %} <span class="entry-secondary">| {{ project.tech_stack }}</span>{% endif %}
-        </span>
+        <span class="entry-primary">{{ project.name }}</span>
         {% if project.start_date or project.end_date %}
         <span class="entry-date">{{ project.start_date }}{% if project.end_date %} – {{ project.end_date }}{% endif %}</span>
         {% elif project.url_href %}
         <span class="entry-date"><a href="{{ project.url_href }}" style="color:#000;text-decoration:underline;">{{ project.url_label }}</a></span>
         {% endif %}
       </div>
-      {% if project.role or ((project.start_date or project.end_date) and project.url_href) %}
+      {% if project.role or project.tech_stack or ((project.start_date or project.end_date) and project.url_href) %}
       <div class="entry-row">
-        <span class="entry-secondary">{{ project.role }}</span>
+        <span class="entry-secondary">
+          {% if project.role %}{{ project.role }}{% if project.tech_stack %} | {% endif %}{% endif %}{% if project.tech_stack %}{{ project.tech_stack }}{% endif %}
+        </span>
         {% if (project.start_date or project.end_date) and project.url_href %}
         <span class="entry-location"><a href="{{ project.url_href }}" style="color:#000;text-decoration:underline;">{{ project.url_label }}</a></span>
         {% endif %}
@@ -237,10 +243,10 @@
   </section>
   {% endif %}
 
-  {% if profile.education %}
+  {% if education %}
   <section>
     <h2>{{ labels.education }}</h2>
-    {% for edu in profile.education %}
+    {% for edu in education %}
     <div class="entry">
       <div class="entry-row">
         <span class="entry-primary">{{ edu.institution }}</span>
@@ -283,12 +289,12 @@
   </section>
   {% endif %}
 
-  {% if profile.languages %}
+  {% if languages %}
   <section>
     <h2>{{ labels.languages }}</h2>
     <div class="skills-list">
       <div class="skill-row">
-        {% for lang_item in profile.languages %}
+        {% for lang_item in languages %}
         <span><strong class="skill-cat">{{ lang_item.language }}:</strong> {{ lang_item.proficiency }}{% if not loop.last %}<span class="contact-sep">|</span>{% endif %}</span>
         {% endfor %}
       </div>

@@ -58,6 +58,8 @@
       border-bottom: 1px solid #e4e4e7;
       padding-bottom: 2px;
       margin-bottom: 5px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .summary {
       font-size: 9.4pt;
@@ -65,6 +67,8 @@
     }
     .entry {
       margin-bottom: 6px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .entry-header {
       display: flex;
@@ -205,10 +209,10 @@
   </section>
   {% endif %}
 
-  {% if profile.education %}
+  {% if education %}
   <section>
     <h2>{{ labels.education }}</h2>
-    {% for edu in profile.education %}
+    {% for edu in education %}
     <div class="entry">
       <div class="entry-header">
         <span class="entry-title">{{ edu.institution }}{% if edu.degree %} — {{ edu.degree }}{% endif %}</span>
@@ -226,11 +230,11 @@
   </section>
   {% endif %}
 
-  {% if profile.languages %}
+  {% if languages %}
   <section>
     <h2>{{ labels.languages }}</h2>
     <div class="skill-row">
-      {% for lang_item in profile.languages %}
+      {% for lang_item in languages %}
       <span><strong>{{ lang_item.language }}:</strong> {{ lang_item.proficiency }}{% if not loop.last %} &nbsp;•&nbsp; {% endif %}</span>
       {% endfor %}
     </div>

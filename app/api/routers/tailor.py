@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session, get_settings, stream_worker_sse
@@ -26,6 +26,7 @@ templates_router = APIRouter(prefix="/api/tailor", tags=["tailor"])
 class TailorRequest(BaseModel):
     include_cover_letter: bool = False
     template_id: str | None = None
+    custom_instructions: str = Field(default="", max_length=1000)
 
 
 class PatchTailorRequest(BaseModel):
@@ -107,6 +108,7 @@ def api_tailor_job(
             search_config=search_config,
             profile=profile,
             settings=get_settings(),
+            custom_instructions=payload.custom_instructions,
         )
     except TailorGenerationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -150,6 +152,7 @@ def api_tailor_job_stream(
             search_config=search_config,
             profile=profile,
             settings=settings,
+            custom_instructions=payload.custom_instructions,
             on_progress=emit_stage,
         )
 
@@ -190,7 +193,7 @@ def api_update_tailor(
     template_id = _resolve_template_id_or_400(payload.template_id, fallback_template)
 
     profile = load_master_profile()
-    warnings = verify_tailored_diff(profile, payload.diff)
+    warnings = verify_tailored_diff(profile, payload.diff, allow_added_bullets=True)
     pdf_path, page_count, overflow_warning = render_tailored_resume_pdf(
         job_id=job_id,
         profile=profile,

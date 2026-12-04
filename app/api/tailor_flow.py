@@ -26,6 +26,7 @@ def generate_and_render_tailor(
     search_config: UserSearchConfig,
     profile: MasterProfile,
     settings: Settings,
+    custom_instructions: str = "",
     on_progress: ProgressCallback | None = None,
 ) -> tuple[TailoredDiff, list[dict], Path, int]:
     diff, warnings = generate_tailored_diff(
@@ -34,6 +35,7 @@ def generate_and_render_tailor(
         company=job_company,
         description_md=job_description_md,
         include_cover_letter=include_cover_letter,
+        custom_instructions=custom_instructions,
         settings=settings,
         on_progress=on_progress,
     )

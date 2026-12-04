@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 
-from app.models.profile import SkillGroup
+from app.models.profile import EducationEntry, LanguageEntry, SkillGroup
 
 ProgressCallback = Callable[[str, str, str], None]
 
@@ -33,6 +33,16 @@ class AtsScoreBreakdown(BaseModel):
 class BulletRewrite(BaseModel):
     """Reescrita excepcional e justificada de um bullet existente."""
 
+    text: str
+    reason: str = ""
+    target_term: str = ""
+
+
+class AddedBullet(BaseModel):
+    """Novo bullet criado explicitamente sob instrução customizada do usuário."""
+
+    id: str
+    entry_id: str
     text: str
     reason: str = ""
     target_term: str = ""
@@ -89,6 +99,10 @@ class TailoredDiff(BaseModel):
     selected_skill_groups: list[SkillGroup] = Field(default_factory=list)
     selected_bullet_ids: list[str] = Field(default_factory=list)
     bullet_rewrites: dict[str, BulletRewrite] = Field(default_factory=dict)
+    added_bullets: list[AddedBullet] = Field(default_factory=list)
+    localized_roles: dict[str, str] = Field(default_factory=dict)
+    localized_education: list[EducationEntry] = Field(default_factory=list)
+    localized_languages: list[LanguageEntry] = Field(default_factory=list)
     jd_rubric: JdRubric | None = None
     cover_letter_md: str = ""
     missing_keywords_honest_note: list[str] = Field(default_factory=list)
@@ -96,13 +110,16 @@ class TailoredDiff(BaseModel):
 
     def effective_bullets(self, original_bullets: dict[str, str]) -> dict[str, str]:
         """Resolve {bullet_id: texto} preservando originais verbatim quando não há reescrita."""
-        if not self.selected_bullet_ids and not self.bullet_rewrites:
+        added_map = {added.id: added.text for added in self.added_bullets if added.id}
+        if not self.selected_bullet_ids and not self.bullet_rewrites and not added_map:
             return dict(original_bullets)
-        ordered_ids = list(dict.fromkeys([*self.selected_bullet_ids, *self.bullet_rewrites.keys()]))
+        ordered_ids = list(dict.fromkeys([*self.selected_bullet_ids, *self.bullet_rewrites.keys(), *added_map.keys()]))
         resolved: dict[str, str] = {}
         for bullet_id in ordered_ids:
             if bullet_id in self.bullet_rewrites:
                 resolved[bullet_id] = self.bullet_rewrites[bullet_id].text
+            elif bullet_id in added_map:
+                resolved[bullet_id] = added_map[bullet_id]
             elif bullet_id in original_bullets:
                 resolved[bullet_id] = original_bullets[bullet_id]
         return resolved

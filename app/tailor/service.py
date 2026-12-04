@@ -1,15 +1,21 @@
-import re
+import json
 
 from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
 from app.models.profile import MasterProfile
 from app.shared.language import detect_jd_language
 from app.tailor.models import ProgressCallback, TailoredDiff, VerificationWarning
+from app.tailor.postprocess import (
+    extract_normalized_numbers,
+    normalize_diff_tech_terms,
+    normalize_pt_first_person_bullets,
+    reconcile_selected_skills,
+)
+from app.tailor.prompts import build_tailor_system_prompt
 from app.tailor.scoring import compute_ats_breakdown
 from app.tailor.text_utils import normalize_text, term_in_text
 
-_NUMBER_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
-_MAX_PROFILE_CATALOG_CHARS = 10_000
+_MAX_PROFILE_CATALOG_CHARS = 14_000
 
 
 class TailorGenerationError(RuntimeError):
@@ -49,14 +55,52 @@ def _normalize_rewrites(profile: MasterProfile, diff: TailoredDiff) -> None:
         del diff.bullet_rewrites[bullet_id]
 
 
-def verify_tailored_diff(profile: MasterProfile, diff: TailoredDiff) -> list[VerificationWarning]:
+def _verify_added_bullets(
+    profile: MasterProfile,
+    diff: TailoredDiff,
+    allow_added_bullets: bool,
+) -> tuple[set[str], list[VerificationWarning]]:
+    valid_entry_ids = {entry.id for entry in (*profile.experiences, *profile.academic_experiences, *profile.projects)}
+    valid_added_ids: set[str] = set()
+    warnings: list[VerificationWarning] = []
+    if diff.added_bullets and not allow_added_bullets:
+        warnings.append(
+            VerificationWarning(
+                bullet_id="added_bullets",
+                warning_type="unprompted_added_bullet",
+                details="Novos bullets criados sem instruções customizadas explícitas do usuário.",
+                tailored_text="; ".join(item.text for item in diff.added_bullets),
+            )
+        )
+        return valid_added_ids, warnings
+    for added in diff.added_bullets:
+        if added.entry_id not in valid_entry_ids:
+            warnings.append(
+                VerificationWarning(
+                    bullet_id=added.id or "added_bullet",
+                    warning_type="unknown_bullet_id",
+                    details=f"Entry ID '{added.entry_id}' não existe no MasterProfile.",
+                    tailored_text=added.text,
+                )
+            )
+        elif added.id:
+            valid_added_ids.add(added.id)
+    return valid_added_ids, warnings
+
+
+def verify_tailored_diff(
+    profile: MasterProfile,
+    diff: TailoredDiff,
+    *,
+    allow_added_bullets: bool = False,
+) -> list[VerificationWarning]:
     """Checagem determinística anti-alucinação e deduplicação global de reescritas."""
     original_bullets = profile.all_experience_bullets()
-    warnings: list[VerificationWarning] = []
+    valid_added_ids, warnings = _verify_added_bullets(profile, diff, allow_added_bullets)
     seen_unknown: set[str] = set()
 
     for bullet_id in [*diff.selected_bullet_ids, *diff.bullet_rewrites.keys()]:
-        if bullet_id not in original_bullets and bullet_id not in seen_unknown:
+        if bullet_id not in original_bullets and bullet_id not in valid_added_ids and bullet_id not in seen_unknown:
             seen_unknown.add(bullet_id)
             tailored_text = diff.bullet_rewrites[bullet_id].text if bullet_id in diff.bullet_rewrites else ""
             warnings.append(
@@ -79,8 +123,8 @@ def verify_tailored_diff(profile: MasterProfile, diff: TailoredDiff) -> list[Ver
             continue
 
         orig_text = original_bullets[bullet_id]
-        orig_nums = set(_NUMBER_RE.findall(orig_text))
-        new_nums = set(_NUMBER_RE.findall(rewrite.text)) - orig_nums
+        orig_nums = extract_normalized_numbers(orig_text)
+        new_nums = extract_normalized_numbers(rewrite.text) - orig_nums
         if new_nums:
             warnings.append(
                 VerificationWarning(
@@ -131,6 +175,7 @@ def generate_tailored_diff(
     company: str,
     description_md: str,
     include_cover_letter: bool = False,
+    custom_instructions: str = "",
     settings: Settings = default_settings,
     on_progress: ProgressCallback | None = None,
 ) -> tuple[TailoredDiff, list[VerificationWarning]]:
@@ -154,6 +199,7 @@ def generate_tailored_diff(
 
     bullet_catalog = [
         {
+            "id": exp.id,
             "company": exp.company,
             "role": exp.role,
             "bullets": [{"id": bullet.id, "text": bullet.text, "tags": bullet.tags} for bullet in exp.bullets],
@@ -162,6 +208,7 @@ def generate_tailored_diff(
     ]
     academic_catalog = [
         {
+            "id": academic.id,
             "institution": academic.company,
             "role": academic.role,
             "bullets": [{"id": bullet.id, "text": bullet.text, "tags": bullet.tags} for bullet in academic.bullets],
@@ -170,6 +217,7 @@ def generate_tailored_diff(
     ]
     project_catalog = [
         {
+            "id": project.id,
             "name": project.name,
             "role": project.role,
             "tech_stack": project.tech_stack,
@@ -180,55 +228,24 @@ def generate_tailored_diff(
     ]
     skill_catalog = [{"category": group.category, "skills": group.skills} for group in profile.skill_groups]
 
-    system_prompt = (
-        "You are an honest, precision resume tailoring assistant.\n"
-        f"Target output language: {lang_label}.\n"
-        "You MUST return ONLY a valid JSON object matching this exact schema:\n"
-        "{\n"
-        f'  "language": "{lang}",\n'
-        '  "headline": "concise role title aligned to JD",\n'
-        '  "tailored_summary": "2-3 sentence summary aligned to JD using ONLY real facts from the profile",\n'
-        '  "selected_skill_groups": [{"category": "...", "skills": ["..."]}],\n'
-        '  "selected_bullet_ids": ["existing_bullet_id_1", "existing_bullet_id_2"],\n'
-        '  "bullet_rewrites": {\n'
-        '    "<existing_bullet_id>": {"text": "...", "reason": "why rewrite is needed", "target_term": "exact JD term surfaced"}\n'
-        "  },\n"
-        '  "jd_rubric": {\n'
-        '    "ats_keywords": ["8-20 concrete technical/domain ATS terms from JD, NO stopwords"],\n'
-        '    "required_skills": ["concrete hard skills/tech requested by JD"],\n'
-        '    "skill_alignments": [{"skill": "technical skill or tool required by JD (include BOTH met and missing technical skills; NEVER include degrees, education, languages, or seniority)", "matched_by": ["exact candidate skill or bullet ID"], "met": true}],\n'
-        '    "responsibilities": [{"topic": "concise JD duty", "evidence_bullet_ids": ["matching_bullet_id"], "evidence": "brief justification"}],\n'
-        '    "qualifications": [{"requirement": "degree/education/language/seniority/compliance requirement", "met": true, "evidence": "brief note"}],\n'
-        '    "readability_checks": [{"label": "Action-oriented bullets with clear impact", "passed": true}]\n'
-        "  },\n"
-        f'  "cover_letter_md": "{"concise 3-paragraph cover letter" if include_cover_letter else ""}",\n'
-        '  "missing_keywords_honest_note": ["ONLY missing technical skills/tools requested by JD (never degrees or education)"]\n'
-        "}\n\n"
-        "STRICT ANTI-HALLUCINATION, VERBATIM-DEFAULT & GLOBAL DEDUPLICATION RULES:\n"
-        "1. NEVER invent companies, dates, degrees, or numeric metrics.\n"
-        "2. Put ALL chosen bullet IDs in `selected_bullet_ids` using ONLY exact IDs from the professional, academic, or project catalogs (target a crisp 1-2 page ATS resume).\n"
-        "3. VERBATIM BY DEFAULT: leave `bullet_rewrites` EMPTY `{}` for bullets that already fit well in the target language. NEVER paraphrase for style or swap synonyms (e.g. do NOT replace 'alta disponibilidade' with 'estabilidade' or 'fluxos' with 'rotinas').\n"
-        "4. HOLISTIC RESUME-WIDE DEDUPLICATION: Before adding ANY entry to `bullet_rewrites` for a JD `target_term`, verify that `target_term` is NOT already present in `tailored_summary`, `selected_skill_groups`, or ANY other bullet in `selected_bullet_ids`. If it is already covered anywhere else in the selected resume, DO NOT rewrite another bullet to repeat it.\n"
-        "5. NO FACT AMPUTATION: NEVER delete real technologies, tools, infrastructure specifics, or metrics from an original bullet just because they are absent from the JD.\n"
-        "6. Only add an entry to `bullet_rewrites` for: (a) cross-language translation (PT <-> EN), or (b) naturally surfacing an exact JD `target_term` that the candidate genuinely performed in that bullet and that is missing elsewhere in the selected resume, always filling `reason` and `target_term`.\n"
-        "7. Include relevant academic experiences, monitorias, and project bullet IDs in `selected_bullet_ids` when they reinforce qualifications for the role.\n"
-        "8. In `selected_skill_groups`, ONLY include skills the candidate actually has, reordered to prioritize JD matches.\n"
-        "9. Put missing technical skills/tools in BOTH `jd_rubric.skill_alignments` (with `met: false`, `matched_by: []`) and `missing_keywords_honest_note`; keep degrees, education, and seniority ONLY in `jd_rubric.qualifications`."
-    )
+    system_prompt = build_tailor_system_prompt(lang, lang_label, include_cover_letter)
 
-    profile_section = (
-        f"Default Summary: {profile.default_summary}\n"
-        f"Experiences Catalog: {bullet_catalog}\n"
-        f"Academic Experiences & Monitorias Catalog: {academic_catalog}\n"
-        f"Projects Catalog: {project_catalog}\n"
-        f"Skills Catalog: {skill_catalog}\n"
-        f"Education: {[edu.model_dump(mode='json') for edu in profile.education]}\n"
-        f"Languages: {[lang_item.model_dump(mode='json') for lang_item in profile.languages]}"
-    )[:_MAX_PROFILE_CATALOG_CHARS]
+    profile_payload = {
+        "default_summary": profile.default_summary,
+        "experiences": bullet_catalog,
+        "academic_experiences": academic_catalog,
+        "projects": project_catalog,
+        "skill_groups": skill_catalog,
+        "education": [edu.model_dump(mode="json") for edu in profile.education],
+        "languages": [lang_item.model_dump(mode="json") for lang_item in profile.languages],
+    }
+    profile_section = json.dumps(profile_payload, ensure_ascii=False, separators=(",", ":"))[:_MAX_PROFILE_CATALOG_CHARS]
 
+    clean_instructions = custom_instructions.strip()
+    instructions_block = f"\n\n=== USER CUSTOM INSTRUCTIONS ===\n{clean_instructions}" if clean_instructions else ""
     user_prompt = (
         f"=== TARGET JOB ===\nTitle: {job_title}\nCompany: {company}\nDescription:\n{description_md[:4500]}\n\n"
-        f"=== CANDIDATE PROFILE ===\n{profile_section}"
+        f"=== CANDIDATE PROFILE ===\n{profile_section}{instructions_block}"
     )
 
     _emit("matching_sections", "active", "Evaluating JD rubric & selecting profile evidence")
@@ -261,7 +278,10 @@ def generate_tailored_diff(
 
     _emit("rewriting_diff", "active", "Verifying metrics & anti-hallucination constraints")
     _normalize_rewrites(profile, diff)
-    warnings = verify_tailored_diff(profile, diff)
+    normalize_diff_tech_terms(diff)
+    normalize_pt_first_person_bullets(diff)
+    reconcile_selected_skills(profile, diff)
+    warnings = verify_tailored_diff(profile, diff, allow_added_bullets=bool(clean_instructions))
     diff.ats_breakdown = compute_ats_breakdown(
         profile=profile,
         diff=diff,
