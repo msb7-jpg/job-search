@@ -92,7 +92,7 @@ export function ExperiencePoolCard({
           </Button>
         </div>
 
-        {experiences.length === 0 && <p className="text-xs text-zinc-400">No entries added yet.</p>}
+        {experiences.length === 0 && <p className="text-xs text-zinc-500">No entries added yet.</p>}
 
         <div className="space-y-4">
           {experiences.map((exp, expIndex) => (
@@ -140,7 +140,7 @@ export function ExperiencePoolCard({
               <div className="space-y-1.5">
                 {exp.bullets.map((bullet, bulletIndex) => (
                   <div key={bullet.id} className="flex items-center gap-2">
-                    <span className="w-5 shrink-0 text-right font-mono text-[11px] text-zinc-400">
+                    <span className="w-5 shrink-0 text-right font-mono text-[11px] text-zinc-500">
                       {bulletIndex + 1}.
                     </span>
                     <Input

@@ -19,6 +19,23 @@ function clampNumber(rawValue: string, min: number, max: number, fallback: numbe
   return Math.max(min, Math.min(max, Math.round(parsed)));
 }
 
+/** Clamps non-empty numeric input immediately while allowing temporary empty text during editing. */
+function handleClampedChange(
+  rawValue: string,
+  min: number,
+  max: number,
+  fallback: number,
+  inputSignal: { value: string | null },
+  onApply: (nextValue: number) => void,
+): void {
+  if (rawValue.trim() === '') {
+    inputSignal.value = '';
+    return;
+  }
+  inputSignal.value = null;
+  onApply(clampNumber(rawValue, min, max, fallback));
+}
+
 /**
  * Form card for editing seniority, remote-only, minimum match threshold, and max years experience.
  */
@@ -57,18 +74,13 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
             min={0}
             max={100}
             value={matchInput.value ?? String(draft.threshold_minimo_match)}
-            onChange={event => {
-              matchInput.value = event.target.value;
-            }}
+            onChange={event =>
+              handleClampedChange(event.target.value, 0, 100, draft.threshold_minimo_match, matchInput, next =>
+                onChange({ ...draft, threshold_minimo_match: next }),
+              )
+            }
             onBlur={() => {
-              const clamped = clampNumber(
-                matchInput.value ?? String(draft.threshold_minimo_match),
-                0,
-                100,
-                draft.threshold_minimo_match,
-              );
               matchInput.value = null;
-              onChange({ ...draft, threshold_minimo_match: clamped });
             }}
           />
         </label>
@@ -79,18 +91,13 @@ export function ThresholdsCard({ draft, onChange }: ThresholdsCardProps) {
             min={0}
             max={20}
             value={yearsInput.value ?? String(draft.max_anos_experiencia)}
-            onChange={event => {
-              yearsInput.value = event.target.value;
-            }}
+            onChange={event =>
+              handleClampedChange(event.target.value, 0, 20, draft.max_anos_experiencia, yearsInput, next =>
+                onChange({ ...draft, max_anos_experiencia: next }),
+              )
+            }
             onBlur={() => {
-              const clamped = clampNumber(
-                yearsInput.value ?? String(draft.max_anos_experiencia),
-                0,
-                20,
-                draft.max_anos_experiencia,
-              );
               yearsInput.value = null;
-              onChange({ ...draft, max_anos_experiencia: clamped });
             }}
           />
         </label>

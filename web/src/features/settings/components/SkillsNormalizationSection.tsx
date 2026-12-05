@@ -107,12 +107,12 @@ export function SkillsNormalizationSection({ draft, onChangeDraft }: SkillsNorma
         </div>
 
         {skillEntries.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-400">
+          <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-500">
             No skills mapped yet. Add a canonical skill and its regex aliases above.
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-zinc-400">
+            <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-zinc-500">
               <span className="col-span-4">Canonical Skill</span>
               <span className="col-span-7">Aliases / Regex Pattern</span>
               <span className="col-span-1 text-right">Action</span>

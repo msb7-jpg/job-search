@@ -95,7 +95,7 @@ export function QueryGroupCard({
       </div>
 
       {queries.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-200 bg-zinc-50/60 px-3 py-3 text-center text-xs text-zinc-400">
+        <p className="rounded-lg border border-dashed border-zinc-200 bg-zinc-50/60 px-3 py-3 text-center text-xs text-zinc-500">
           No queries configured yet. Add one below.
         </p>
       ) : (

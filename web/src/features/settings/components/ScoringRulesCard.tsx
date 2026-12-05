@@ -50,12 +50,12 @@ export function ScoringRulesCard({ rules, onChange }: ScoringRulesCardProps) {
       </div>
 
       {rules.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-400">
+        <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-500">
           No scoring rules configured. Add a rule to weight specific skill combinations.
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-zinc-400">
+          <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-zinc-500">
             <span className="col-span-6">Skills (comma-separated)</span>
             <span className="col-span-2">Points</span>
             <span className="col-span-3">Match Mode</span>

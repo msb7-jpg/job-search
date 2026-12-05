@@ -52,7 +52,7 @@ export function EducationCard({ education, onChangeEducation }: EducationCardPro
         </Button>
       </div>
 
-      {education.length === 0 && <p className="text-xs text-zinc-400">No education entries added yet.</p>}
+      {education.length === 0 && <p className="text-xs text-zinc-500">No education entries added yet.</p>}
 
       <div className="space-y-3">
         {education.map((edu, idx) => (

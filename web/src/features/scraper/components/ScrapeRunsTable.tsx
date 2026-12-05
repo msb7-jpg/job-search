@@ -83,7 +83,7 @@ export function ScrapeRunsTable({
           <TableBody>
             {runs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="h-24 text-center text-xs text-zinc-400">
+                <TableCell colSpan={10} className="h-24 text-center text-xs text-zinc-500">
                   No scrape runs yet. Select providers above and click &quot;Run Scrape Now&quot;.
                 </TableCell>
               </TableRow>

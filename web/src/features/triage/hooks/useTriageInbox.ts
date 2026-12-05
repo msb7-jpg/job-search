@@ -2,7 +2,7 @@ import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries, runQueries } from '@/api/queries';
 import { JOB_STATUS } from '@/lib/constants';
 import { selectedJobIdSignal, showToast } from '@/state/signals';
-import { useComputed, useSignal } from '@preact/signals-react';
+import { useSignal } from '@preact/signals-react';
 import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
 import { TRIAGE_STATUS_TOAST, type InboxStatusFilter, type TriageActionStatus } from '../constants';
@@ -48,15 +48,15 @@ export function useTriageInbox() {
     jobQueries.list(buildTriageQueryParams(statusFilter.value, providerFilter.value, debouncedSearch, pageLimit.value)),
   );
   const jobs = listQuery.data?.items ?? [];
-  const activeSelectedId = useComputed(() => resolveActiveJobId(jobs, selectedJobIdSignal.value));
+  const activeSelectedId = resolveActiveJobId(jobs, selectedJobIdSignal.value);
 
-  const detailQuery = useQuery(jobQueries.detail(activeSelectedId.value ?? 0));
+  const detailQuery = useQuery(jobQueries.detail(activeSelectedId ?? 0));
   const runsOverviewQuery = useQuery(runQueries.overview());
   const statusMutation = useUpdateJobStatus();
   const blacklistMutation = useBlacklistCompany();
 
   const handleStatusAction = (status: TriageActionStatus) => {
-    const targetId = activeSelectedId.value;
+    const targetId = activeSelectedId;
     if (!targetId) return;
     const previousStatus =
       detailQuery.data?.application?.status ?? (isViewingIgnored ? JOB_STATUS.IGNORED : JOB_STATUS.NEW);
@@ -83,11 +83,11 @@ export function useTriageInbox() {
   };
 
   useTriageKeyboard({
-    selectedJobId: activeSelectedId.value,
+    selectedJobId: activeSelectedId,
     selectedJobUrl: detailQuery.data?.url,
     isIgnoredTab: isViewingIgnored,
     onMoveSelection: delta => {
-      const nextId = resolveOffsetJobId(jobs, activeSelectedId.value, delta);
+      const nextId = resolveOffsetJobId(jobs, activeSelectedId, delta);
       if (nextId !== null) selectedJobIdSignal.value = nextId;
     },
     onStatusAction: handleStatusAction,
@@ -105,7 +105,7 @@ export function useTriageInbox() {
     loadMore: () => {
       pageLimit.value = Math.min(500, pageLimit.value + 100);
     },
-    selectedId: activeSelectedId.value,
+    selectedId: activeSelectedId,
     setStatusFilter: (nextStatus: InboxStatusFilter) => {
       statusFilter.value = nextStatus;
       pageLimit.value = 100;

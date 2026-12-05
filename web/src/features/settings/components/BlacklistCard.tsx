@@ -56,7 +56,7 @@ export function BlacklistCard({ companies, onChange }: BlacklistCardProps) {
         </Button>
       </div>
       {companies.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-400">
+        <div className="rounded-lg border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-500">
           No companies blacklisted yet.
         </div>
       ) : (

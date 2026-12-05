@@ -133,7 +133,7 @@ export function SettingsSidebarNav({ activeSection, counts, dirtyMap, onSelect }
         aria-orientation="vertical"
         className="flex gap-1 overflow-x-auto md:flex-col md:overflow-x-visible"
       >
-        <div className="hidden px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase md:block">
+        <div className="hidden px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase md:block">
           Pipeline
         </div>
         {PIPELINE_ITEMS.map(item => (
@@ -146,7 +146,7 @@ export function SettingsSidebarNav({ activeSection, counts, dirtyMap, onSelect }
             onSelect={onSelect}
           />
         ))}
-        <div className="hidden px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase md:block">
+        <div className="hidden px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase md:block">
           Output
         </div>
         {OUTPUT_ITEMS.map(item => (
