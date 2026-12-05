@@ -27,7 +27,7 @@ test.describe('Scraper Control -> Evaluate Pending LLM -> Triage Inbox', () => {
     await expect(page.getByText('Junior Python API Developer')).toHaveCount(0);
     await page.getByRole('button', { name: /Scraper/i }).click();
 
-    const retryBtn = page.getByRole('button', { name: /Retry Pending LLM \(1\)/i });
+    const retryBtn = page.getByRole('button', { name: /Evaluate Pending Now/i });
     await expect(retryBtn).toBeVisible();
     await expect(retryBtn).toBeEnabled();
 
@@ -41,14 +41,14 @@ test.describe('Scraper Control -> Evaluate Pending LLM -> Triage Inbox', () => {
     await retryBtn.click();
     await rejudgeRes;
 
-    // Then: pending count drops to 0 once background rejudge finishes
-    await expect(page.getByRole('button', { name: /Retry Pending LLM \(0\)/i })).toBeVisible();
+    // Then: pending banner disappears once background rejudge finishes
+    await expect(retryBtn).toHaveCount(0);
 
     const llmLog = await getRecordedLlmRequests(request);
     expect(llmLog.count).toBeGreaterThanOrEqual(1);
 
     // And: navigating to Inbox shows the newly approved job
-    await page.getByRole('button', { name: /^Inbox$/i }).click();
+    await page.getByRole('button', { name: /^Inbox(\s+\d+)?$/i }).click();
     await expect(page.getByRole('heading', { name: 'Junior Python API Developer' })).toBeVisible();
   });
 

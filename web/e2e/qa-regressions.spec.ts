@@ -30,9 +30,9 @@ test.describe('QA Semantic Regressions', () => {
     await expect(matchInput).toHaveValue('100');
 
     // Bug #4: switch away and back -> unsaved draft (100) survives
-    await page.getByRole('button', { name: /^Inbox$/i }).click();
+    await page.getByRole('button', { name: /^Inbox(\s+\d+)?$/i }).click();
     await expect(page).toHaveURL('/');
-    await page.getByRole('button', { name: /^Settings$/i }).click();
+    await page.getByRole('button', { name: /^Settings(\s+Unsaved changes)?$/i }).click();
     await expect(page.getByLabel('Min Keyword Match (%)')).toHaveValue('100');
 
     // Bug #2: Browser Back returns to Inbox
@@ -41,18 +41,20 @@ test.describe('QA Semantic Regressions', () => {
     await expect(page.getByRole('heading', { name: 'Junior Python Dev' })).toBeVisible();
 
     // Bug #3: Save Settings clears override so external Blacklist from Inbox reflects in Settings
-    await page.getByRole('button', { name: /^Settings$/i }).click();
+    await page.getByRole('button', { name: /^Settings(\s+Unsaved changes)?$/i }).click();
     const saveSettingsRes = page.waitForResponse(
       res => res.url().includes('/api/config') && res.request().method() === 'PUT' && res.status() === 200
     );
     await page.getByRole('button', { name: /Save Settings/i }).click();
     await saveSettingsRes;
 
-    await page.getByRole('button', { name: /^Inbox$/i }).click();
+    await page.getByRole('button', { name: /^Inbox(\s+\d+)?$/i }).click();
     const blacklistRes = page.waitForResponse(
       res => res.url().includes('/api/config/blacklist') && res.status() === 200
     );
-    await page.getByRole('button', { name: /^Blacklist$/i }).click();
+    await page.getByRole('button', { name: /More actions/i }).click();
+    await page.getByRole('menuitem', { name: /Blacklist/i }).click();
+    await page.getByRole('button', { name: /Blacklist Company/i }).click();
     await blacklistRes;
 
     await page.getByRole('button', { name: /^Settings$/i }).click();

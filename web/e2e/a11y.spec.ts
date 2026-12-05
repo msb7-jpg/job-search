@@ -57,7 +57,7 @@ test.describe('Accessibility (WCAG 2.1 A/AA) across all views', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /^Scraper$/i }).click();
-    await expect(page.getByRole('button', { name: /Retry Pending LLM/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Run Scrape Now/i })).toBeVisible();
     await expectNoA11yViolations(page);
 
     await page.getByRole('button', { name: /^Profile$/i }).click();

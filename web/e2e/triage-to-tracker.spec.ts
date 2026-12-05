@@ -89,7 +89,9 @@ test.describe('Triage Inbox -> Tracker & Settings cross-screen flows', () => {
     const blacklistRes = page.waitForResponse(
       res => res.url().includes('/api/config/blacklist') && res.status() === 200
     );
-    await page.getByRole('button', { name: /^Blacklist$/i }).click();
+    await page.getByRole('button', { name: /More actions/i }).click();
+    await page.getByRole('menuitem', { name: /Blacklist/i }).click();
+    await page.getByRole('button', { name: /Blacklist Company/i }).click();
     await blacklistRes;
 
     // Then: BlockedCorp is gone from Inbox, SafeCorp remains
