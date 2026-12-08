@@ -81,4 +81,5 @@ Canonical source of domain invariants and system behavior.
 
 ## 6. Recruiter Outreach
 
-- Recruiter LinkedIn URL, connection state (`recruiter_connected`), and drafted DM (`outreach_dm_md`) are persisted per job on `ApplicationRow` via `PATCH /api/jobs/{job_id}/recruiter` and `POST /api/jobs/{job_id}/outreach-dm`.
+- Recruiter LinkedIn URL, connection state (`recruiter_connected`), connection request note (`outreach_connection_md`), and drafted DM (`outreach_dm_md`) are persisted per job on `ApplicationRow` via `PATCH /api/jobs/{job_id}/recruiter` and `POST /api/jobs/{job_id}/outreach-dm`.
+- AI outreach drafting (`POST /api/jobs/{job_id}/outreach-dm`) supports `message_type="connection"` and `message_type="dm"` with optional `custom_instructions` (max 500 chars) oriented toward booking a quick interview/chat, **requires** a valid LinkedIn personal profile URL (`linkedin.com/in/<slug>`, failing with HTTP `400` if missing or invalid), deterministically extracts the recruiter's first name from the profile slug for personalized greetings, and strictly enforces `<= 300` characters for `"connection"` notes.

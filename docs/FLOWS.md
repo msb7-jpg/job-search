@@ -45,7 +45,7 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 ## 5. AI CV Tailoring Studio & PDF Preview
 
 1. User clicks **Tailor** on any job → `studioJobIdSignal` opens `ReviewStudioModal.tsx`.
-2. User optionally enters **Extra Instructions** (e.g., emphasizing a stack or adding a real experience to an existing role) and clicks **Generate Tailored Resume** → `POST /api/jobs/{id}/tailor/stream` (SSE via `readSseStream()`):
+2. User optionally enters **Extra Instructions** (e.g., emphasizing a stack or adding a real experience to an existing role) and clicks **Generate Tailored Resume** → `POST /api/jobs/{id}/tailor/stream` (SSE via `readSseStream()`, tracked per-job in the global `tailorSessionStore.ts` Preact Signal so closing and reopening the modal mid-tailoring preserves live `TailoringProgressView` progress and notifies via toast if it finishes while closed):
    - Streams real-time backend `stage` events (`reading_profile`, `analyzing_jd`, `matching_sections`, `rewriting_diff`, `rendering_pdf`) to `TailoringProgressView.tsx`.
    - Loads `MasterProfile` (emits `error` event if empty).
    - LLM generates constrained `TailoredDiff` (PT or EN matching JD, including optional cross-language `localized_roles`, `localized_education`, `localized_languages`, and `added_bullets` when `custom_instructions` is provided) + `jd_rubric` (with semantic `skill_alignments`, `responsibilities`, `qualifications`, and `readability_checks`).
@@ -61,7 +61,7 @@ Step-by-step runtime flows across UI, API, pipeline, and SQLite.
 
 1. User opens **Tracker** (`ApplicationTrackerPage.tsx`) in **Kanban** (`@dnd-kit`) or **Table** (`DataTable`) mode, with shared role/company search, a **PDF** badge on jobs with generated resumes (`has_tailored_resume`), and an optional **Show Rejected** toggle.
 2. Dragging a card (onto a column or another card in that column) or selecting a new status calls `PATCH /api/jobs/{id}/status` across `SAVED` → `TAILORING` → `READY_TO_APPLY` → `APPLIED` → `INTERVIEWING` → `OFFER` / `REJECTED`; `NotesModal` supports `Ctrl/Cmd+Enter` to save and prompts before discarding unsaved edits.
-3. Inside a job's outreach modal, user edits recruiter LinkedIn URL / connection status (`PATCH /api/jobs/{id}/recruiter`) and drafts a tailored LinkedIn DM (`POST /api/jobs/{id}/outreach-dm`); `Cancel` discards unsaved changes and reverts any modal-drafted DM.
+3. Inside a job's outreach modal, user enters the recruiter's LinkedIn profile URL (`/in/...`, required to enable AI drafting, showing a live `Greeting: <FirstName>` preview), optionally adds pre-generation **Instructions for AI** (or picks a quick preset such as `Applied · 15m chat` or `2-day follow-up`), toggles connection status (`PATCH /api/jobs/{id}/recruiter`), and switches between **Connection (≤300)** (compact LinkedIn connection request note strictly capped at 300 chars, saved to `outreach_connection_md`) and **Direct Message** (interview-oriented outreach saved to `outreach_dm_md`) via `POST /api/jobs/{id}/outreach-dm`; `Cancel` discards unsaved changes and reverts any modal-drafted messages.
 
 ---
 
