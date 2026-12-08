@@ -1,10 +1,10 @@
 import { configQueries, jobQueries, profileQueries, tailorQueries } from '@/api/queries';
-import type { TailoredDiff, VerificationWarning } from '@/types';
+import type { TailoredDiff } from '@/types';
 import { useSignal } from '@preact/signals-react';
 import { useQuery } from '@tanstack/react-query';
-import { buildOriginalBulletMap, extractAtsBreakdown, type TailorProgressStep } from '../types';
+import { buildOriginalBulletMap, extractAtsBreakdown } from '../types';
 import { resolveDiffAndWarnings, resolveDisplayMeta, resolveTemplateId } from './reviewStudioHelpers';
-import { createInitialTailorSteps } from './tailorSteps';
+import { readTailorSessionSnapshot } from './tailorSessionStore';
 import { useReviewStudioActions } from './useReviewStudioActions';
 
 /**
@@ -20,22 +20,23 @@ export function useReviewStudio(jobId: number) {
   const templates = useQuery(tailorQueries.templates()).data ?? [];
 
   const diffOverride = useSignal<TailoredDiff | null>(null);
-  const warningsOverride = useSignal<VerificationWarning[] | null>(null);
   const templateOverride = useSignal<string | null>(null);
   const customInstructions = useSignal('');
-  const pageCount = useSignal<number | null>(null);
-  const pdfVersion = useSignal(1);
   const isDirty = useSignal(false);
   const includeCoverLetter = useSignal(false);
-  const isGenerating = useSignal(false);
-  const steps = useSignal<TailorProgressStep[]>(createInitialTailorSteps());
 
-  const diffState = resolveDiffAndWarnings(detail, diffOverride.value, warningsOverride.value);
+  const session = readTailorSessionSnapshot(jobId);
+  const effectiveDiff = diffOverride.value ?? session.lastDiff;
+  const effectiveTemplate = templateOverride.value ?? session.lastTemplateId;
+  const persistedResume = detail ? detail.tailored_resume : null;
+  const defaultTemplate = searchConfig ? searchConfig.default_resume_template : undefined;
+
+  const diffState = resolveDiffAndWarnings(detail, effectiveDiff, session.lastWarnings);
   const displayMeta = resolveDisplayMeta(detail, profile);
   const templateId = resolveTemplateId(
-    templateOverride.value,
-    detail?.tailored_resume?.template_id,
-    searchConfig?.default_resume_template,
+    effectiveTemplate,
+    persistedResume ? persistedResume.template_id : undefined,
+    defaultTemplate,
   );
 
   const actions = useReviewStudioActions({
@@ -43,15 +44,10 @@ export function useReviewStudio(jobId: number) {
     templateId,
     diffDraft: diffState.diffDraft,
     diffOverride,
-    warningsOverride,
     templateOverride,
-    pageCount,
-    pdfVersion,
     isDirty,
     includeCoverLetter,
     customInstructions,
-    isGenerating,
-    steps,
   });
 
   return {
@@ -63,13 +59,13 @@ export function useReviewStudio(jobId: number) {
     templateId,
     atsBreakdown: extractAtsBreakdown(diffState.diffDraft),
     originalBullets: buildOriginalBulletMap(profile),
-    steps: steps.value,
-    pageCount: pageCount.value,
-    pdfVersion: pdfVersion.value,
+    steps: session.steps,
+    pageCount: session.pageCount,
+    pdfVersion: session.pdfVersion,
     isDirty: isDirty.value,
     includeCoverLetter: includeCoverLetter.value,
     customInstructions: customInstructions.value,
-    isGenerating: isGenerating.value,
+    isGenerating: session.isGenerating,
     setDiffDraft: (next: TailoredDiff | null) => {
       diffOverride.value = next;
       isDirty.value = next !== null;

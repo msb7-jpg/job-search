@@ -1,13 +1,11 @@
 import { useAddProfileBullet, usePatchTailor, useUpdateJobStatus } from '@/api/mutations';
-import { jobKeys } from '@/api/queries';
 import { JOB_STATUS } from '@/lib/constants';
 import { showToast, studioJobIdSignal } from '@/state/signals';
-import type { TailoredDiff, VerificationWarning } from '@/types';
+import type { TailoredDiff, TailorResponse } from '@/types';
 import type { Signal } from '@preact/signals-react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { TailorProgressStep } from '../types';
-import { persistDirtyDiff, runStreamTailor } from './reviewStudioHelpers';
-import { applyTailorStageEvent, createInitialTailorSteps } from './tailorSteps';
+import { persistDirtyDiff } from './reviewStudioHelpers';
+import { recordTailorPatchResult, startTailorSession } from './tailorSessionStore';
 
 /** Inputs required by `useReviewStudioActions` to coordinate tailoring, re-rendering, and profile promotion. */
 export interface UseReviewStudioActionsParams {
@@ -19,24 +17,14 @@ export interface UseReviewStudioActionsParams {
   diffDraft: TailoredDiff | null;
   /** Signal holding local unsaved diff override. */
   diffOverride: Signal<TailoredDiff | null>;
-  /** Signal holding verification warnings override. */
-  warningsOverride: Signal<VerificationWarning[] | null>;
   /** Signal holding local template ID override. */
   templateOverride: Signal<string | null>;
-  /** Signal holding rendered PDF page count. */
-  pageCount: Signal<number | null>;
-  /** Signal holding cache-busting PDF version counter. */
-  pdfVersion: Signal<number>;
   /** Signal tracking whether manual edits remain unrendered. */
   isDirty: Signal<boolean>;
   /** Signal controlling cover letter generation. */
   includeCoverLetter: Signal<boolean>;
   /** Signal holding optional custom tailoring instructions. */
   customInstructions: Signal<string>;
-  /** Signal tracking active SSE tailoring request. */
-  isGenerating: Signal<boolean>;
-  /** Signal holding live tailoring progress steps. */
-  steps: Signal<TailorProgressStep[]>;
 }
 
 /**
@@ -51,40 +39,26 @@ export function useReviewStudioActions(params: UseReviewStudioActionsParams) {
   const statusMutation = useUpdateJobStatus();
   const addBulletMutation = useAddProfileBullet();
 
-  const applyTailorResult = (
-    diff: TailoredDiff,
-    warnings: VerificationWarning[],
-    nextPageCount: number,
-    nextTemplateId?: string,
-  ) => {
-    params.diffOverride.value = diff;
-    params.warningsOverride.value = warnings;
-    if (nextTemplateId) params.templateOverride.value = nextTemplateId;
-    params.pageCount.value = nextPageCount;
-    params.pdfVersion.value += 1;
+  const applyTailorResult = (res: TailorResponse) => {
+    params.diffOverride.value = null;
+    if (res.template_id) params.templateOverride.value = res.template_id;
     params.isDirty.value = false;
+    recordTailorPatchResult(params.jobId, res);
   };
 
   const handleGenerate = async () => {
-    params.steps.value = createInitialTailorSteps();
-    params.isGenerating.value = true;
-    const res = await runStreamTailor(
-      {
-        jobId: params.jobId,
-        includeCoverLetter: params.includeCoverLetter.value,
-        templateId: params.templateId,
-        customInstructions: params.customInstructions.value,
-      },
-      {
-        onStage: event => {
-          params.steps.value = applyTailorStageEvent(params.steps.value, event);
-        },
-      },
-    );
-    params.isGenerating.value = false;
-    if (!res) return;
-    applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id);
-    await queryClient.invalidateQueries({ queryKey: jobKeys.all });
+    params.diffOverride.value = null;
+    params.isDirty.value = false;
+    const res = await startTailorSession({
+      jobId: params.jobId,
+      includeCoverLetter: params.includeCoverLetter.value,
+      templateId: params.templateId,
+      customInstructions: params.customInstructions.value,
+      queryClient,
+    });
+    if (res && res.template_id) {
+      params.templateOverride.value = res.template_id;
+    }
   };
 
   const handleRerender = (overrideTemplateId?: string) => {
@@ -96,9 +70,7 @@ export function useReviewStudioActions(params: UseReviewStudioActionsParams) {
         coverLetterMd: params.diffDraft.cover_letter_md,
         templateId: overrideTemplateId ?? params.templateId,
       },
-      {
-        onSuccess: res => applyTailorResult(res.diff, res.verification_warnings, res.page_count, res.template_id),
-      },
+      { onSuccess: applyTailorResult },
     );
   };
 
@@ -117,7 +89,7 @@ export function useReviewStudioActions(params: UseReviewStudioActionsParams) {
     });
     if (patchRes === null) return;
     if (patchRes !== 'clean') {
-      applyTailorResult(patchRes.diff, patchRes.verification_warnings, patchRes.page_count, patchRes.template_id);
+      applyTailorResult(patchRes);
     }
     statusMutation.mutate(
       { jobId: params.jobId, status: JOB_STATUS.READY_TO_APPLY },

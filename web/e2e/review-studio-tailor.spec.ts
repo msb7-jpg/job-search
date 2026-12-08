@@ -86,4 +86,52 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     const detailJson = (await detailRes.json()) as { application: { status: string } };
     expect(detailJson.application.status).toBe('READY_TO_APPLY');
   });
+
+  test('Given an in-flight tailoring stream, When closing and reopening Review Studio, Then loading progress stays visible until completion', async ({
+    page,
+    request,
+  }) => {
+    const { job_ids } = await resetAndSeedE2E(request, {
+      jobs: [
+        {
+          title: 'Python AI Engineer',
+          company: 'StreamKeep',
+          url: 'https://example.com/jobs/tailor-stream-keep',
+          app_status: 'SAVED',
+        },
+      ],
+    });
+    const jobId = job_ids[0];
+
+    let releaseStream!: () => void;
+    const streamGate = new Promise<void>(resolve => {
+      releaseStream = resolve;
+    });
+
+    await page.route(`**/api/jobs/${jobId}/tailor/stream`, async route => {
+      const response = await route.fetch();
+      const body = await response.body();
+      await streamGate;
+      await route.fulfill({ response, body });
+    });
+
+    await page.goto('/?tab=tracker');
+    await page.getByRole('button', { name: /^Tailor$/i }).click();
+    await expect(page.getByText('Tailor Studio', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /Generate Tailored Resume/i }).click();
+    await expect(page.getByText(/Tailoring your resume for StreamKeep/i)).toBeVisible();
+
+    // Close modal mid-tailoring
+    await page.getByRole('button', { name: /Close Review Studio/i }).click();
+    await expect(page.getByText('Tailor Studio', { exact: true })).toHaveCount(0);
+
+    // Reopen same job while stream is still in flight -> loading view must still be shown
+    await page.getByRole('button', { name: /^Tailor$/i }).click();
+    await expect(page.getByText(/Tailoring your resume for StreamKeep/i)).toBeVisible();
+
+    // Release stream and verify seamless transition to tailored diff + PDF preview
+    releaseStream();
+    await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
+  });
 });
