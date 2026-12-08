@@ -9,7 +9,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="job-search", description="Pipeline local-first de busca e triagem de vagas.")
     subparsers = parser.add_subparsers(dest="command")
 
-    run_parser = subparsers.add_parser("run", help="Executa coleta concorrente, deduplicação SQLite, LLM Judge e PDF.")
+    run_parser = subparsers.add_parser("run", help="Executa coleta concorrente, deduplicação SQLite e LLM Judge.")
     run_parser.add_argument(
         "--providers",
         nargs="+",
@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("--no-proxy", action="store_true", help="Desativa o pool de proxies nesta execução.")
     run_parser.add_argument("--no-llm", action="store_true", help="Desativa o LLM Judge nesta execução.")
-    run_parser.add_argument("--no-pdf", action="store_true", help="Pula a geração de relatórios PDF.")
+    run_parser.add_argument("--pdf", action="store_true", help="Gera relatórios PDF ao final da execução.")
 
     subparsers.add_parser("rejudge", help="Reavalia vagas com status PENDING no SQLite sem re-executar scrapers.")
     subparsers.add_parser("export-pdf", help="Regenera os relatórios PDF a partir do SQLite.")
@@ -43,7 +43,7 @@ def main() -> None:
         run_pipeline(
             settings=settings,
             providers_filter=getattr(args, "providers", None),
-            skip_pdf=getattr(args, "no_pdf", False),
+            skip_pdf=not getattr(args, "pdf", False),
         )
     elif command == "rejudge":
         rejudge_pending_jobs(settings=settings)

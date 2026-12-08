@@ -10,7 +10,7 @@ help: ## Exibe esta lista de ajuda com todos os comandos disponíveis
 	@echo "======================================================================="
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-run: ## Executa o Pipeline Unificado (Provedores -> SQLite -> LLM Judge -> PDFs)
+run: ## Executa o Pipeline Unificado (Provedores -> SQLite -> LLM Judge)
 	$(PYTHON) -m app.main run
 
 all: run ## Alias para 'make run'

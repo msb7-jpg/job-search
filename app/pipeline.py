@@ -146,7 +146,7 @@ def export_pdfs_from_db(settings: Settings = default_settings) -> None:
 def rejudge_pending_jobs(
     settings: Settings = default_settings,
     profile: Profile | None = None,
-    skip_pdf: bool = False,
+    skip_pdf: bool = True,
 ) -> tuple[int, int, int]:
     """Reavalia todas as vagas com llm_status='PENDING' no SQLite sem re-executar scrapers."""
     user_config = load_search_config()
@@ -208,7 +208,7 @@ def run_pipeline(
     settings: Settings = default_settings,
     profile: Profile | None = None,
     providers_filter: list[str] | None = None,
-    skip_pdf: bool = False,
+    skip_pdf: bool = True,
     use_user_config: bool = True,
 ) -> dict[str, int]:
     """Executa o pipeline completo: coleta -> deduplicação SQLite -> filtro/LLM -> PDF."""
