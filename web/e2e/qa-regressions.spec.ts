@@ -81,10 +81,14 @@ test.describe('QA Semantic Regressions', () => {
     await page.getByRole('button', { name: /^Outreach$/i }).click();
 
     await page.getByRole('button', { name: /^Connect$/i }).click();
+    await page
+      .getByPlaceholder('https://www.linkedin.com/in/recruiter-name')
+      .fill('https://www.linkedin.com/in/maria-cancel-1234/');
+    await page.getByRole('button', { name: /Direct Message/i }).click();
     const dmRes = page.waitForResponse(
       res => res.url().includes(`/api/jobs/${jobId}/outreach-dm`) && res.status() === 200
     );
-    await page.getByRole('button', { name: /Draft Tailored DM/i }).click();
+    await page.getByRole('button', { name: /Draft DM/i }).click();
     await dmRes;
 
     await page.getByRole('button', { name: /^Cancel$/i }).click();
@@ -92,10 +96,11 @@ test.describe('QA Semantic Regressions', () => {
 
     const detailRes = await request.get(`http://127.0.0.1:18000/api/jobs/${jobId}`);
     const detail = (await detailRes.json()) as {
-      application: { recruiter_connected: boolean; outreach_dm_md: string };
+      application: { recruiter_connected: boolean; outreach_dm_md: string; recruiter_linkedin_url: string };
     };
     expect(detail.application.recruiter_connected).toBe(false);
     expect(detail.application.outreach_dm_md).toBe('');
+    expect(detail.application.recruiter_linkedin_url).toBe('');
   });
 
   test('Bugs #6, #8, #9: Provider filter keeps options, Tailor keeps NEW job in Inbox, and X does not fire on Ignored tab', async ({

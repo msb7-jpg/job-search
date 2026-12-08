@@ -17,6 +17,7 @@ from app.models.job import JobItem
 from app.models.match import LlmEvaluation, MatchLevelEnum, ProfileMatch, ResumeMatch
 from app.models.profile import ExperienceBullet, ExperienceEntry, MasterProfile, ProfileIdentity, SkillGroup
 from app.outreach.repository import save_outreach_dm, update_recruiter_info
+from app.outreach.service import CONNECTION_NOTE_MAX_CHARS, extract_recruiter_name_from_url
 
 
 def _sample_profile() -> MasterProfile:
@@ -25,6 +26,8 @@ def _sample_profile() -> MasterProfile:
             full_name="Jane Doe",
             headline="Python Backend Engineer",
             location="Remote",
+            linkedin_url="https://www.linkedin.com/in/janedoe",
+            github_url="https://github.com/janedoe",
         ),
         default_summary="Backend engineer focused on Python, FastAPI, and distributed APIs.",
         experiences=[
@@ -105,6 +108,7 @@ class TestRecruiterOutreach(unittest.TestCase):
                 "recruiter_linkedin_url": "  https://www.linkedin.com/in/recruiter-jane/  ",
                 "recruiter_connected": True,
                 "outreach_dm_md": "Hi! Excited about the Backend Python role at Orbit Tech.",
+                "outreach_connection_md": "Hi Jane! Excited about the Python role at Orbit Tech.",
             },
         )
         self.assertEqual(patch_resp.status_code, 200)
@@ -112,6 +116,7 @@ class TestRecruiterOutreach(unittest.TestCase):
         self.assertEqual(body["recruiter_linkedin_url"], "https://www.linkedin.com/in/recruiter-jane/")
         self.assertTrue(body["recruiter_connected"])
         self.assertEqual(body["outreach_dm_md"], "Hi! Excited about the Backend Python role at Orbit Tech.")
+        self.assertEqual(body["outreach_connection_md"], "Hi Jane! Excited about the Python role at Orbit Tech.")
 
         # Partial update should keep untouched fields intact
         toggle_resp = self.client.patch(
@@ -161,23 +166,78 @@ class TestRecruiterOutreach(unittest.TestCase):
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
             patch("app.llm.client.requests.post", return_value=fake_response) as mock_post,
         ):
-            resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
+            resp = self.client.post(
+                f"/api/jobs/{self.job_id}/outreach-dm",
+                json={
+                    "message_type": "dm",
+                    "recruiter_linkedin_url": "https://www.linkedin.com/in/maria-silva-1234abcd/",
+                    "custom_instructions": "Mention I just applied and ask for a 15-minute chat.",
+                },
+            )
 
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["job_id"], self.job_id)
+        self.assertEqual(data["message_type"], "dm")
+        self.assertEqual(data["recruiter_name"], "Maria")
         self.assertNotIn("<think>", data["outreach_dm_md"])
         self.assertIn("Orbit Tech", data["outreach_dm_md"])
+        sent_payload = mock_post.call_args.kwargs["json"]
+        self.assertIn("Maria", sent_payload["messages"][0]["content"])
+        self.assertIn("15-minute chat", sent_payload["messages"][1]["content"])
+        self.assertIn("https://github.com/janedoe", sent_payload["messages"][1]["content"])
         mock_post.assert_called_once()
 
-        # Verify persisted DM is returned by GET /api/jobs
+        # Verify persisted DM and URL are returned by GET /api/jobs
         list_resp = self.client.get("/api/jobs")
         self.assertEqual(list_resp.status_code, 200)
-        self.assertEqual(list_resp.json()["items"][0]["application"]["outreach_dm_md"], data["outreach_dm_md"])
+        listed_app = list_resp.json()["items"][0]["application"]
+        self.assertEqual(listed_app["outreach_dm_md"], data["outreach_dm_md"])
+        self.assertEqual(listed_app["recruiter_linkedin_url"], "https://www.linkedin.com/in/maria-silva-1234abcd/")
+
+    def test_generate_connection_note_caps_at_300_chars_and_preserves_dm(self) -> None:
+        long_draft = "Hi Ana! " + ("Python FastAPI backend microservices experience at Orbit Tech. " * 10)
+        fake_long = MagicMock()
+        fake_long.raise_for_status.return_value = None
+        fake_long.json.return_value = {"choices": [{"message": {"content": long_draft}}]}
+
+        with (
+            patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
+            patch("app.llm.client.requests.post", side_effect=[fake_long, requests.ConnectionError("retry offline")]),
+        ):
+            resp = self.client.post(
+                f"/api/jobs/{self.job_id}/outreach-dm",
+                json={
+                    "message_type": "connection",
+                    "recruiter_linkedin_url": "https://br.linkedin.com/in/ana-costa-987654/",
+                },
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["message_type"], "connection")
+        self.assertEqual(data["recruiter_name"], "Ana")
+        self.assertLessEqual(len(data["outreach_connection_md"]), CONNECTION_NOTE_MAX_CHARS)
+        self.assertTrue(data["outreach_connection_md"].startswith("Hi Ana!"))
+
+    def test_extract_recruiter_name_and_url_validation(self) -> None:
+        self.assertEqual(extract_recruiter_name_from_url("https://www.linkedin.com/in/maria-silva-1234/"), "Maria")
+        self.assertEqual(extract_recruiter_name_from_url("https://br.linkedin.com/in/jos%C3%A9-oliveira/"), "José")
+        self.assertEqual(extract_recruiter_name_from_url("https://linkedin.com/in/recruiter-clara-hr/"), "Clara")
+        self.assertIsNone(extract_recruiter_name_from_url("https://linkedin.com/in/123456789/"))
+
+        missing_url_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm", json={"message_type": "connection"})
+        self.assertEqual(missing_url_resp.status_code, 400)
+        invalid_url_resp = self.client.post(
+            f"/api/jobs/{self.job_id}/outreach-dm",
+            json={"message_type": "dm", "recruiter_linkedin_url": "https://www.linkedin.com/company/orbit-tech"},
+        )
+        self.assertEqual(invalid_url_resp.status_code, 400)
 
     def test_generate_outreach_dm_fails_closed_on_empty_profile_or_llm_error(self) -> None:
+        valid_payload = {"message_type": "dm", "recruiter_linkedin_url": "https://www.linkedin.com/in/maria-silva/"}
         with patch("app.outreach.service.load_master_profile", return_value=MasterProfile()):
-            empty_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
+            empty_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm", json=valid_payload)
         self.assertEqual(empty_resp.status_code, 400)
         self.assertIn("MasterProfile", empty_resp.json()["detail"])
 
@@ -185,7 +245,7 @@ class TestRecruiterOutreach(unittest.TestCase):
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
             patch("app.llm.client.requests.post", side_effect=requests.ConnectionError("LLM offline")),
         ):
-            llm_err_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
+            llm_err_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm", json=valid_payload)
         self.assertEqual(llm_err_resp.status_code, 502)
         self.assertIn("LLM", llm_err_resp.json()["detail"])
 
@@ -197,11 +257,11 @@ class TestRecruiterOutreach(unittest.TestCase):
             patch("app.outreach.service.load_master_profile", return_value=_sample_profile()),
             patch("app.llm.client.requests.post", return_value=blank_response),
         ):
-            blank_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm")
+            blank_resp = self.client.post(f"/api/jobs/{self.job_id}/outreach-dm", json=valid_payload)
         self.assertEqual(blank_resp.status_code, 502)
 
         # Missing job returns 404
-        missing_resp = self.client.post("/api/jobs/99999/outreach-dm")
+        missing_resp = self.client.post("/api/jobs/99999/outreach-dm", json=valid_payload)
         self.assertEqual(missing_resp.status_code, 404)
 
     def test_repository_creates_application_when_missing(self) -> None:

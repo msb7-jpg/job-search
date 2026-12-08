@@ -1,4 +1,5 @@
 import type { paths } from '@/api/openapi';
+import type { OutreachMessageType } from '@/lib/constants';
 import { apiFetch, buildApiUrl, type QueryParams } from '@/services/client';
 import { readSseStream, type SseStreamHandlers } from '@/services/sse';
 import type {
@@ -33,6 +34,20 @@ export interface UpdateRecruiterParams {
   recruiterConnected?: boolean;
   /** Optional drafted or edited outreach DM text. */
   outreachDmMd?: string;
+  /** Optional drafted or edited LinkedIn connection request note text. */
+  outreachConnectionMd?: string;
+}
+
+/** Variables for generating an LLM-drafted recruiter outreach message. */
+export interface GenerateOutreachDmParams {
+  /** Database ID of the target job. */
+  jobId: number;
+  /** Outreach format (`connection` max 300 chars or `dm`). */
+  messageType: OutreachMessageType;
+  /** Recruiter LinkedIn profile URL used for validation and name extraction. */
+  recruiterLinkedinUrl: string;
+  /** Optional instructions guiding focus, application reference, or follow-up angle. */
+  customInstructions?: string;
 }
 
 /** Variables for patching manual Review Studio edits and re-rendering the PDF. */
@@ -113,20 +128,26 @@ export async function updateRecruiter(params: UpdateRecruiterParams): Promise<Jo
       recruiter_linkedin_url: params.recruiterLinkedinUrl,
       recruiter_connected: params.recruiterConnected,
       outreach_dm_md: params.outreachDmMd,
+      outreach_connection_md: params.outreachConnectionMd,
     },
   })) as JobApplication;
 }
 
 /**
- * Requests an LLM-drafted, role-tailored LinkedIn outreach DM for a job.
+ * Requests an LLM-drafted, role-tailored LinkedIn outreach message (DM or Connection note).
  *
- * @param jobId - Database ID of the target job.
- * @returns Generated outreach DM payload.
+ * @param params - Target job ID, message type, and recruiter LinkedIn profile URL.
+ * @returns Generated outreach message payload.
  */
-export async function generateOutreachDm(jobId: number) {
+export async function generateOutreachDm(params: GenerateOutreachDmParams) {
   return apiFetch('/api/jobs/{job_id}/outreach-dm', {
     method: 'post',
-    pathParams: { job_id: jobId },
+    pathParams: { job_id: params.jobId },
+    body: {
+      message_type: params.messageType,
+      recruiter_linkedin_url: params.recruiterLinkedinUrl,
+      custom_instructions: params.customInstructions ?? '',
+    },
   });
 }
 

@@ -148,8 +148,12 @@ def build_default_fixtures() -> dict[str, Any]:
             "suggested_inhire_terms": ["python", "fastapi"],
         },
         "outreach_dm": (
-            "Hi! I saw the Backend Python Engineer opening and would love to connect. "
+            "Hi Maria! I saw the Backend Python Engineer opening at OutreachLabs and would love to connect. "
             "I have built FastAPI and React services and am excited about your engineering team."
+        ),
+        "outreach_connection": (
+            "Hi Maria! Excited about the Backend Python Engineer role at OutreachLabs — "
+            "I build FastAPI and React services and would love to connect."
         ),
     }
 
@@ -178,6 +182,8 @@ class FakeLlmState:
                 return json.dumps(self.fixtures["tailor"], ensure_ascii=False)
             if "suggested_primary_skill" in system_msg:
                 return json.dumps(self.fixtures["parse"], ensure_ascii=False)
+            if "Connection Request" in system_msg:
+                return str(self.fixtures["outreach_connection"])
             if "LinkedIn DM" in system_msg:
                 return str(self.fixtures["outreach_dm"])
             return json.dumps({"status": "ok"})

@@ -31,6 +31,7 @@ class ApplicationSchema(BaseModel):
     recruiter_linkedin_url: str = ""
     recruiter_connected: bool = False
     outreach_dm_md: str = ""
+    outreach_connection_md: str = ""
     applied_at: datetime | None = None
     updated_at: datetime
 
@@ -203,11 +204,22 @@ class UpdateRecruiterRequest(BaseModel):
     recruiter_linkedin_url: str | None = None
     recruiter_connected: bool | None = None
     outreach_dm_md: str | None = None
+    outreach_connection_md: str | None = None
+
+
+class GenerateOutreachDmRequest(BaseModel):
+    message_type: Literal["dm", "connection"] = "dm"
+    recruiter_linkedin_url: str | None = None
+    custom_instructions: str = Field(default="", max_length=500)
 
 
 class GenerateOutreachDmResponse(BaseModel):
     job_id: int
+    message_type: Literal["dm", "connection"] = "dm"
     outreach_dm_md: str
+    outreach_connection_md: str = ""
+    recruiter_linkedin_url: str = ""
+    recruiter_name: str | None = None
 
 
 class ProbeQueryRequest(BaseModel):

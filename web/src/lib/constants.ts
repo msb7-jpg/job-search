@@ -168,3 +168,17 @@ export const BULLET_SECTION_KIND = {
 
 /** A valid resume bullet section category. */
 export type BulletSectionKind = (typeof BULLET_SECTION_KIND)[keyof typeof BULLET_SECTION_KIND];
+
+/**
+ * Supported recruiter outreach message formats.
+ */
+export const OUTREACH_MESSAGE_TYPE = {
+  CONNECTION: 'connection',
+  DM: 'dm',
+} as const;
+
+/** A valid recruiter outreach message format. */
+export type OutreachMessageType = (typeof OUTREACH_MESSAGE_TYPE)[keyof typeof OUTREACH_MESSAGE_TYPE];
+
+/** LinkedIn maximum character limit for connection request notes. */
+export const OUTREACH_CONNECTION_MAX_CHARS = 300;

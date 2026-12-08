@@ -541,6 +541,11 @@ export interface components {
              * @default
              */
             outreach_dm_md: string;
+            /**
+             * Outreach Connection Md
+             * @default
+             */
+            outreach_connection_md: string;
             /** Applied At */
             applied_at?: string | null;
             /**
@@ -744,12 +749,46 @@ export interface components {
             /** Bullets */
             bullets?: components["schemas"]["ExperienceBullet"][];
         };
+        /** GenerateOutreachDmRequest */
+        GenerateOutreachDmRequest: {
+            /**
+             * Message Type
+             * @default dm
+             * @enum {string}
+             */
+            message_type: "dm" | "connection";
+            /** Recruiter Linkedin Url */
+            recruiter_linkedin_url?: string | null;
+            /**
+             * Custom Instructions
+             * @default
+             */
+            custom_instructions: string;
+        };
         /** GenerateOutreachDmResponse */
         GenerateOutreachDmResponse: {
             /** Job Id */
             job_id: number;
+            /**
+             * Message Type
+             * @default dm
+             * @enum {string}
+             */
+            message_type: "dm" | "connection";
             /** Outreach Dm Md */
             outreach_dm_md: string;
+            /**
+             * Outreach Connection Md
+             * @default
+             */
+            outreach_connection_md: string;
+            /**
+             * Recruiter Linkedin Url
+             * @default
+             */
+            recruiter_linkedin_url: string;
+            /** Recruiter Name */
+            recruiter_name?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1532,6 +1571,8 @@ export interface components {
             recruiter_connected?: boolean | null;
             /** Outreach Dm Md */
             outreach_dm_md?: string | null;
+            /** Outreach Connection Md */
+            outreach_connection_md?: string | null;
         };
         /**
          * UserSearchConfig
@@ -1798,7 +1839,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GenerateOutreachDmRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -129,7 +129,13 @@ def test_llm_call_sites_enforce_max_tokens_and_profile_cap(monkeypatch: pytest.M
 
     generate_tailored_diff(profile=profile, job_title="Backend", company="Acme", description_md="Python FastAPI")
     parse_resume_with_llm("Python developer resume text")
-    generate_outreach_dm(job_title="Backend", company="Acme", description_md="Python FastAPI", profile=profile)
+    generate_outreach_dm(
+        job_title="Backend",
+        company="Acme",
+        description_md="Python FastAPI",
+        recruiter_linkedin_url="https://www.linkedin.com/in/maria-silva-1234/",
+        profile=profile,
+    )
 
     assert len(captured_payloads) == 3
     assert all(isinstance(payload.get("max_tokens"), int) and payload["max_tokens"] > 0 for payload in captured_payloads)

@@ -34,8 +34,9 @@ def update_recruiter_info(
     recruiter_linkedin_url: str | None = None,
     recruiter_connected: bool | None = None,
     outreach_dm_md: str | None = None,
+    outreach_connection_md: str | None = None,
 ) -> ApplicationRow | None:
-    """Persist recruiter LinkedIn URL, connection status, and optional DM draft for a job."""
+    """Persist recruiter LinkedIn URL, connection status, and optional DM/connection drafts for a job."""
     app_row = _get_or_create_application(session, job_id)
     if app_row is None:
         return None
@@ -46,6 +47,8 @@ def update_recruiter_info(
         app_row.recruiter_connected = recruiter_connected
     if outreach_dm_md is not None:
         app_row.outreach_dm_md = outreach_dm_md
+    if outreach_connection_md is not None:
+        app_row.outreach_connection_md = outreach_connection_md
 
     app_row.updated_at = _utcnow()
     session.commit()
@@ -53,13 +56,25 @@ def update_recruiter_info(
     return app_row
 
 
-def save_outreach_dm(session: Session, job_id: int, dm_text: str) -> ApplicationRow | None:
-    """Persist a generated or edited outreach DM on the job's ApplicationRow."""
+def save_outreach_dm(
+    session: Session,
+    job_id: int,
+    dm_text: str,
+    *,
+    message_type: str = "dm",
+    recruiter_linkedin_url: str | None = None,
+) -> ApplicationRow | None:
+    """Persist a generated or edited outreach message (DM or connection note) on ApplicationRow."""
     app_row = _get_or_create_application(session, job_id)
     if app_row is None:
         return None
 
-    app_row.outreach_dm_md = dm_text
+    if recruiter_linkedin_url is not None:
+        app_row.recruiter_linkedin_url = recruiter_linkedin_url.strip()
+    if message_type == "connection":
+        app_row.outreach_connection_md = dm_text
+    else:
+        app_row.outreach_dm_md = dm_text
     app_row.updated_at = _utcnow()
     session.commit()
     session.refresh(app_row)

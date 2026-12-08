@@ -50,6 +50,7 @@ def _apply_additive_migrations(conn) -> None:
     _ensure_column(conn, "applications", app_cols, "recruiter_linkedin_url", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "applications", app_cols, "recruiter_connected", "BOOLEAN NOT NULL DEFAULT 0")
     _ensure_column(conn, "applications", app_cols, "outreach_dm_md", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "applications", app_cols, "outreach_connection_md", "TEXT NOT NULL DEFAULT ''")
 
     tailor_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tailored_resumes)"))}
     _ensure_column(conn, "tailored_resumes", tailor_cols, "template_id", "TEXT NOT NULL DEFAULT 'jakes'")
@@ -79,9 +80,9 @@ def _sanitize_legacy_job_records(conn) -> None:
             """
             INSERT INTO applications (
                 job_id, status, notes, applied_at, updated_at,
-                recruiter_linkedin_url, recruiter_connected, outreach_dm_md
+                recruiter_linkedin_url, recruiter_connected, outreach_dm_md, outreach_connection_md
             )
-            SELECT j.id, 'NEW', '', NULL, CURRENT_TIMESTAMP, '', 0, ''
+            SELECT j.id, 'NEW', '', NULL, CURRENT_TIMESTAMP, '', 0, '', ''
             FROM jobs j
             INNER JOIN job_evaluations e ON e.job_id = j.id
             LEFT JOIN applications a ON a.job_id = j.id

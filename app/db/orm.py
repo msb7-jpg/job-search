@@ -82,6 +82,7 @@ class ApplicationRow(Base):
     recruiter_linkedin_url: Mapped[str] = mapped_column(Text, default="")
     recruiter_connected: Mapped[bool] = mapped_column(Boolean, default=False)
     outreach_dm_md: Mapped[str] = mapped_column(Text, default="")
+    outreach_connection_md: Mapped[str] = mapped_column(Text, default="")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

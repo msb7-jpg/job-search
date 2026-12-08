@@ -33,6 +33,7 @@ def test_eval_outreach_dm_contract_and_semantics(live_llm_settings) -> None:
         job_title="Junior Python Backend Engineer",
         company="CloudNova",
         description_md="Looking for a Junior Python/FastAPI developer to build reliable REST APIs.",
+        recruiter_linkedin_url="https://www.linkedin.com/in/ana-costa-1234/",
         profile=profile,
         settings=live_llm_settings,
     )

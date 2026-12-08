@@ -63,6 +63,7 @@ def _serialize_job_summary(row: JobRow, *, has_tailored_resume: bool = False) ->
             recruiter_linkedin_url=app_row.recruiter_linkedin_url or "",
             recruiter_connected=bool(app_row.recruiter_connected),
             outreach_dm_md=app_row.outreach_dm_md or "",
+            outreach_connection_md=app_row.outreach_connection_md or "",
             applied_at=app_row.applied_at,
             updated_at=app_row.updated_at,
         )
@@ -236,6 +237,7 @@ def api_update_job_status(
         recruiter_linkedin_url=app_row.recruiter_linkedin_url or "",
         recruiter_connected=bool(app_row.recruiter_connected),
         outreach_dm_md=app_row.outreach_dm_md or "",
+        outreach_connection_md=app_row.outreach_connection_md or "",
         applied_at=app_row.applied_at,
         updated_at=app_row.updated_at,
     )
