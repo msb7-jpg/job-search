@@ -122,40 +122,6 @@ def pre_filtrar_job_bruto(
     return aprovado
 
 
-def pre_filtrar_post_bruto(
-    titulo: str,
-    descricao: str,
-    localizacao: str,
-    apenas_remoto: bool,
-    senioridade_filtro: str,
-) -> bool:
-    texto = f"{titulo} {descricao} {localizacao}".lower()
-    titulo_minusculo = titulo.lower()
-
-    if any(local_incompativel in texto for local_incompativel in BLOQUEADOS_LOCALIZACAO_INCOMPATIVEL):
-        return False
-
-    if senioridade_filtro == "JUNIOR":
-        if PADRAO_SENIORIDADE_BLOQUEADA_TITULO.search(titulo_minusculo):
-            return False
-
-        if any(termo in texto for termo in BLOQUEADOS_RESTRICAO_VAGA):
-            return False
-
-    if apenas_remoto:
-        termos_presencial_estrito = [
-            "100% presencial",
-            "presencial apenas",
-            "local only",
-            "must be located in",
-            "on-site only",
-        ]
-        if any(termo in texto for termo in termos_presencial_estrito):
-            return False
-
-    return True
-
-
 def _classify_title_seniority(titulo_minusculo: str) -> SeniorityEnum | None:
     if any(palavra_chave in titulo_minusculo for palavra_chave in ["estágio", "estagio", "intern", "trainee"]):
         return SeniorityEnum.ESTAGIO

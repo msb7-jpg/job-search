@@ -180,7 +180,7 @@ PADRAO_ANOS_EXPERIENCIA_ALTA = re.compile(
 PADRAO_TITULO_FLEXIVEL_TI = re.compile(
     r"\b(?:"
     r"dev|developer|desenvolvedor(?:a)?|programador(?:a)?|"
-    r"engineer|engenheiro(?:a)?|software|sistemas|systems|"
+    r"engineer|engenheiro|engenheira|software|sistemas|systems|"
     r"full[\s\-]?stack|back[\s\-]?end|front[\s\-]?end|"
     r"ai|ia|ml|llm|machine\s+learning|dados|data|"
     r"analista|analyst|python|django|fastapi|flask|react|vue|typescript|javascript|node|"
