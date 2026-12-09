@@ -37,3 +37,44 @@ Never hand-roll native HTML primitives when a `shadcn/ui` (`radix-ui`) component
   - Modal / form inputs: `h-9` (`size="default"`), `text-sm` or `text-xs`.
 - **Borders & Focus:** `1px` `border-zinc-200` / `border-input`, `rounded-lg` cards/inputs, `emerald-500` (`--ring`) focus-visible rings.
 - **No Raw String Comparisons:** Always use named constants from `web/src/lib/constants.ts` (enforced by ESLint `no-untyped-string-comparison`).
+
+---
+
+## 4. Layout Resilience & Boundary States
+
+- **Viewport & Zero-Overflow Contract:** Every screen must render cleanly across desktop (`1440×900`), tablet (`768×1024`), and mobile (`375×812`) with zero horizontal overflow (`scrollWidth <= clientWidth`), reachable primary actions, and comfortable touch targets on mobile.
+- **Flex/Grid & Truncation Rules:**
+  - Always add `min-w-0` to `flex-1` and CSS Grid children (and intermediate wrappers) whenever descendants use `truncate`, long monospace strings, inputs, or tables.
+  - Never `truncate` meaningful user data without a `Tooltip` (or expandable view) so information is not silently clipped.
+- **Layering Hygiene:** Keep sticky headers, toolbars, popovers, and dialogs on a predictable z-index scale so sticky chrome never overlaps modals or clips controls.
+- **Mandatory 4-State + Extreme-Data Rule:** Every data-driven screen, table, or panel must ship with all four states and hold up under extreme inputs:
+  - **Loading:** Skeleton or spinner—no blank flash or layout jump.
+  - **Empty:** Clear explanation and an actionable next step (not an empty table/box).
+  - **Error:** Visible error banner with clear recovery/retry guidance.
+  - **Populated:** Verified against `0` items, `100+` items (bounded scroll or pagination), and `200`-character unbroken strings.
+
+---
+
+## 5. UX & Information Architecture Principles
+
+- **5-Second Clarity (Single Primary Action):** Every screen, card, and dialog has **one** unmistakable primary action (`emerald-600`). Demote secondary actions (`outline`, `ghost`, or overflow menu) so they never compete visually with the primary CTA.
+- **Co-located Decision Context:** Surface the data needed to make the screen's primary decision directly inline. Do not force users to open a modal or switch routes just to gather context before acting.
+- **Cognitive Load Budget:** Every column, badge, label, and button must justify its presence for the *current* task. Move secondary metadata into progressive disclosure (details drawer, `Tooltip`, `Popover`, or sub-tab).
+- **Human Copy & Error Prevention:**
+  - Never expose raw internal/technical jargon (DB enums, pipeline keys, internal IDs) in user-facing labels—map them to plain human copy.
+  - Guard destructive actions with `ConfirmDialog`, and show explicit pending/disabled state plus clear outcome feedback on async mutations.
+- **Flow Alignment:** Never alter screen flows or business rules without consulting [`docs/FLOWS.md`](FLOWS.md) and [`docs/BUSINESS_RULES.md`](BUSINESS_RULES.md) first, and update `docs/FLOWS.md` plus E2E tests whenever behavior changes.
+
+---
+
+## 6. Pre-Flight Design Checklist
+
+Before finishing any new screen, dialog, or layout change, verify:
+
+1. **Primary CTA:** One clear primary action, immediately obvious within 5 seconds and reachable on desktop and mobile.
+2. **Decision Context:** The user can complete the primary task without leaving the screen or opening another view first.
+3. **Cut Test:** No unnecessary columns, badges, labels, or internal jargon adding cognitive load.
+4. **4 States + Extremes:** Loading, empty, error, `100+` items, and `200`-char strings are all handled gracefully.
+5. **Overflow & Truncation:** `min-w-0` on flex/grid containers, `Tooltip` on truncated text, and zero horizontal overflow (`scrollWidth <= clientWidth`).
+6. **Primitives & A11y:** Uses `shadcn/ui` primitives from Section 2 with accessible labels and keyboard/focus behavior.
+7. **Automated Verification:** For new screens or major layout changes, include Playwright assertions for zero horizontal overflow and visible primary actions across desktop and mobile viewports.
