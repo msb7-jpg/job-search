@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { buildRejectionColumns } from '@/features/rejections/columns';
 import { JOB_STATUS, LLM_STATUS } from '@/lib/constants';
-import { showToast } from '@/state/signals';
+import { inspectJobInTracker, showToast } from '@/state/signals';
 import { useSignal } from '@preact/signals-react';
 import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
@@ -44,7 +44,19 @@ export function RunAuditLogDialog({ runId, onClose }: RunAuditLogDialogProps) {
     jobId =>
       rescueMutation.mutate(
         { jobId, status: JOB_STATUS.SAVED },
-        { onSuccess: () => showToast({ message: 'Job rescued to Saved' }) },
+        {
+          onSuccess: () =>
+            showToast({
+              message: 'Job rescued to Saved',
+              options: {
+                actionLabel: 'Inspect in Tracker',
+                onAction: () => {
+                  onClose();
+                  inspectJobInTracker(jobId);
+                },
+              },
+            }),
+        },
       ),
     companyName => {
       pendingBlacklistCompany.value = companyName;

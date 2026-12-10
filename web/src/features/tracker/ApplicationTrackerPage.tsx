@@ -1,7 +1,13 @@
 import { useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries } from '@/api/queries';
 import { APP_TAB, JOB_STATUS } from '@/lib/constants';
-import { activeTabSignal, showToast, studioJobIdSignal, trackerViewSignal } from '@/state/signals';
+import {
+  activeTabSignal,
+  focusedTrackerJobIdSignal,
+  showToast,
+  studioJobIdSignal,
+  trackerViewSignal,
+} from '@/state/signals';
 import type { ApplicationStatus, JobSummary } from '@/types';
 import { useSignal } from '@preact/signals-react';
 import { useDebounce } from '@reactuses/core';
@@ -11,15 +17,7 @@ import { NotesModal } from './components/NotesModal';
 import { RecruiterOutreachModal } from './components/RecruiterOutreachModal';
 import { TrackerHeader } from './components/TrackerHeader';
 import { TrackerTable } from './components/TrackerTable';
-
-const ACTIVE_STATUSES = [
-  JOB_STATUS.SAVED,
-  JOB_STATUS.TAILORING,
-  JOB_STATUS.READY_TO_APPLY,
-  JOB_STATUS.APPLIED,
-  JOB_STATUS.INTERVIEWING,
-  JOB_STATUS.OFFER,
-];
+import { ACTIVE_TRACKER_STATUSES } from './constants';
 
 /** Page orchestrator for tracking applications across Kanban and Table views. */
 export function ApplicationTrackerPage() {
@@ -28,7 +26,9 @@ export function ApplicationTrackerPage() {
   const searchFilter = useSignal('');
   const showRejected = useSignal(false);
 
-  const statuses = (showRejected.value ? [...ACTIVE_STATUSES, JOB_STATUS.REJECTED] : ACTIVE_STATUSES).join(',');
+  const statuses = (
+    showRejected.value ? [...ACTIVE_TRACKER_STATUSES, JOB_STATUS.REJECTED] : ACTIVE_TRACKER_STATUSES
+  ).join(',');
   const query = useQuery(jobQueries.list({ status: statuses, limit: 250 }));
   const debouncedSearch = useDebounce(searchFilter.value, 250);
   const term = debouncedSearch.trim().toLowerCase();
@@ -40,15 +40,9 @@ export function ApplicationTrackerPage() {
   const handleMoveStatus = (jobId: number, status: ApplicationStatus) => {
     updateStatus.mutate({ jobId, status }, { onSuccess: () => showToast({ message: `Moved to ${status}` }) });
   };
-  const openStudio = (jobId: number) => {
-    studioJobIdSignal.value = jobId;
-  };
-  const openNotes = (job: JobSummary) => {
-    editingNotesJob.value = job;
-  };
-  const openOutreach = (job: JobSummary) => {
-    outreachJob.value = job;
-  };
+  const openStudio = (jobId: number) => void (studioJobIdSignal.value = jobId);
+  const openNotes = (job: JobSummary) => void (editingNotesJob.value = job);
+  const openOutreach = (job: JobSummary) => void (outreachJob.value = job);
 
   const handleSaveNotes = (notes: string) => {
     const targetJob = editingNotesJob.value;
@@ -87,6 +81,7 @@ export function ApplicationTrackerPage() {
           jobs={jobs}
           isLoading={query.isLoading}
           showRejected={showRejected.value}
+          focusedJobId={focusedTrackerJobIdSignal.value}
           onGoToInbox={() => {
             activeTabSignal.value = APP_TAB.TRIAGE;
           }}
@@ -98,6 +93,7 @@ export function ApplicationTrackerPage() {
       ) : (
         <TrackerTable
           jobs={jobs}
+          focusedJobId={focusedTrackerJobIdSignal.value}
           onMoveStatus={handleMoveStatus}
           onSelectNotes={openNotes}
           onSelectOutreach={openOutreach}

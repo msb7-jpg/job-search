@@ -13,6 +13,7 @@ function KanbanColumn({
   id,
   label,
   jobs,
+  focusedJobId,
   onTailor,
   onSelectNotes,
   onSelectOutreach,
@@ -20,6 +21,7 @@ function KanbanColumn({
   id: ApplicationStatus;
   label: string;
   jobs: JobSummary[];
+  focusedJobId: number | null;
   onTailor: (jobId: number) => void;
   onSelectNotes: (job: JobSummary) => void;
   onSelectOutreach: (job: JobSummary) => void;
@@ -45,6 +47,7 @@ function KanbanColumn({
           <KanbanCard
             key={job.id}
             job={job}
+            isFocused={focusedJobId === job.id}
             onTailor={onTailor}
             onSelectNotes={onSelectNotes}
             onSelectOutreach={onSelectOutreach}
@@ -63,6 +66,8 @@ interface KanbanBoardProps {
   isLoading: boolean;
   /** Whether the Rejected column is visible. */
   showRejected: boolean;
+  /** Transiently highlighted job ID when navigating from a Save toast, or `null`. */
+  focusedJobId: number | null;
   /** Navigates back to the Triage Inbox when empty. */
   onGoToInbox: () => void;
   /** Moves a job card to a new application status. */
@@ -82,6 +87,7 @@ export function KanbanBoard({
   jobs,
   isLoading,
   showRejected,
+  focusedJobId,
   onGoToInbox,
   onMoveStatus,
   onTailor,
@@ -130,6 +136,7 @@ export function KanbanBoard({
             id={col.id}
             label={col.label}
             jobs={jobs.filter(job => job.application?.status === col.id)}
+            focusedJobId={focusedJobId}
             onTailor={onTailor}
             onSelectNotes={onSelectNotes}
             onSelectOutreach={onSelectOutreach}

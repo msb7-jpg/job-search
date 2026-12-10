@@ -40,11 +40,19 @@ test.describe('Triage Inbox -> Tracker & Settings cross-screen flows', () => {
     await page.getByRole('button', { name: /^Save$/i }).click();
     await statusPatch;
 
-    // Then: Inbox auto-advances to the second job and removes the first
+    // Then: Inbox auto-advances to the second job and toast offers "Inspect in Tracker" alongside Undo
     await expect(page.getByRole('heading', { name: 'Junior React Frontend Engineer' })).toBeVisible();
+    const inspectBtn = page.getByRole('button', { name: /Inspect in Tracker/i });
+    await expect(inspectBtn).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Undo$/i })).toBeVisible();
 
-    // When: user navigates to Tracker
-    await page.getByRole('button', { name: /^Tracker$/i }).click();
+    // When: user clicks "Inspect in Tracker" on the Save toast
+    await inspectBtn.click();
+
+    // Then: navigates to Tracker AND opens Tailor Studio for the saved AlphaTech job
+    await expect(page.getByText('Tailor Studio', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Close Review Studio/i }).click();
+    await expect(page.getByText('Tailor Studio', { exact: true })).toHaveCount(0);
 
     // Then: AlphaTech job is visible in Saved column and survives reload
     await expect(page.getByText('Junior Python Backend Engineer')).toBeVisible();

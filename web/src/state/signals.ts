@@ -15,6 +15,10 @@ export interface ToastPayload {
   message: string;
   /** Visual variant controlling color and icon. */
   variant: ToastVariant;
+  /** Optional label for a primary navigation/inspection action button. */
+  actionLabel?: string;
+  /** Optional callback invoked when the user clicks the action button. */
+  onAction?: () => void;
   /** Optional label for an inline undo action button. */
   undoLabel?: string;
   /** Optional callback invoked when the user clicks Undo. */
@@ -31,6 +35,9 @@ export const selectedJobIdSignal = signal<number | null>(initialUrlState.selecte
 
 /** Job ID currently open in the Review Studio modal, or `null` when closed. */
 export const studioJobIdSignal = signal<number | null>(initialUrlState.studioJobId);
+
+/** Whether the global Paste Job modal dialog is currently open. */
+export const pasteJobModalOpenSignal = signal(false);
 
 /** Display mode (`kanban` or `table`) for the Application Tracker. */
 export const trackerViewSignal = signal<TrackerViewMode>(initialUrlState.trackerView);
@@ -50,6 +57,9 @@ export const sseLogsSignal = signal<string[]>([]);
 /** Transient toast notification shown at the top-right corner. */
 export const toastSignal = signal<ToastPayload | null>(null);
 
+/** Transiently highlighted job ID inside the Application Tracker, or `null`. */
+export const focusedTrackerJobIdSignal = signal<number | null>(null);
+
 /** Unsaved Settings draft persisted across tab switches. */
 export const settingsDraftSignal = signal<UserSearchConfig | null>(null);
 
@@ -61,6 +71,7 @@ export const profileParsedPreviewSignal = signal<ParsedResumeResult | null>(null
 
 let isApplyingPopState = false;
 let toastTimerId: number | undefined;
+let focusTimerId: number | undefined;
 
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
@@ -92,6 +103,10 @@ effect(() => {
 
 /** Optional action configuration for a transient toast notification. */
 interface ToastOptions {
+  /** Label for a primary navigation/inspection button. */
+  actionLabel?: string;
+  /** Callback invoked when the user clicks the primary action button. */
+  onAction?: () => void;
   /** Label for an inline undo button (defaults to `Undo`). */
   undoLabel?: string;
   /** Callback invoked when the user clicks the undo button. */
@@ -100,6 +115,24 @@ interface ToastOptions {
 
 /** Input parameters for `showToast`. */
 type ShowToastOptions = { message: string; variant?: ToastVariant; options?: ToastOptions };
+
+/**
+ * Navigates to the Application Tracker, highlights the target job, and opens Tailor Studio for it.
+ *
+ * @param jobId - Database ID of the saved job to inspect.
+ */
+export function inspectJobInTracker(jobId: number): void {
+  if (focusTimerId !== undefined) {
+    window.clearTimeout(focusTimerId);
+  }
+  activeTabSignal.value = APP_TAB.TRACKER;
+  focusedTrackerJobIdSignal.value = jobId;
+  studioJobIdSignal.value = jobId;
+  focusTimerId = window.setTimeout(() => {
+    focusedTrackerJobIdSignal.value = null;
+    focusTimerId = undefined;
+  }, 5000);
+}
 
 /**
  * Displays a transient toast notification for 4.5 seconds.
@@ -115,6 +148,8 @@ export function showToast(toast: ShowToastOptions) {
   toastSignal.value = {
     message,
     variant,
+    actionLabel: options?.actionLabel,
+    onAction: options?.onAction,
     undoLabel: options?.undoLabel,
     onUndo: options?.onUndo,
   };

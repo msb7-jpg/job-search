@@ -1,7 +1,7 @@
 import { useBlacklistCompany, useUpdateJobStatus } from '@/api/mutations';
 import { jobQueries, runQueries } from '@/api/queries';
 import { JOB_STATUS } from '@/lib/constants';
-import { selectedJobIdSignal, showToast } from '@/state/signals';
+import { inspectJobInTracker, selectedJobIdSignal, showToast } from '@/state/signals';
 import { useSignal } from '@preact/signals-react';
 import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
@@ -17,17 +17,26 @@ import {
 import { useTriageKeyboard } from './useTriageKeyboard';
 
 /**
- * Displays a triage toast with an optional one-click undo action for `SAVED`/`IGNORED`.
+ * Displays a triage toast with a Tracker inspection button for `SAVED` and one-click undo for `SAVED`/`IGNORED`.
  *
  * @param status - Newly applied triage status.
+ * @param jobId - Database ID of the triaged job.
  * @param onUndo - Callback invoked when the user clicks Undo.
  */
-function showTriageStatusToast(status: TriageActionStatus, onUndo: () => void): void {
-  const canUndo = status === JOB_STATUS.SAVED || status === JOB_STATUS.IGNORED;
+function showTriageStatusToast(status: TriageActionStatus, jobId: number, onUndo: () => void): void {
+  const isSaved = status === JOB_STATUS.SAVED;
+  const canUndo = isSaved || status === JOB_STATUS.IGNORED;
   showToast({
     message: TRIAGE_STATUS_TOAST[status],
     variant: undefined,
-    options: canUndo ? { undoLabel: 'Undo', onUndo } : undefined,
+    options: canUndo
+      ? {
+          actionLabel: isSaved ? 'Inspect in Tracker' : undefined,
+          onAction: isSaved ? () => inspectJobInTracker(jobId) : undefined,
+          undoLabel: 'Undo',
+          onUndo,
+        }
+      : undefined,
   });
 }
 
@@ -66,7 +75,7 @@ export function useTriageInbox() {
       { jobId: targetId, status },
       {
         onSuccess: () => {
-          showTriageStatusToast(status, () => {
+          showTriageStatusToast(status, targetId, () => {
             statusMutation.mutate(
               { jobId: targetId, status: previousStatus },
               {

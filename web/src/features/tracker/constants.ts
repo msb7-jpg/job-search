@@ -13,6 +13,9 @@ export const KANBAN_COLUMNS: { id: ApplicationStatus; label: string }[] = [
   { id: JOB_STATUS.OFFER, label: 'Offer' },
 ];
 
+/** Active workflow statuses displayed on the Application Tracker by default. */
+export const ACTIVE_TRACKER_STATUSES: ApplicationStatus[] = KANBAN_COLUMNS.map(col => col.id);
+
 /** Ordered status options including `Rejected` for table dropdowns and optional Kanban column. */
 export const TRACKER_STATUS_OPTIONS: { id: ApplicationStatus; label: string }[] = [
   ...KANBAN_COLUMNS,

@@ -12,6 +12,8 @@ import { TRACKER_STATUS_OPTIONS } from '../constants';
 interface TrackerTableProps {
   /** Tracked application jobs to display. */
   jobs: JobSummary[];
+  /** Transiently highlighted job ID when navigating from a Save toast, or `null`. */
+  focusedJobId?: number | null;
   /** Updates a job's application stage. */
   onMoveStatus: (jobId: number, status: ApplicationStatus) => void;
   /** Opens the notes modal for a job. */
@@ -25,13 +27,26 @@ interface TrackerTableProps {
 /**
  * Tabular alternative to the Kanban board using TanStack Table v8.
  */
-export function TrackerTable({ jobs, onMoveStatus, onSelectNotes, onSelectOutreach, onTailor }: TrackerTableProps) {
+export function TrackerTable({
+  jobs,
+  focusedJobId = null,
+  onMoveStatus,
+  onSelectNotes,
+  onSelectOutreach,
+  onTailor,
+}: TrackerTableProps) {
   const columns: ColumnDef<JobSummary>[] = [
     {
       accessorKey: 'title',
       header: 'Role',
       cell: ({ row }) => (
-        <div>
+        <div
+          className={
+            focusedJobId === row.original.id
+              ? 'rounded-md bg-emerald-50/70 px-1.5 py-0.5 ring-1 ring-emerald-400'
+              : undefined
+          }
+        >
           <div className="flex items-center gap-1.5">
             <span className="font-medium text-zinc-900">{row.original.title}</span>
             {row.original.has_tailored_resume && (

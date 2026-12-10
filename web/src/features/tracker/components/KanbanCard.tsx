@@ -89,6 +89,8 @@ function CardFooterActions({
 interface KanbanCardProps {
   /** Job summary record displayed on the card. */
   job: JobSummary;
+  /** Whether this card is transiently highlighted from a Save toast jump. */
+  isFocused?: boolean;
   /** Opens the Review Studio modal for this job. */
   onTailor: (jobId: number) => void;
   /** Opens the notes editor modal for this job. */
@@ -97,10 +99,19 @@ interface KanbanCardProps {
   onSelectOutreach: (job: JobSummary) => void;
 }
 
+/** Computes card container classes for focused and dragging visual states. */
+function buildCardContainerClass(isFocused: boolean, isDragging: boolean): string {
+  return cn(
+    'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-shadow hover:border-emerald-300',
+    isFocused && 'border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-500/70',
+    isDragging && 'opacity-50 shadow-md',
+  );
+}
+
 /**
  * Draggable application card rendered inside a Kanban column.
  */
-export function KanbanCard({ job, onTailor, onSelectNotes, onSelectOutreach }: KanbanCardProps) {
+export function KanbanCard({ job, isFocused = false, onTailor, onSelectNotes, onSelectOutreach }: KanbanCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: job.id,
   });
@@ -111,10 +122,9 @@ export function KanbanCard({ job, onTailor, onSelectNotes, onSelectOutreach }: K
     <div
       ref={setNodeRef}
       style={style}
-      className={cn(
-        'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-shadow hover:border-emerald-300',
-        isDragging && 'opacity-50 shadow-md',
-      )}
+      data-job-id={job.id}
+      data-focused={isFocused ? 'true' : undefined}
+      className={buildCardContainerClass(isFocused, isDragging)}
     >
       <div
         {...attributes}
