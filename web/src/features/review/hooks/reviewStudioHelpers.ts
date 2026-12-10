@@ -6,12 +6,36 @@ import { showToast } from '@/state/signals';
 import type { JobDetail, MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
 
 /**
+ * Extracts a structured `TailoredDiff` only when the persisted payload contains resume bullets.
+ *
+ * @param detail - Loaded job detail payload, if available.
+ * @returns Structured tailored diff or `null` when only a standalone cover letter exists.
+ */
+function extractPersistedDiff(detail: JobDetail | undefined): TailoredDiff | null {
+  const diff = detail?.tailored_resume?.diff;
+  if (!diff || !('selected_bullet_ids' in diff)) return null;
+  return diff;
+}
+
+/**
+ * Resolves the persisted cover letter string from the tailored diff or fallback resume row.
+ *
+ * @param diffDraft - Active tailored diff, if any.
+ * @param persisted - Persisted tailored resume summary, if any.
+ * @returns Persisted cover letter text or empty string.
+ */
+function resolvePersistedCoverLetter(diffDraft: TailoredDiff | null, persisted: JobDetail['tailored_resume']): string {
+  if (diffDraft && diffDraft.cover_letter_md) return diffDraft.cover_letter_md;
+  return persisted ? persisted.cover_letter_md : '';
+}
+
+/**
  * Resolves the active diff draft and verification warnings from overrides or persisted resume data.
  *
  * @param detail - Loaded job detail payload, if available.
  * @param diffOverride - Unsaved local diff override, if any.
  * @param warningsOverride - Verification warnings from the latest tailor/patch response, if any.
- * @returns Active diff draft and verification warning list.
+ * @returns Active diff draft, verification warning list, persisted cover letter, and PDF presence flag.
  */
 export function resolveDiffAndWarnings(
   detail: JobDetail | undefined,
@@ -19,11 +43,16 @@ export function resolveDiffAndWarnings(
   warningsOverride: VerificationWarning[] | null,
 ) {
   const persisted = detail ? detail.tailored_resume : null;
-  const diffDraft = diffOverride ?? (persisted ? persisted.diff : null);
+  const diffDraft = diffOverride ?? extractPersistedDiff(detail);
   const warnings = warningsOverride ?? (persisted ? persisted.verification_warnings : []);
   return {
     diffDraft,
     warnings,
+    persistedCoverLetter: resolvePersistedCoverLetter(diffDraft, persisted),
+    persistedEmailSubject: persisted ? persisted.email_subject : '',
+    persistedEmailBody: persisted ? persisted.email_body_md : '',
+    applicationEmail: detail ? detail.application_email : '',
+    hasPersistedPdf: Boolean(persisted && persisted.pdf_path),
   };
 }
 

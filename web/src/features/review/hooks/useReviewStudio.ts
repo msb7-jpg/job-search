@@ -62,6 +62,7 @@ export function useReviewStudio(jobId: number) {
     steps: session.steps,
     pageCount: session.pageCount,
     pdfVersion: session.pdfVersion,
+    hasPdf: Boolean(diffState.diffDraft && (diffState.hasPersistedPdf || session.pdfVersion > 0)),
     isDirty: isDirty.value,
     includeCoverLetter: includeCoverLetter.value,
     customInstructions: customInstructions.value,

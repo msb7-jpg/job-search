@@ -3,7 +3,12 @@ import { TOAST_VARIANT } from '@/lib/constants';
 import { extractErrorMessage } from '@/lib/utils';
 import { configService, jobsService, profileService, runsService } from '@/services';
 import type { BlacklistCompanyParams } from '@/services/configService';
-import type { PatchTailorParams, UpdateJobStatusParams } from '@/services/jobsService';
+import type {
+  GenerateCoverLetterParams,
+  PatchCoverLetterParams,
+  PatchTailorParams,
+  UpdateJobStatusParams,
+} from '@/services/jobsService';
 import type { AddProfileBulletParams } from '@/services/profileService';
 import type { TriggerRunPayload } from '@/services/runsService';
 import { showToast } from '@/state/signals';
@@ -103,6 +108,50 @@ export function useUpdateProfile() {
     onError: err => {
       showToast({
         message: extractErrorMessage(err, 'Failed to save profile'),
+        variant: TOAST_VARIANT.ERROR,
+      });
+    },
+  });
+}
+
+/**
+ * Generates a standalone cover letter (standard or ≤400-char short) without re-rendering the CV PDF.
+ *
+ * @returns TanStack mutation handle for standalone cover letter generation.
+ */
+export function useGenerateCoverLetter() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (params: GenerateCoverLetterParams) => jobsService.generateCoverLetter(params),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: jobKeys.detail(variables.jobId) });
+    },
+    onError: err => {
+      showToast({
+        message: extractErrorMessage(err, 'Failed to generate cover letter'),
+        variant: TOAST_VARIANT.ERROR,
+      });
+    },
+  });
+}
+
+/**
+ * Saves manual cover letter edits without re-rendering the CV PDF.
+ *
+ * @returns TanStack mutation handle for saving cover letter edits.
+ */
+export function usePatchCoverLetter() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (params: PatchCoverLetterParams) => jobsService.patchCoverLetter(params),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: jobKeys.detail(variables.jobId) });
+    },
+    onError: err => {
+      showToast({
+        message: extractErrorMessage(err, 'Failed to save cover letter'),
         variant: TOAST_VARIANT.ERROR,
       });
     },

@@ -33,6 +33,10 @@ class TailorGenerationError(RuntimeError):
     def invalid_json(cls) -> "TailorGenerationError":
         return cls("O LLM não retornou JSON válido para o TailoredDiff.")
 
+    @classmethod
+    def empty_cover_letter(cls) -> "TailorGenerationError":
+        return cls("O LLM retornou uma cover letter vazia.")
+
 
 def _detect_profile_language(profile: MasterProfile) -> str:
     sample_parts = [profile.default_summary, *profile.all_experience_bullets().values()]
@@ -231,6 +235,7 @@ def generate_tailored_diff(
     system_prompt = build_tailor_system_prompt(lang, lang_label, include_cover_letter)
 
     profile_payload = {
+        "full_name": profile.identity.full_name,
         "default_summary": profile.default_summary,
         "experiences": bullet_catalog,
         "academic_experiences": academic_catalog,

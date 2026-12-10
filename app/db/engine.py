@@ -45,6 +45,8 @@ def _apply_additive_migrations(conn) -> None:
     if "scrape_run_id" not in job_cols:
         conn.execute(text("ALTER TABLE jobs ADD COLUMN scrape_run_id INTEGER REFERENCES scrape_runs(id) ON DELETE SET NULL"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_jobs_scrape_run_id ON jobs (scrape_run_id)"))
+    _ensure_column(conn, "jobs", job_cols, "application_email", "VARCHAR(255) NOT NULL DEFAULT ''")
+    _ensure_column(conn, "jobs", job_cols, "compensation_summary", "VARCHAR(255) NOT NULL DEFAULT ''")
 
     app_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(applications)"))}
     _ensure_column(conn, "applications", app_cols, "recruiter_linkedin_url", "TEXT NOT NULL DEFAULT ''")
@@ -54,6 +56,8 @@ def _apply_additive_migrations(conn) -> None:
 
     tailor_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tailored_resumes)"))}
     _ensure_column(conn, "tailored_resumes", tailor_cols, "template_id", "TEXT NOT NULL DEFAULT 'jakes'")
+    _ensure_column(conn, "tailored_resumes", tailor_cols, "email_subject", "VARCHAR(255) NOT NULL DEFAULT ''")
+    _ensure_column(conn, "tailored_resumes", tailor_cols, "email_body_md", "TEXT NOT NULL DEFAULT ''")
 
 
 def init_db(db_path: Path) -> Engine:

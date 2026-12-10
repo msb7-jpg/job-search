@@ -1,13 +1,13 @@
 import { useSignal } from '@preact/signals-react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
 import { WARNING_TYPE } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import type { MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
 import { buildBulletGroups } from '../bulletDiff';
 import { BeforeAfterDiffCard } from './BeforeAfterDiffCard';
 import { BulletGroupSection } from './BulletGroupSection';
+import { CoverLetterCard } from './CoverLetterCard';
 import { ExtraInstructionsBox } from './ExtraInstructionsBox';
 
 /** Props for the verification warnings banner above the diff editor. */
@@ -36,8 +36,43 @@ function BulletWarningsBanner({ warnings }: BulletWarningsBannerProps) {
   );
 }
 
+/** Header bar displaying section title and page-count / overflow status badge. */
+function TailoredDiffHeader({
+  overflowWarning,
+  pageCount,
+}: {
+  overflowWarning: VerificationWarning | undefined;
+  pageCount: number | null;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-xs font-semibold text-zinc-900">Tailored Diff & Edits</span>
+      {overflowWarning ? (
+        <Badge variant="danger">
+          <AlertTriangle className="h-3 w-3" />
+          {overflowWarning.details}
+        </Badge>
+      ) : (
+        <Badge variant="mint">
+          {pageCount !== null ? `Pages: ${pageCount} / 2 (ATS-Safe)` : 'ATS-Safe (1–2 pages)'}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
 /** Props for the middle editable tailored diff and verification warning pane. */
 export interface TailoredDiffEditorProps {
+  /** Database ID of the job open in Review Studio. */
+  jobId: number;
+  /** Latest persisted cover letter text for standalone editing/generation. */
+  persistedCoverLetter: string;
+  /** Latest persisted email draft subject for standalone editing/generation. */
+  persistedEmailSubject: string;
+  /** Latest persisted email draft body for standalone editing/generation. */
+  persistedEmailBody: string;
+  /** Optional contact/application email extracted from the job description. */
+  applicationEmail: string;
   /** Current tailored diff, or `null` before generation. */
   diffDraft: TailoredDiff | null;
   /** Candidate MasterProfile used to group bullets by experience, academic, and project entries. */
@@ -68,6 +103,11 @@ export interface TailoredDiffEditorProps {
  * Editable diff studio highlighting modified summary and grouped bullets with sticky entry headers.
  */
 export function TailoredDiffEditor({
+  jobId,
+  persistedCoverLetter,
+  persistedEmailSubject,
+  persistedEmailBody,
+  applicationEmail,
   diffDraft,
   profile,
   originalHeadline,
@@ -87,6 +127,13 @@ export function TailoredDiffEditor({
     return (
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5 lg:col-span-5">
         <ExtraInstructionsBox value={customInstructions} onChange={onChangeCustomInstructions} />
+        <CoverLetterCard
+          jobId={jobId}
+          persistedCoverLetter={persistedCoverLetter}
+          persistedEmailSubject={persistedEmailSubject}
+          persistedEmailBody={persistedEmailBody}
+          applicationEmail={applicationEmail}
+        />
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-zinc-600">
           <FileText className="h-8 w-8 text-zinc-300" />
           <p>Click "Generate Tailored Resume" to create a minimal diff and 1–2 page ATS PDF.</p>
@@ -102,19 +149,7 @@ export function TailoredDiffEditor({
   return (
     <div className="min-h-0 overflow-y-auto bg-white/75 lg:col-span-5">
       <div className="flex flex-col gap-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-zinc-900">Tailored Diff & Edits</span>
-          {overflowWarning ? (
-            <Badge variant="danger">
-              <AlertTriangle className="h-3 w-3" />
-              {overflowWarning.details}
-            </Badge>
-          ) : (
-            <Badge variant="mint">
-              {pageCount !== null ? `Pages: ${pageCount} / 2 (ATS-Safe)` : 'ATS-Safe (1–2 pages)'}
-            </Badge>
-          )}
-        </div>
+        <TailoredDiffHeader overflowWarning={overflowWarning} pageCount={pageCount} />
 
         <BulletWarningsBanner warnings={bulletWarnings} />
 
@@ -189,17 +224,13 @@ export function TailoredDiffEditor({
           )}
         </div>
 
-        {diffDraft.cover_letter_md && (
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-medium text-zinc-500">Cover Letter</label>
-            <Textarea
-              rows={6}
-              className="bg-white text-xs"
-              value={diffDraft.cover_letter_md}
-              onChange={event => onChange({ ...diffDraft, cover_letter_md: event.target.value })}
-            />
-          </div>
-        )}
+        <CoverLetterCard
+          jobId={jobId}
+          persistedCoverLetter={persistedCoverLetter}
+          persistedEmailSubject={persistedEmailSubject}
+          persistedEmailBody={persistedEmailBody}
+          applicationEmail={applicationEmail}
+        />
       </div>
     </div>
   );

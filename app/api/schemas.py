@@ -47,6 +47,8 @@ class JobSummarySchema(BaseModel):
     work_model: str
     seniority: str
     url: str
+    application_email: str = ""
+    compensation_summary: str = ""
     posted_at: str
     first_seen_at: datetime
     last_seen_at: datetime
@@ -68,6 +70,8 @@ class TailoredResumeSummarySchema(BaseModel):
     template_id: str = "jakes"
     diff: dict
     cover_letter_md: str
+    email_subject: str = ""
+    email_body_md: str = ""
     qa_answers: dict
     pdf_path: str | None = None
     verification_warnings: list[dict]
@@ -92,10 +96,32 @@ class UpdateJobStatusRequest(BaseModel):
     notes: str | None = None
 
 
+class ClipJobPreviewResponse(BaseModel):
+    title: str
+    company: str
+    location: str
+    work_model: str
+    seniority: str
+    url: str = ""
+    application_email: str = ""
+    compensation_summary: str = ""
+    description_md: str
+    layer1_score: int = 0
+    llm_score: int = 0
+    llm_status: str = "APPROVED"
+    llm_approved: bool = True
+    llm_reasoning: str = ""
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+
+
 class ClipJobRequest(BaseModel):
     url: str = Field(default="", max_length=2000)
     raw_text: str = Field(min_length=20, max_length=50_000)
     raw_html: str = Field(default="", max_length=250_000)
+    source: Literal["web", "extension"] = "extension"
+    initial_status: Literal["NEW", "SAVED"] = "NEW"
+    pre_extracted: ClipJobPreviewResponse | None = None
 
 
 class ClipJobResponse(BaseModel):
@@ -107,8 +133,15 @@ class ClipJobResponse(BaseModel):
     work_model: str
     seniority: str
     url: str
+    application_email: str = ""
+    compensation_summary: str = ""
     application_status: str
     llm_status: str
+    layer1_score: int = 0
+    llm_score: int = 0
+    llm_reasoning: str = ""
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
 
 
 class TriggerRunRequest(BaseModel):

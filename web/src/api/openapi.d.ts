@@ -4,17 +4,20 @@
  */
 
 export interface paths {
-    "/api/jobs": {
+    "/api/jobs/clip/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Api List Jobs */
-        get: operations["api_list_jobs_api_jobs_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Api Preview Clipped Job
+         * @description Stateless preview extracting job metadata and advisory AI insights without DB writes.
+         */
+        post: operations["api_preview_clipped_job_api_jobs_clip_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30,8 +33,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Api Clip Job */
+        /**
+         * Api Clip Job
+         * @description Persist a manually pasted or Chrome-clipped job with advisory AI insights.
+         */
         post: operations["api_clip_job_api_jobs_clip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Api List Jobs */
+        get: operations["api_list_jobs_api_jobs_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -432,6 +455,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{job_id}/cover-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Generate Cover Letter */
+        post: operations["api_generate_cover_letter_api_jobs__job_id__cover_letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Api Patch Cover Letter */
+        patch: operations["api_patch_cover_letter_api_jobs__job_id__cover_letter_patch"];
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -643,6 +684,65 @@ export interface components {
              */
             target_term: string;
         };
+        /** ClipJobPreviewResponse */
+        ClipJobPreviewResponse: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string;
+            /** Work Model */
+            work_model: string;
+            /** Seniority */
+            seniority: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+            /**
+             * Application Email
+             * @default
+             */
+            application_email: string;
+            /**
+             * Compensation Summary
+             * @default
+             */
+            compensation_summary: string;
+            /** Description Md */
+            description_md: string;
+            /**
+             * Layer1 Score
+             * @default 0
+             */
+            layer1_score: number;
+            /**
+             * Llm Score
+             * @default 0
+             */
+            llm_score: number;
+            /**
+             * Llm Status
+             * @default APPROVED
+             */
+            llm_status: string;
+            /**
+             * Llm Approved
+             * @default true
+             */
+            llm_approved: boolean;
+            /**
+             * Llm Reasoning
+             * @default
+             */
+            llm_reasoning: string;
+            /** Matched Skills */
+            matched_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+        };
         /** ClipJobRequest */
         ClipJobRequest: {
             /**
@@ -657,6 +757,19 @@ export interface components {
              * @default
              */
             raw_html: string;
+            /**
+             * Source
+             * @default extension
+             * @enum {string}
+             */
+            source: "web" | "extension";
+            /**
+             * Initial Status
+             * @default NEW
+             * @enum {string}
+             */
+            initial_status: "NEW" | "SAVED";
+            pre_extracted?: components["schemas"]["ClipJobPreviewResponse"] | null;
         };
         /** ClipJobResponse */
         ClipJobResponse: {
@@ -676,10 +789,64 @@ export interface components {
             seniority: string;
             /** Url */
             url: string;
+            /**
+             * Application Email
+             * @default
+             */
+            application_email: string;
+            /**
+             * Compensation Summary
+             * @default
+             */
+            compensation_summary: string;
             /** Application Status */
             application_status: string;
             /** Llm Status */
             llm_status: string;
+            /**
+             * Layer1 Score
+             * @default 0
+             */
+            layer1_score: number;
+            /**
+             * Llm Score
+             * @default 0
+             */
+            llm_score: number;
+            /**
+             * Llm Reasoning
+             * @default
+             */
+            llm_reasoning: string;
+            /** Matched Skills */
+            matched_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+        };
+        /** CoverLetterResponse */
+        CoverLetterResponse: {
+            /** Job Id */
+            job_id: number;
+            /**
+             * Mode
+             * @default standard
+             * @enum {string}
+             */
+            mode: "standard" | "short" | "email";
+            /** Cover Letter Md */
+            cover_letter_md: string;
+            /**
+             * Email Subject
+             * @default
+             */
+            email_subject: string;
+            /**
+             * Email Body Md
+             * @default
+             */
+            email_body_md: string;
+            /** Char Count */
+            char_count: number;
         };
         /** DeleteRunResponse */
         DeleteRunResponse: {
@@ -748,6 +915,22 @@ export interface components {
             end_date: string;
             /** Bullets */
             bullets?: components["schemas"]["ExperienceBullet"][];
+        };
+        /** GenerateCoverLetterRequest */
+        GenerateCoverLetterRequest: {
+            /**
+             * Mode
+             * @default standard
+             * @enum {string}
+             */
+            mode: "standard" | "short" | "email";
+            /** Max Chars */
+            max_chars?: number | null;
+            /**
+             * Custom Instructions
+             * @default
+             */
+            custom_instructions: string;
         };
         /** GenerateOutreachDmRequest */
         GenerateOutreachDmRequest: {
@@ -868,6 +1051,16 @@ export interface components {
             seniority: string;
             /** Url */
             url: string;
+            /**
+             * Application Email
+             * @default
+             */
+            application_email: string;
+            /**
+             * Compensation Summary
+             * @default
+             */
+            compensation_summary: string;
             /** Posted At */
             posted_at: string;
             /**
@@ -947,6 +1140,16 @@ export interface components {
             seniority: string;
             /** Url */
             url: string;
+            /**
+             * Application Email
+             * @default
+             */
+            application_email: string;
+            /**
+             * Compensation Summary
+             * @default
+             */
+            compensation_summary: string;
             /** Posted At */
             posted_at: string;
             /**
@@ -1027,6 +1230,30 @@ export interface components {
             suggested_queries_ats?: string[];
             /** Suggested Inhire Terms */
             suggested_inhire_terms?: string[];
+        };
+        /** PatchCoverLetterRequest */
+        PatchCoverLetterRequest: {
+            /**
+             * Mode
+             * @default standard
+             * @enum {string}
+             */
+            mode: "standard" | "short" | "email";
+            /**
+             * Cover Letter Md
+             * @default
+             */
+            cover_letter_md: string;
+            /**
+             * Email Subject
+             * @default
+             */
+            email_subject: string;
+            /**
+             * Email Body Md
+             * @default
+             */
+            email_body_md: string;
         };
         /** PatchTailorRequest */
         PatchTailorRequest: {
@@ -1525,6 +1752,16 @@ export interface components {
             };
             /** Cover Letter Md */
             cover_letter_md: string;
+            /**
+             * Email Subject
+             * @default
+             */
+            email_subject: string;
+            /**
+             * Email Body Md
+             * @default
+             */
+            email_body_md: string;
             /** Qa Answers */
             qa_answers: {
                 [key: string]: unknown;
@@ -1657,24 +1894,18 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    api_list_jobs_api_jobs_get: {
+    api_preview_clipped_job_api_jobs_clip_preview_post: {
         parameters: {
-            query?: {
-                status?: string | null;
-                llm_status?: string | null;
-                provider?: string | null;
-                min_score?: number | null;
-                discard_layer?: string | null;
-                search?: string | null;
-                scrape_run_id?: number | null;
-                limit?: number;
-                offset?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipJobRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1682,7 +1913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobListResponse"];
+                    "application/json": components["schemas"]["ClipJobPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1716,6 +1947,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipJobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_list_jobs_api_jobs_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                llm_status?: string | null;
+                provider?: string | null;
+                min_score?: number | null;
+                discard_layer?: string | null;
+                search?: string | null;
+                scrape_run_id?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2511,6 +2781,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResumeTemplateInfoSchema"][];
+                };
+            };
+        };
+    };
+    api_generate_cover_letter_api_jobs__job_id__cover_letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateCoverLetterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_patch_cover_letter_api_jobs__job_id__cover_letter_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchCoverLetterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverLetterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

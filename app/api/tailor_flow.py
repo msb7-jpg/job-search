@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.user_config import UserSearchConfig
-from app.db import JobRow, TailoredResumeRow, update_application_status
+from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume, update_application_status
 from app.models.profile import MasterProfile
 from app.tailor.models import ProgressCallback, TailoredDiff
 from app.tailor.renderer import render_tailored_resume_pdf
@@ -71,12 +71,16 @@ def persist_tailor_row(
     warnings_dicts: list[dict],
     pdf_path: Path,
 ) -> TailoredResumeRow:
+    existing_row = get_latest_tailored_resume(session, job_row.id)
+    cover_letter_md = diff.cover_letter_md or (existing_row.cover_letter_md if existing_row is not None else "")
+    if cover_letter_md and not diff.cover_letter_md:
+        diff.cover_letter_md = cover_letter_md
     row = TailoredResumeRow(
         job_id=job_row.id,
         base_profile_version=profile.version,
         template_id=template_id,
         diff_json=json.dumps(diff.model_dump(mode="json"), ensure_ascii=False),
-        cover_letter_md=diff.cover_letter_md,
+        cover_letter_md=cover_letter_md,
         qa_answers_json=json.dumps(profile.qa_vault, ensure_ascii=False),
         pdf_path=str(pdf_path),
         verification_warnings_json=json.dumps(warnings_dicts, ensure_ascii=False),

@@ -22,19 +22,17 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
   const hasDiff = Boolean(studio.diffDraft);
 
   const requestClose = () => {
-    if (studio.isDirty) {
-      pendingConfirm.value = 'close';
-      return;
-    }
-    studioJobIdSignal.value = null;
+    if (studio.isDirty) pendingConfirm.value = 'close';
+    else studioJobIdSignal.value = null;
   };
 
   const requestGenerate = () => {
-    if (studio.isDirty) {
-      pendingConfirm.value = 'regenerate';
-      return;
-    }
-    studio.handleGenerate();
+    if (studio.isDirty) pendingConfirm.value = 'regenerate';
+    else studio.handleGenerate();
+  };
+
+  const dismissConfirm = () => {
+    pendingConfirm.value = null;
   };
 
   return (
@@ -76,6 +74,11 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
               <AtsScoreSidebar breakdown={studio.atsBreakdown} detail={studio.detail} />
               <TailoredDiffEditor
+                jobId={jobId}
+                persistedCoverLetter={studio.persistedCoverLetter}
+                persistedEmailSubject={studio.persistedEmailSubject}
+                persistedEmailBody={studio.persistedEmailBody}
+                applicationEmail={studio.applicationEmail}
                 diffDraft={studio.diffDraft}
                 profile={studio.profile}
                 originalHeadline={studio.originalHeadline}
@@ -91,8 +94,10 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
               />
               <PdfPreviewPane
                 jobId={jobId}
+                candidateName={studio.profile?.identity.full_name ?? ''}
+                company={studio.jobCompany}
                 pdfVersion={studio.pdfVersion}
-                hasPdf={hasDiff}
+                hasPdf={studio.hasPdf}
                 templates={studio.templates}
                 templateId={studio.templateId}
                 isRerendering={studio.isRerendering}
@@ -112,9 +117,7 @@ export function ReviewStudioModal({ jobId }: ReviewStudioModalProps) {
             : 'You have edited the tailored resume without re-rendering the PDF. Closing now will discard those edits.'
         }
         confirmLabel={pendingConfirm.value === 'regenerate' ? 'Regenerate' : 'Discard & Close'}
-        onCancel={() => {
-          pendingConfirm.value = null;
-        }}
+        onCancel={dismissConfirm}
         onConfirm={() => {
           const action = pendingConfirm.value;
           pendingConfirm.value = null;

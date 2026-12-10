@@ -13,6 +13,7 @@ from app.api.tailor_flow import generate_and_render_tailor, persist_tailor_row
 from app.core.user_config import load_search_config
 from app.db import JobRow, TailoredResumeRow, get_latest_tailored_resume
 from app.models.profile import load_master_profile
+from app.tailor.filename import build_resume_download_filename
 from app.tailor.models import ProgressCallback, TailoredDiff
 from app.tailor.renderer import render_tailored_resume_pdf
 from app.tailor.scoring import compute_ats_breakdown
@@ -253,9 +254,16 @@ def api_get_resume_pdf(
     if not pdf_file.exists():
         raise HTTPException(status_code=404, detail="Arquivo PDF não encontrado no disco.")
 
+    job_row = session.get(JobRow, job_id)
+    profile = load_master_profile()
+    download_name = build_resume_download_filename(
+        profile.identity.full_name,
+        job_row.company if job_row is not None else "",
+        job_id,
+    )
     return FileResponse(
         path=pdf_file,
         media_type="application/pdf",
-        filename=f"resume_job_{job_id}.pdf",
-        headers={"Content-Disposition": f'inline; filename="resume_job_{job_id}.pdf"'},
+        filename=download_name,
+        headers={"Content-Disposition": f'inline; filename="{download_name}"'},
     )

@@ -4,6 +4,14 @@
 def build_tailor_system_prompt(lang: str, lang_label: str, include_cover_letter: bool) -> str:
     """Builds the system prompt for constrained resume tailoring and JD rubric extraction."""
     cover_letter_spec = "concise 3-paragraph cover letter" if include_cover_letter else ""
+    cover_letter_rule = (
+        "\n13. COVER LETTER POSITIVE FRAMING: Write `cover_letter_md` highlighting ONLY genuine matching skills, "
+        "transferable technologies, and verified outcomes. NEVER apologize for, disclaim, or mention missing skills/frameworks "
+        "(strictly forbid phrases like 'Embora minha experiência...', 'Apesar de não ter experiência...', or "
+        "'While I don't have direct experience...'). Sign off with the candidate's real `full_name` from the profile (never 'Candidato')."
+        if include_cover_letter
+        else ""
+    )
     return (
         "You are an honest, precision resume tailoring assistant.\n"
         f"Target output language: {lang_label}.\n"
@@ -47,4 +55,5 @@ def build_tailor_system_prompt(lang: str, lang_label: str, include_cover_letter:
         "10. When target language differs from the profile language, populate `localized_roles` (for every selected experience, academic, and project `id`), `localized_education`, and `localized_languages` fully in the target language; otherwise leave them empty.\n"
         "11. In `selected_skill_groups`, ONLY include skills the candidate actually has (plus any technologies explicitly added via USER CUSTOM INSTRUCTIONS), reordered to prioritize JD matches and mirroring core stacks mentioned in selected bullets.\n"
         "12. Put missing technical skills/tools in BOTH `jd_rubric.skill_alignments` (`met: false`, `matched_by: []`) and `missing_keywords_honest_note`; keep degrees, education, and seniority ONLY in `jd_rubric.qualifications`."
+        f"{cover_letter_rule}"
     )

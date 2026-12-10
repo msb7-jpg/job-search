@@ -3,11 +3,16 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { jobsService } from '@/services';
 import type { ResumeTemplateInfo } from '@/types';
+import { buildResumeDownloadFilename } from '../resumeFilename';
 
 /** Props for the right-hand inline PDF preview pane. */
 interface PdfPreviewPaneProps {
   /** Target job ID whose tailored PDF is served at `/api/jobs/{id}/resume.pdf`. */
   jobId: number;
+  /** Candidate full name used for the downloaded PDF filename. */
+  candidateName: string;
+  /** Target company name used for the downloaded PDF filename. */
+  company: string;
   /** Cache-busting version counter incremented on each render. */
   pdfVersion: number;
   /** Whether a tailored PDF has been generated. */
@@ -27,6 +32,8 @@ interface PdfPreviewPaneProps {
  */
 export function PdfPreviewPane({
   jobId,
+  candidateName,
+  company,
   pdfVersion,
   hasPdf,
   templates,
@@ -35,6 +42,7 @@ export function PdfPreviewPane({
   onSelectTemplate,
 }: PdfPreviewPaneProps) {
   const pdfUrl = jobsService.getResumePdfUrl(jobId, pdfVersion);
+  const downloadFilename = buildResumeDownloadFilename(candidateName, company, jobId);
 
   return (
     <div className="flex min-h-0 flex-col gap-2.5 border-l border-zinc-200/80 bg-zinc-100/80 p-4 lg:col-span-4">
@@ -61,7 +69,7 @@ export function PdfPreviewPane({
           )}
           {hasPdf && (
             <Button variant="outline" size="xs" asChild>
-              <a href={pdfUrl} download={`resume_job_${jobId}.pdf`}>
+              <a href={pdfUrl} download={downloadFilename}>
                 <Download className="h-3 w-3" />
                 Download PDF
               </a>

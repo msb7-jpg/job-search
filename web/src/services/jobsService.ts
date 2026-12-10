@@ -1,9 +1,11 @@
 import type { paths } from '@/api/openapi';
-import type { OutreachMessageType } from '@/lib/constants';
+import { CLIP_SOURCE, type CoverLetterMode, type OutreachMessageType } from '@/lib/constants';
 import { apiFetch, buildApiUrl, type QueryParams } from '@/services/client';
 import { readSseStream, type SseStreamHandlers } from '@/services/sse';
 import type {
   ApplicationStatus,
+  ClipJobPreview,
+  ClipJobResponse,
   JobApplication,
   JobDetail,
   JobListResponse,
@@ -72,6 +74,50 @@ export interface StreamTailorParams {
   templateId: string;
   /** Optional user instructions for tailoring emphasis or real bullet additions. */
   customInstructions?: string;
+}
+
+/** Variables for generating a standalone cover letter without re-rendering the CV PDF. */
+export interface GenerateCoverLetterParams {
+  /** Database ID of the target job. */
+  jobId: number;
+  /** Cover letter length mode (`standard` 3 paragraphs or `short` ≤400 chars). */
+  mode: CoverLetterMode;
+  /** Optional explicit character ceiling (defaults to 400 in `short` mode). */
+  maxChars?: number;
+  /** Optional user instructions to steer the cover letter angle. */
+  customInstructions?: string;
+}
+
+/** Variables for saving manual cover letter or email draft edits without re-rendering the CV PDF. */
+export interface PatchCoverLetterParams {
+  /** Database ID of the target job. */
+  jobId: number;
+  /** Draft format being saved (`standard`, `short`, or `email`). */
+  mode?: CoverLetterMode;
+  /** Updated cover letter plain/markdown text. */
+  coverLetterMd?: string;
+  /** Updated email subject line (used when `mode === 'email'`). */
+  emailSubject?: string;
+  /** Updated email body text (used when `mode === 'email'`). */
+  emailBodyMd?: string;
+}
+
+/** Variables for previewing extracted metadata and advisory AI insights from pasted job text. */
+export interface PreviewClippedJobParams {
+  /** Raw pasted job description text. */
+  rawText: string;
+  /** Optional source URL of the job posting. */
+  url?: string;
+  /** Optional raw clipboard HTML captured on paste. */
+  rawHtml?: string;
+}
+
+/** Variables for persisting a manually pasted job into Inbox or Tracker. */
+export interface SaveClippedJobParams extends PreviewClippedJobParams {
+  /** Initial workflow status (`NEW` for Inbox or `SAVED` for Tracker). */
+  initialStatus: 'NEW' | 'SAVED';
+  /** Optional reviewed/edited preview payload to persist without re-calling the LLM. */
+  preExtracted?: ClipJobPreview;
 }
 
 /**
@@ -193,6 +239,82 @@ export async function streamTailorResume(
     },
     handlers,
   );
+}
+
+/**
+ * Generates an independent cover letter (standard or ≤400-char short) without re-tailoring or re-rendering the PDF.
+ *
+ * @param params - Target job ID, length mode, optional max chars, and custom instructions.
+ * @returns Generated cover letter payload.
+ */
+export async function generateCoverLetter(params: GenerateCoverLetterParams) {
+  return apiFetch('/api/jobs/{job_id}/cover-letter', {
+    method: 'post',
+    pathParams: { job_id: params.jobId },
+    body: {
+      mode: params.mode,
+      max_chars: params.maxChars ?? null,
+      custom_instructions: params.customInstructions ?? '',
+    },
+  });
+}
+
+/**
+ * Persists manual cover letter or email draft edits without triggering a CV PDF re-render.
+ *
+ * @param params - Target job ID, draft mode, and updated text/email fields.
+ * @returns Saved cover letter / email draft payload.
+ */
+export async function patchCoverLetter(params: PatchCoverLetterParams) {
+  return apiFetch('/api/jobs/{job_id}/cover-letter', {
+    method: 'patch',
+    pathParams: { job_id: params.jobId },
+    body: {
+      mode: params.mode ?? 'standard',
+      cover_letter_md: params.coverLetterMd ?? '',
+      email_subject: params.emailSubject ?? '',
+      email_body_md: params.emailBodyMd ?? '',
+    },
+  });
+}
+
+/**
+ * Extracts structured metadata and advisory AI insights from pasted job text without writing to SQLite.
+ *
+ * @param params - Raw pasted job text, optional URL, and optional clipboard HTML.
+ * @returns Stateless preview payload with extracted fields and AI match assessment.
+ */
+export async function previewClippedJob(params: PreviewClippedJobParams): Promise<ClipJobPreview> {
+  return (await apiFetch('/api/jobs/clip/preview', {
+    method: 'post',
+    body: {
+      raw_text: params.rawText,
+      url: params.url ?? '',
+      raw_html: params.rawHtml ?? '',
+      source: CLIP_SOURCE.WEB,
+      initial_status: 'NEW',
+    },
+  })) as ClipJobPreview;
+}
+
+/**
+ * Persists a manually pasted job (using pre-extracted preview fields when available) into Inbox or Tracker.
+ *
+ * @param params - Pasted job payload, target status, and optional reviewed preview data.
+ * @returns Persisted job clip response.
+ */
+export async function saveClippedJob(params: SaveClippedJobParams): Promise<ClipJobResponse> {
+  return (await apiFetch('/api/jobs/clip', {
+    method: 'post',
+    body: {
+      raw_text: params.rawText,
+      url: params.url ?? '',
+      raw_html: params.rawHtml ?? '',
+      source: CLIP_SOURCE.WEB,
+      initial_status: params.initialStatus,
+      pre_extracted: params.preExtracted ?? null,
+    },
+  })) as ClipJobResponse;
 }
 
 /**

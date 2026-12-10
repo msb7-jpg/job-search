@@ -182,3 +182,49 @@ export type OutreachMessageType = (typeof OUTREACH_MESSAGE_TYPE)[keyof typeof OU
 
 /** LinkedIn maximum character limit for connection request notes. */
 export const OUTREACH_CONNECTION_MAX_CHARS = 300;
+
+/**
+ * Supported standalone cover letter length/format modes.
+ */
+export const COVER_LETTER_MODE = {
+  STANDARD: 'standard',
+  SHORT: 'short',
+  EMAIL: 'email',
+} as const;
+
+/** A valid standalone cover letter mode. */
+export type CoverLetterMode = (typeof COVER_LETTER_MODE)[keyof typeof COVER_LETTER_MODE];
+
+/** Default maximum character limit for short (e.g., LinkedIn Easy Apply) cover letters. */
+export const COVER_LETTER_SHORT_MAX_CHARS = 400;
+
+/** Origin source values accepted by `POST /api/jobs/clip`. */
+export const CLIP_SOURCE = {
+  WEB: 'web',
+  EXTENSION: 'extension',
+} as const;
+
+/** Initial application status choices when persisting a manually pasted job. */
+export const CLIP_INITIAL_STATUS = {
+  NEW: 'NEW',
+  SAVED: 'SAVED',
+} as const;
+
+/** Minimum character length required before analyzing pasted job text. */
+export const PASTE_JOB_MIN_CHARS = 20;
+
+/** Selectable work model options matching backend `WorkModelEnum` values. */
+export const WORK_MODEL_OPTIONS = ['Remoto', 'Híbrido', 'Presencial', 'Não Especificado'] as const;
+
+/** Selectable seniority options matching backend `SeniorityEnum` values. */
+export const SENIORITY_OPTIONS = ['Estágio', 'Júnior', 'Pleno', 'Sênior', 'Não Especificado'] as const;
+
+/** Save actions available from the Paste Job preview footer. */
+export const PASTE_SAVE_ACTION = {
+  INBOX: 'inbox',
+  TRACKER: 'tracker',
+  TAILOR: 'tailor',
+} as const;
+
+/** A valid Paste Job preview save action. */
+export type PasteSaveAction = (typeof PASTE_SAVE_ACTION)[keyof typeof PASTE_SAVE_ACTION];

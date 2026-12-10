@@ -175,3 +175,9 @@ export type QueryStatsResponse = Omit<Required<Schemas['QueryStatsResponse']>, '
   /** Aggregated stats per `(target, query_text)`. */
   stats: QueryStatItem[];
 };
+
+/** Stateless preview payload returned by `POST /api/jobs/clip/preview`. */
+export type ClipJobPreview = Required<Schemas['ClipJobPreviewResponse']>;
+
+/** Persisted clip/paste result returned by `POST /api/jobs/clip`. */
+export type ClipJobResponse = Required<Schemas['ClipJobResponse']>;

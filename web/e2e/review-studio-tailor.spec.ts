@@ -40,10 +40,29 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     expect(llmLog.count).toBe(1);
     await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
     await expect(page.locator('iframe[title="Tailored Resume PDF"]')).toBeVisible();
+    const downloadLink = page.getByRole('link', { name: /Download PDF/i });
+    await expect(downloadLink).toHaveAttribute('download', /CV-TailorWorks\.pdf$/);
     await expect(page.locator('section[aria-label^="Experience:"]').first()).toBeVisible();
     await expect(page.locator('[data-slot="badge"]', { hasText: /^(Modified|Unchanged)$/ })).toHaveCount(0);
     const templateSelect = page.getByRole('combobox', { name: 'Resume template' });
     await expect(templateSelect).toContainText(/Jake/i);
+
+    // When: generate a standalone Short (<=400 chars) cover letter without re-tailoring or re-rendering PDF
+    const coverLetterPost = page.waitForResponse(
+      res =>
+        res.url().includes(`/api/jobs/${jobId}/cover-letter`) &&
+        res.request().method() === 'POST' &&
+        res.status() === 200
+    );
+    await page.getByRole('tab', { name: /Short · LinkedIn/i }).click();
+    await page.getByRole('button', { name: /Cover Letter/i }).click();
+    await coverLetterPost;
+    const coverTextarea = page.getByLabel('Cover letter text');
+    await expect(coverTextarea).toBeVisible();
+    const shortCoverValue = await coverTextarea.inputValue();
+    expect(shortCoverValue.length).toBeGreaterThan(20);
+    expect(shortCoverValue.length).toBeLessThanOrEqual(400);
+    await expect(page.getByText(/\/ 400 chars/i)).toBeVisible();
 
     // When: switch template to Modern Emerald (re-renders via PATCH without calling the LLM again)
     const templatePatch = page.waitForResponse(
@@ -56,7 +75,7 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     await page.getByRole('option', { name: /Modern/i }).click();
     await templatePatch;
     const llmLogAfterSwitch = await getRecordedLlmRequests(request);
-    expect(llmLogAfterSwitch.count).toBe(1);
+    expect(llmLogAfterSwitch.count).toBe(2);
 
     // When: click Re-render PDF (exercises PATCH /api/jobs/{id}/tailor)
     const tailorPatch = page.waitForResponse(
