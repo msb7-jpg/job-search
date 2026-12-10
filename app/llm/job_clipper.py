@@ -1,12 +1,15 @@
 """LLM-backed structured field extractor for manually clipped job postings."""
 
-from pydantic import BaseModel
+import re
+
+from pydantic import BaseModel, Field
 
 from app.core.config import Settings, settings as default_settings
 from app.llm.client import extract_json_payload, post_chat_completion
 from app.models.enums import SeniorityEnum, WorkModelEnum
 
 MAX_CLIP_TEXT_CHARS = 12_000
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 _WORK_MODEL_ALIASES: dict[str, WorkModelEnum] = {
     "remoto": WorkModelEnum.REMOTO,
@@ -81,6 +84,32 @@ class ClippedJobFields(BaseModel):
     work_model: WorkModelEnum = WorkModelEnum.NAO_ESPECIFICADO
     seniority: SeniorityEnum = SeniorityEnum.NAO_ESPECIFICADO
     description_md: str
+    application_email: str = ""
+    compensation_summary: str = ""
+    required_skills: list[str] = Field(default_factory=list)
+
+
+def _extract_valid_email(raw_value: object, fallback_text: str) -> str:
+    candidate = str(raw_value or "").strip()
+    match = _EMAIL_RE.search(candidate)
+    if match:
+        return match.group(0)
+    fallback_match = _EMAIL_RE.search(fallback_text)
+    return fallback_match.group(0) if fallback_match else ""
+
+
+def _parse_skills_list(raw_value: object) -> list[str]:
+    if not isinstance(raw_value, list):
+        return []
+    seen: set[str] = set()
+    skills: list[str] = []
+    for item in raw_value:
+        cleaned = str(item or "").strip()
+        lowered = cleaned.lower()
+        if cleaned and lowered not in seen:
+            seen.add(lowered)
+            skills.append(cleaned)
+    return skills[:20]
 
 
 def _parse_work_model(raw_value: object) -> WorkModelEnum:
@@ -130,6 +159,9 @@ def parse_clipped_job_with_llm(
         '  "location": "City/Country or Remote",\n'
         '  "work_model": "Remoto" | "Presencial" | "Híbrido" | "Não Especificado",\n'
         '  "seniority": "Estágio" | "Júnior" | "Pleno" | "Sênior" | "Não Especificado",\n'
+        '  "application_email": "Contact/application email if explicitly present in the text, else empty string",\n'
+        '  "compensation_summary": "Concise salary/currency/contract note if mentioned (e.g. USD · 12-month contract), else empty string",\n'
+        '  "required_skills": ["Key technical skills explicitly mentioned in the posting"],\n'
         '  "description_md": "Clean Markdown version of the full job description"\n'
         "}"
     )
@@ -162,6 +194,9 @@ def parse_clipped_job_with_llm(
     company = str(parsed.get("company") or "").strip() or "N/A"
     location = str(parsed.get("location") or "").strip() or "Remote"
     description_md = str(parsed.get("description_md") or "").strip() or normalized_text
+    application_email = _extract_valid_email(parsed.get("application_email"), truncated_text)[:255]
+    compensation_summary = str(parsed.get("compensation_summary") or "").strip()[:255]
+    required_skills = _parse_skills_list(parsed.get("required_skills"))
 
     return ClippedJobFields(
         title=title,
@@ -170,4 +205,7 @@ def parse_clipped_job_with_llm(
         work_model=_parse_work_model(parsed.get("work_model")),
         seniority=_parse_seniority(parsed.get("seniority")),
         description_md=description_md,
+        application_email=application_email,
+        compensation_summary=compensation_summary,
+        required_skills=required_skills,
     )

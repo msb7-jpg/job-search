@@ -24,6 +24,8 @@ function makeJob(id: number, provider = 'linkedin'): JobSummary {
     work_model: 'REMOTE',
     seniority: 'SENIOR',
     url: `https://example.com/${id}`,
+    application_email: '',
+    compensation_summary: '',
     posted_at: '2026-01-01T00:00:00Z',
     first_seen_at: '2026-01-01T00:00:00Z',
     last_seen_at: '2026-01-01T00:00:00Z',

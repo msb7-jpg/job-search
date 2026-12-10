@@ -11,6 +11,7 @@ from app.db.orm import ApplicationRow, JobEvaluationRow, JobRow, utcnow
 from app.models.job import JobItem
 
 CLIPPER_PROVIDER = "ChromeClipper"
+MANUAL_PASTE_PROVIDER = "ManualPaste"
 CLIPPER_APPROVAL_REASON = "Manually clipped via Chrome Extension."
 
 
@@ -53,6 +54,11 @@ def _upsert_clipped_evaluation(
     *,
     layer1_score: int,
     matched_skills: list[str],
+    missing_skills: list[str],
+    llm_score: int,
+    llm_reasoning: str,
+    llm_status: str,
+    llm_approved: bool,
 ) -> None:
     evaluation = job_row.evaluation
     if evaluation is None:
@@ -62,11 +68,11 @@ def _upsert_clipped_evaluation(
 
     evaluation.layer1_score = layer1_score
     evaluation.matched_skills_json = json.dumps(matched_skills, ensure_ascii=False)
-    evaluation.missing_skills_json = "[]"
-    evaluation.llm_status = "APPROVED"
-    evaluation.llm_approved = True
-    evaluation.llm_score = evaluation.llm_score or 0
-    evaluation.llm_reasoning = CLIPPER_APPROVAL_REASON
+    evaluation.missing_skills_json = json.dumps(missing_skills, ensure_ascii=False)
+    evaluation.llm_status = llm_status
+    evaluation.llm_approved = llm_approved
+    evaluation.llm_score = llm_score
+    evaluation.llm_reasoning = llm_reasoning or CLIPPER_APPROVAL_REASON
     evaluation.discard_layer = None
     evaluation.discard_reason = None
     evaluation.evaluated_at = utcnow()
@@ -78,11 +84,20 @@ def upsert_clipped_job(
     *,
     layer1_score: int,
     matched_skills: list[str],
+    missing_skills: list[str] | None = None,
+    llm_score: int = 0,
+    llm_reasoning: str = CLIPPER_APPROVAL_REASON,
+    llm_status: str = "APPROVED",
+    llm_approved: bool = True,
+    application_email: str = "",
+    compensation_summary: str = "",
+    initial_status: str = "NEW",
 ) -> tuple[JobRow, bool]:
-    """Insert or update a manually clipped job directly into the approved Command Center Inbox."""
+    """Insert or update a manually clipped/pasted job with advisory AI insights."""
     now = utcnow()
     url_hash = compute_url_hash(item.link or item.job_id)
     canonical_key = compute_canonical_key(item.empresa, item.titulo, item.modelo_trabalho.value)
+    safe_missing = list(missing_skills or [])
 
     existing = _find_existing_clipped_job(
         session,
@@ -94,11 +109,33 @@ def upsert_clipped_job(
 
     if existing is not None:
         existing.last_seen_at = now
+        existing.title = item.titulo
+        existing.company = item.empresa
+        existing.location = item.localizacao
+        existing.work_model = item.modelo_trabalho.value
+        existing.seniority = item.senioridade.value
+        if application_email:
+            existing.application_email = application_email
+        if compensation_summary:
+            existing.compensation_summary = compensation_summary
         if item.descricao_completa and len(item.descricao_completa) > len(existing.description_md or ""):
             existing.description_md = item.descricao_completa
         if existing.application is None:
-            existing.application = ApplicationRow(status="NEW", updated_at=now)
-        _upsert_clipped_evaluation(session, existing, layer1_score=layer1_score, matched_skills=matched_skills)
+            existing.application = ApplicationRow(status=initial_status, updated_at=now)
+        elif existing.application.status == "NEW" and initial_status == "SAVED":
+            existing.application.status = "SAVED"
+            existing.application.updated_at = now
+        _upsert_clipped_evaluation(
+            session,
+            existing,
+            layer1_score=layer1_score,
+            matched_skills=matched_skills,
+            missing_skills=safe_missing,
+            llm_score=llm_score,
+            llm_reasoning=llm_reasoning,
+            llm_status=llm_status,
+            llm_approved=llm_approved,
+        )
         session.commit()
         session.refresh(existing)
         return existing, False
@@ -115,15 +152,27 @@ def upsert_clipped_job(
         seniority=item.senioridade.value,
         url=item.link,
         description_md=item.descricao_completa or item.descricao_resumida or "",
+        application_email=application_email,
+        compensation_summary=compensation_summary,
         posted_at=item.data_postagem,
         first_seen_at=now,
         last_seen_at=now,
         scrape_run_id=None,
     )
-    row.application = ApplicationRow(status="NEW", updated_at=now)
+    row.application = ApplicationRow(status=initial_status, updated_at=now)
     session.add(row)
     session.flush()
-    _upsert_clipped_evaluation(session, row, layer1_score=layer1_score, matched_skills=matched_skills)
+    _upsert_clipped_evaluation(
+        session,
+        row,
+        layer1_score=layer1_score,
+        matched_skills=matched_skills,
+        missing_skills=safe_missing,
+        llm_score=llm_score,
+        llm_reasoning=llm_reasoning,
+        llm_status=llm_status,
+        llm_approved=llm_approved,
+    )
     session.commit()
     session.refresh(row)
     return row, True

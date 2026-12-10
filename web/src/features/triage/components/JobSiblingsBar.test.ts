@@ -30,6 +30,8 @@ function makeJobDetail(provider: string, siblings: SiblingJob[]): JobDetail {
     work_model: 'Remote',
     seniority: 'Senior',
     url: 'https://example.com/jobs/1',
+    application_email: '',
+    compensation_summary: '',
     posted_at: '2026-01-01',
     first_seen_at: '2026-01-01T00:00:00Z',
     last_seen_at: '2026-01-02T00:00:00Z',

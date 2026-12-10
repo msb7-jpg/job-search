@@ -4,6 +4,7 @@ import { jobQueries, runQueries } from '@/api/queries';
 import { AppHeader } from '@/components/AppHeader';
 import { ToastBanner } from '@/components/ToastBanner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { PasteJobModal } from '@/features/paste-job/PasteJobModal';
 import { ProfileStudioPage } from '@/features/profile/ProfileStudioPage';
 import { ReviewStudioModal } from '@/features/review/ReviewStudioModal';
 import { ScraperControlPage } from '@/features/scraper/ScraperControlPage';
@@ -14,6 +15,7 @@ import { APP_TAB, JOB_STATUS, LLM_STATUS } from '@/lib/constants';
 import {
   type AppTab,
   activeTabSignal,
+  pasteJobModalOpenSignal,
   profileDraftSignal,
   settingsDraftSignal,
   studioJobIdSignal,
@@ -36,6 +38,7 @@ function renderTabContent(activeTab: AppTab) {
 export default function App() {
   const activeTab = activeTabSignal.value;
   const studioJobId = studioJobIdSignal.value;
+  const isPasteModalOpen = pasteJobModalOpenSignal.value;
   const runsQuery = useQuery(runQueries.overview());
   const inboxCountQuery = useQuery(
     jobQueries.list({ status: JOB_STATUS.NEW, llm_status: LLM_STATUS.APPROVED, limit: 1 }),
@@ -55,6 +58,7 @@ export default function App() {
         <AppHeader activeTab={activeTab} badges={badges} unsaved={unsaved} />
         <main className="mx-auto max-w-[1440px] p-4 sm:p-6">{renderTabContent(activeTab)}</main>
         {studioJobId !== null && <ReviewStudioModal key={studioJobId} jobId={studioJobId} />}
+        {isPasteModalOpen && <PasteJobModal />}
         <ToastBanner
           toast={toastSignal.value}
           onDismiss={() => {

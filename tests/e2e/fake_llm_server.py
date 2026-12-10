@@ -155,6 +155,42 @@ def build_default_fixtures() -> dict[str, Any]:
             "Hi Maria! Excited about the Backend Python Engineer role at OutreachLabs — "
             "I build FastAPI and React services and would love to connect."
         ),
+        "cover_letter_standard": (
+            "Dear TailorWorks Hiring Team,\n\n"
+            "I am excited to apply for the Junior Full-Stack Engineer role. My hands-on experience building "
+            "FastAPI services, SQL schemas, and TypeScript/React interfaces aligns directly with your team.\n\n"
+            "Best regards,\nE2E Candidate"
+        ),
+        "cover_letter_short": (
+            "Excited about the Junior Full-Stack Engineer role at TailorWorks! I bring hands-on Python, FastAPI, "
+            "PostgreSQL, and TypeScript/React experience delivering production APIs and clean web interfaces."
+        ),
+        "cover_letter_email": {
+            "subject": "Application: Backend Engineer (Júnior) — E2E Candidate",
+            "body": (
+                "Hi Nexus team,\n\n"
+                "I am applying for the Backend Engineer (Júnior) role. I bring hands-on Python, FastAPI, and PostgreSQL "
+                "experience and have attached my tailored resume.\n\n"
+                "Best regards,\nE2E Candidate\nana.e2e@example.com"
+            ),
+        },
+        "clip_extract": {
+            "title": "Backend Engineer (Júnior)",
+            "company": "Nexus",
+            "location": "Brasil / América Latina",
+            "work_model": "Remoto",
+            "seniority": "Júnior",
+            "application_email": "hiring@nexus.ai",
+            "compensation_summary": "USD · 12-month contract",
+            "required_skills": ["Python", "PostgreSQL", "Rust"],
+            "description_md": "International Backend Engineer role at Nexus working with Python and PostgreSQL.",
+        },
+        "clip_advisory": {
+            "score_llm": 86,
+            "reasoning": "Strong Python and PostgreSQL alignment; Rust is an optional stretch skill.",
+            "matched_skills": ["Python", "PostgreSQL"],
+            "missing_skills": ["Rust"],
+        },
     }
 
 
@@ -174,18 +210,24 @@ class FakeLlmState:
     def record(self, payload: dict[str, Any]) -> str:
         messages = payload.get("messages") or []
         system_msg = str(messages[0].get("content", "")) if messages else ""
+        matchers: tuple[tuple[str, str, bool], ...] = (
+            ("avaliador técnico rigoroso", "judge", True),
+            ("resume tailoring assistant", "tailor", True),
+            ("suggested_primary_skill", "parse", True),
+            ("ultra-concise job application note", "cover_letter_short", False),
+            ("writing a sharp, authentic cover letter", "cover_letter_standard", False),
+            ("ready-to-send job application email", "cover_letter_email", True),
+            ("extract structured metadata from raw job posting text", "clip_extract", True),
+            ("ADVISORY ONLY", "clip_advisory", True),
+            ("Connection Request", "outreach_connection", False),
+            ("LinkedIn DM", "outreach_dm", False),
+        )
         with self.lock:
             self.requests.append(payload)
-            if "avaliador técnico rigoroso" in system_msg:
-                return json.dumps(self.fixtures["judge"], ensure_ascii=False)
-            if "resume tailoring assistant" in system_msg:
-                return json.dumps(self.fixtures["tailor"], ensure_ascii=False)
-            if "suggested_primary_skill" in system_msg:
-                return json.dumps(self.fixtures["parse"], ensure_ascii=False)
-            if "Connection Request" in system_msg:
-                return str(self.fixtures["outreach_connection"])
-            if "LinkedIn DM" in system_msg:
-                return str(self.fixtures["outreach_dm"])
+            for needle, key, as_json in matchers:
+                if needle in system_msg:
+                    value = self.fixtures[key]
+                    return json.dumps(value, ensure_ascii=False) if as_json else str(value)
             return json.dumps({"status": "ok"})
 
 

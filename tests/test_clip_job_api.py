@@ -43,10 +43,21 @@ class TestClipJobApi(unittest.TestCase):
                 "description_md": "Build Python FastAPI APIs and React TypeScript apps for enterprise customers.",
             }
         )
+        advisory_payload = json.dumps(
+            {
+                "score_llm": 88,
+                "reasoning": "Strong Python/FastAPI and React/TypeScript alignment.",
+                "matched_skills": ["Python", "FastAPI", "React", "TypeScript"],
+                "missing_skills": ["Kubernetes"],
+            }
+        )
         raw_text = "Title: Forward Deployed Engineer\nCompany: Acme AI\nWe need Python, FastAPI, React, TypeScript."
         url = "https://www.linkedin.com/jobs/view/4495055650/?utm_source=test"
 
-        with patch("app.llm.job_clipper.post_chat_completion", return_value=llm_payload):
+        with (
+            patch("app.llm.job_clipper.post_chat_completion", return_value=llm_payload),
+            patch("app.matchers.clip_insights.post_chat_completion", return_value=advisory_payload),
+        ):
             first_resp = self.client.post("/api/jobs/clip", json={"url": url, "raw_text": raw_text})
             second_resp = self.client.post("/api/jobs/clip", json={"url": url, "raw_text": raw_text})
 
@@ -94,7 +105,18 @@ class TestClipJobApi(unittest.TestCase):
             }
         )
 
-        with patch("app.llm.job_clipper.post_chat_completion", side_effect=[first_llm, second_llm]):
+        advisory_payload = json.dumps(
+            {
+                "score_llm": 80,
+                "reasoning": "Good match.",
+                "matched_skills": ["Python"],
+                "missing_skills": [],
+            }
+        )
+        with (
+            patch("app.llm.job_clipper.post_chat_completion", side_effect=[first_llm, second_llm]),
+            patch("app.matchers.clip_insights.post_chat_completion", return_value=advisory_payload),
+        ):
             resp_one = self.client.post(
                 "/api/jobs/clip",
                 json={"url": "", "raw_text": "Hiring Junior Python Developer at Alpha Labs for FastAPI backend work."},
@@ -139,7 +161,18 @@ class TestClipJobApi(unittest.TestCase):
         )
         raw_text = "About the role Build Python services FastAPI SQLite React TypeScript"
 
-        with patch("app.llm.job_clipper.post_chat_completion", return_value=llm_payload):
+        advisory_payload = json.dumps(
+            {
+                "score_llm": 82,
+                "reasoning": "Solid backend/frontend fit.",
+                "matched_skills": ["Python", "FastAPI"],
+                "missing_skills": [],
+            }
+        )
+        with (
+            patch("app.llm.job_clipper.post_chat_completion", return_value=llm_payload),
+            patch("app.matchers.clip_insights.post_chat_completion", return_value=advisory_payload),
+        ):
             clip_resp = self.client.post(
                 "/api/jobs/clip",
                 json={"url": "https://example.com/jobs/format-co", "raw_text": raw_text, "raw_html": raw_html},

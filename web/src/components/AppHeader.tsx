@@ -1,7 +1,8 @@
-import { Activity, Inbox, Kanban, SlidersHorizontal, UserCheck } from 'lucide-react';
+import { Activity, Inbox, Kanban, Plus, SlidersHorizontal, UserCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { APP_TAB } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-import { type AppTab, activeTabSignal } from '@/state/signals';
+import { type AppTab, activeTabSignal, pasteJobModalOpenSignal } from '@/state/signals';
 
 const WORKFLOW_TABS: { id: AppTab; label: string; icon: typeof Inbox }[] = [
   { id: APP_TAB.TRIAGE, label: 'Inbox', icon: Inbox },
@@ -80,29 +81,43 @@ export function AppHeader({ activeTab, badges, unsaved }: AppHeaderProps) {
           </div>
           <span className="text-sm font-semibold tracking-tight text-zinc-950">JobSearch</span>
         </div>
-        <nav className="flex items-center gap-1 overflow-x-auto">
-          {WORKFLOW_TABS.map(item => (
-            <NavTabButton
-              key={item.id}
-              item={item}
-              isActive={activeTab === item.id}
-              badgeCount={badges[item.id] ?? 0}
-              isAmberBadge={item.id === APP_TAB.SCRAPER}
-              showUnsavedDot={false}
-            />
-          ))}
-          <span className="mx-1 h-4 w-px bg-zinc-200" aria-hidden="true" />
-          {CONFIG_TABS.map(item => (
-            <NavTabButton
-              key={item.id}
-              item={item}
-              isActive={activeTab === item.id}
-              badgeCount={0}
-              isAmberBadge={false}
-              showUnsavedDot={Boolean(unsaved[item.id])}
-            />
-          ))}
-        </nav>
+        <div className="flex min-w-0 items-center gap-2">
+          <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
+            {WORKFLOW_TABS.map(item => (
+              <NavTabButton
+                key={item.id}
+                item={item}
+                isActive={activeTab === item.id}
+                badgeCount={badges[item.id] ?? 0}
+                isAmberBadge={item.id === APP_TAB.SCRAPER}
+                showUnsavedDot={false}
+              />
+            ))}
+            <span className="mx-1 h-4 w-px shrink-0 bg-zinc-200" aria-hidden="true" />
+            {CONFIG_TABS.map(item => (
+              <NavTabButton
+                key={item.id}
+                item={item}
+                isActive={activeTab === item.id}
+                badgeCount={0}
+                isAmberBadge={false}
+                showUnsavedDot={Boolean(unsaved[item.id])}
+              />
+            ))}
+          </nav>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              pasteJobModalOpenSignal.value = true;
+            }}
+            className="shrink-0 border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 hover:text-emerald-950"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Paste Job</span>
+          </Button>
+        </div>
       </div>
     </header>
   );

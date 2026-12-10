@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
-from app.api.routers import config, jobs, outreach, profile, runs, tailor
+from app.api.routers import clip, config, cover_letter, jobs, outreach, profile, runs, tailor
 from app.core.config import PROJECT_ROOT, settings as default_settings
 from app.core.logging import log_context, logger, request_id_var
 from app.db import reconcile_orphaned_running_runs
@@ -107,6 +107,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.include_router(clip.router)
     app.include_router(jobs.router)
     app.include_router(outreach.router)
     app.include_router(runs.router)
@@ -114,6 +115,7 @@ def create_app() -> FastAPI:
     app.include_router(profile.router)
     app.include_router(tailor.router)
     app.include_router(tailor.templates_router)
+    app.include_router(cover_letter.router)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
