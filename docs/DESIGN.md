@@ -63,6 +63,7 @@ Never hand-roll native HTML primitives when a `shadcn/ui` (`radix-ui`) component
 - **Human Copy & Error Prevention:**
   - Never expose raw internal/technical jargon (DB enums, pipeline keys, internal IDs) in user-facing labels—map them to plain human copy.
   - Guard destructive actions with `ConfirmDialog`, and show explicit pending/disabled state plus clear outcome feedback on async mutations.
+  - **Unsaved-Work & AI-Preview Discard Guard:** Any modal or drawer containing unsaved form input or AI-generated preview/draft results (e.g. `PasteJobModal`, `ReviewStudioModal`, `NotesModal`) MUST intercept close actions (backdrop click, `Escape`, `X`, `Cancel`) with a `ConfirmDialog` before discarding unsaved work.
 - **Flow Alignment:** Never alter screen flows or business rules without consulting [`docs/FLOWS.md`](FLOWS.md) and [`docs/BUSINESS_RULES.md`](BUSINESS_RULES.md) first, and update `docs/FLOWS.md` plus E2E tests whenever behavior changes.
 
 ---
@@ -76,5 +77,5 @@ Before finishing any new screen, dialog, or layout change, verify:
 3. **Cut Test:** No unnecessary columns, badges, labels, or internal jargon adding cognitive load.
 4. **4 States + Extremes:** Loading, empty, error, `100+` items, and `200`-char strings are all handled gracefully.
 5. **Overflow & Truncation:** `min-w-0` on flex/grid containers, `Tooltip` on truncated text, and zero horizontal overflow (`scrollWidth <= clientWidth`).
-6. **Primitives & A11y:** Uses `shadcn/ui` primitives from Section 2 with accessible labels and keyboard/focus behavior.
+6. **Primitives, A11y & Discard Guards:** Uses `shadcn/ui` primitives from Section 2 with accessible labels, keyboard/focus behavior, and a `ConfirmDialog` guard whenever closing a modal would discard unsaved input or AI-generated output.
 7. **Automated Verification:** For new screens or major layout changes, include Playwright assertions for zero horizontal overflow and visible primary actions across desktop and mobile viewports.

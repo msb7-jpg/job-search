@@ -76,6 +76,13 @@ Canonical source of domain invariants and system behavior.
   - Switching templates on an existing tailored resume re-renders via `PATCH /api/jobs/{job_id}/tailor` without re-calling the LLM.
   - If `page_count > 2`, an overflow `VerificationWarning` is surfaced in Review Studio.
 - **Language Alignment:** Tailoring auto-detects PT vs EN from the job description and localizes section labels, role titles (`localized_roles`), dates, locations/work modes, education (`localized_education`), languages (`localized_languages`), and bullet text into that target language via `app/tailor/localization.py`.
+- **Tailored PDF Download Filename (`app/tailor/filename.py`):** Tailored resumes served by `GET /api/jobs/{job_id}/resume.pdf` use deterministic ASCII hyphen-separated filenames formatted as `<Candidate-Name>-CV-<Company>.pdf` (with safe fallbacks when name or company is blank), mirrored by the frontend download link.
+- **Standalone Cover Letter & Email Draft (`app/tailor/cover_letter.py`):**
+  - Cover letters and email drafts can be generated (`POST /api/jobs/{job_id}/cover-letter`) and edited (`PATCH /api/jobs/{job_id}/cover-letter`) independently without re-tailoring the CV or re-rendering the PDF; a row with `pdf_path = NULL` does not set `has_tailored_resume = True`.
+  - Supports `mode="standard"` (3 paragraphs signed with `profile.identity.full_name`, never `"Candidato"`), `mode="short"` (LinkedIn Easy Apply format strictly capped at `<= 400` chars with deterministic truncation guardrail), and `mode="email"` (structured `subject` + `body` persisted independently in `email_subject`/`email_body_md` with real candidate contact details from `MasterProfile.identity`, never overwriting `cover_letter_md`).
+  - **Strict Positive Framing:** Cover letter and email draft prompts forbid apologetic caveats or disclaimers about missing skills/frameworks (e.g., *"Embora minha experiência..."*, *"Apesar de não ter experiência..."*, *"While I don't have direct experience..."*) and exclusively highlight real matching skills, transferable technologies, and verified outcomes from `MasterProfile`.
+- **Advisory-Only Manual Paste / Clip Insights (`app/matchers/clip_insights.py`):**
+  - Manually pasted (`provider="ManualPaste"`) and Chrome-clipped (`provider="ChromeClipper"`) jobs extract optional `application_email` and `compensation_summary` alongside standard metadata and run an advisory LLM Match Assessment (`llm_score`, `llm_reasoning`, `matched_skills`, `missing_skills`) without auto-rejecting the posting; LLM unavailability still fails closed (`502` on extraction failure, `llm_status="PENDING"` on advisory scoring failure).
 
 ---
 

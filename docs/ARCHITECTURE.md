@@ -28,19 +28,19 @@ job-search/
 ├── proxy_pool/               # Standalone reactive proxy rotator (rotator, pool_ops, replenish, validator, cache, telemetry, client, record, sources)
 ├── app/
 │   ├── api/                  # FastAPI app, deps, schemas, SSE run_manager, routers/
-│   │   └── routers/          # jobs, outreach, runs, config, profile, tailor
+│   │   └── routers/          # jobs, clip, outreach, runs, config, profile, tailor, cover_letter
 │   ├── core/                 # Settings, logging, UserSearchConfig (search_config.json)
 │   ├── data/                 # SQLite DB, search_config.json, master_profile.json, resumes/
 │   ├── db/                   # SQLite WAL engine, ORM models, dedup, ingest/jobs/runs/tailor/clip repositories
 │   ├── exporters/            # Jinja2-backed qualified/rejected job PDF & Markdown report exporters
 │   ├── llm/                  # Shared OpenAI-compatible HTTP client, health check, JSON extraction & job clipper parser
-│   ├── matchers/             # Keyword scoring & concurrent fail-closed LLM Judge
+│   ├── matchers/             # Keyword scoring, concurrent fail-closed LLM Judge & advisory clip_insights
 │   ├── models/               # Pydantic models, StrEnums & MasterProfile domain/persistence
 │   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
 │   ├── profiles/             # Default profile schema & scoring rules
 │   ├── providers/            # Strategy + Registry scrapers (BR/general, 8 open remote boards, 6 JSON ATSs via ats_common) & dry-run probe.py
 │   ├── shared/               # Layer 1 pre-filter classifiers, blocklists, HTML->Markdown, language detection, Chromium PDF helper
-│   ├── tailor/               # LLM resume parser, TailoredDiff, ATS scoring, verifier, PDF renderer
+│   ├── tailor/               # LLM resume parser, TailoredDiff, cover_letter, filename, ATS scoring, verifier, PDF renderer
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> optional PDF
 │   └── main.py               # CLI entrypoint (run, rejudge, export-pdf)
 ├── extension/                # Manifest V3 Chrome Extension (Tailwind CSS v4 + LinkedIn Jobs auto-extractor -> extension/dist/)
@@ -48,7 +48,7 @@ job-search/
 │   └── src/
 │       ├── api/              # openapi.d.ts, queryOptions, mutations
 │       ├── components/       # Shared UI (DataTable, FormattedDescription, ToastBanner, ui/)
-│       ├── features/         # Feature folders: triage, tracker, rejections, review, scraper, profile, settings
+│       ├── features/         # Feature folders: triage, tracker, rejections, review, scraper, profile, settings, paste-job
 │       ├── lib/              # Named constants & utilities
 │       ├── services/         # OpenAPI-typed apiFetch/SSE client & domain service modules
 │       └── state/            # Preact Signals & URL sync
