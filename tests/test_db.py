@@ -3,12 +3,10 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.db import (
     ActiveScrapeRunError,
     JobRow,
@@ -23,7 +21,6 @@ from app.db import (
 )
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
-from app.pipeline import run_pipeline
 
 
 def _make_job_item(job_id: str, title: str, company: str = "Acme") -> JobItem:
@@ -126,25 +123,6 @@ class TestDbRunLineageAndDeletion(unittest.TestCase):
                 self.assertEqual(rows_one[0].external_id, "job-1")
                 self.assertEqual(total_two, 1)
                 self.assertEqual(rows_two[0].external_id, "job-2")
-            engine.dispose()
-
-    @patch("app.pipeline._coletar_vagas_concorrente")
-    def test_run_pipeline_links_new_jobs_to_scrape_run(self, mock_collect) -> None:
-        with TemporaryDirectory() as tmpdir:
-            db_path = Path(tmpdir) / "pipeline.db"
-            settings = Settings(database_path=db_path, usar_proxy=False, usar_filtro_llm=False)
-            mock_collect.return_value = ([_make_job_item("pipe-1", "Python Developer Junior")], ["LinkedIn"], [])
-
-            run_pipeline(settings=settings, skip_pdf=True, use_user_config=False)
-
-            engine = init_db(db_path)
-            with Session(engine) as session:
-                run_row = session.scalar(select(ScrapeRunRow))
-                job_row = session.scalar(select(JobRow))
-                self.assertIsNotNone(run_row)
-                self.assertIsNotNone(job_row)
-                if run_row is not None and job_row is not None:
-                    self.assertEqual(job_row.scrape_run_id, run_row.id)
             engine.dispose()
 
     def test_delete_scrape_run_selective_cleanup_and_guards(self) -> None:

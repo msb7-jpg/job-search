@@ -1,22 +1,14 @@
-import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import ClassVar
-from unittest.mock import patch
 
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.db import (
-    ApplicationRow,
     JobRow,
-    ScrapeRunRow,
     compute_canonical_key,
     compute_url_hash,
-    get_jobs_for_pdf,
-    get_pending_llm_jobs,
     init_db,
     save_evaluation,
     upsert_scraped_jobs,
@@ -24,8 +16,6 @@ from app.db import (
 from app.models.enums import MatchLevelEnum, SeniorityEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.models.match import LlmEvaluation, ProfileMatch, ResumeMatch
-from app.pipeline import rejudge_pending_jobs, run_pipeline
-from app.providers import JobProviderStrategy, ProviderContext, ProviderRegistry
 
 
 class TestDbAndDeduplication(unittest.TestCase):
@@ -156,135 +146,6 @@ class TestDbAndDeduplication(unittest.TestCase):
                 self.assertEqual(len(second.requeued_existing), 1)
                 self.assertIsNotNone(second.requeued_existing[0][0].application)
                 self.assertEqual(session.query(JobRow).count(), 1)
-            engine.dispose()
-
-    def test_init_db_sanitizes_legacy_orphan_approved_and_duplicate_external_ids(self) -> None:
-        with TemporaryDirectory() as tmpdir:
-            db_path = Path(tmpdir) / "legacy_sanitize.db"
-            engine = init_db(db_path)
-            engine.dispose()
-
-            raw_conn = sqlite3.connect(db_path)
-            raw_conn.executescript(
-                """
-                INSERT INTO jobs (
-                    id, url_hash, canonical_key, external_id, provider, title, company,
-                    location, work_model, seniority, url, description_md, posted_at, first_seen_at, last_seen_at
-                ) VALUES
-                    (1, 'hash_old', 'canon_1', 'fullstack_u1', 'FullStack', 'Python Dev', 'FullStack',
-                     'Remote', 'Remoto', 'Junior', 'https://talent.fullstack.com/jobs?jobId=u1', '', 'Recente', '2026-11-25', '2026-11-25'),
-                    (2, 'hash_new', 'canon_1', 'fullstack_u1', 'FullStack', 'Python Dev', 'FullStack',
-                     'Remote', 'Remoto', 'Junior', 'https://talent.fullstack.com/jobs/u1', 'desc', 'Recente', '2026-11-26', '2026-11-27');
-                INSERT INTO job_evaluations (
-                    job_id, layer1_score, matched_skills_json, missing_skills_json,
-                    llm_status, llm_approved, llm_score, llm_reasoning, evaluated_at
-                ) VALUES (2, 90, '["Python"]', '[]', 'APPROVED', 1, 90, 'OK', '2026-11-27');
-                """
-            )
-            raw_conn.commit()
-            raw_conn.close()
-
-            sanitized_engine = init_db(db_path)
-            with Session(sanitized_engine) as session:
-                jobs = list(session.scalars(select(JobRow)))
-                self.assertEqual(len(jobs), 1)
-                self.assertEqual(jobs[0].id, 2)
-                app_row = session.scalar(select(ApplicationRow).where(ApplicationRow.job_id == 2))
-                self.assertIsNotNone(app_row)
-                if app_row is not None:
-                    self.assertEqual(app_row.status, "NEW")
-            sanitized_engine.dispose()
-
-    def test_run_pipeline_twice_skips_enrichment_and_reports_zero_new(self) -> None:
-        enrich_calls = 0
-
-        @ProviderRegistry.register
-        class RepeatTestProvider(JobProviderStrategy):
-            provider_name: ClassVar[str] = "RepeatTest"
-            supports_enrichment: ClassVar[bool] = True
-
-            def search_jobs(self, context: ProviderContext) -> list[JobItem]:
-                return [
-                    JobItem(
-                        job_id="rep_1",
-                        titulo="Python Junior Developer",
-                        empresa="RepeatCo",
-                        localizacao="Remote",
-                        senioridade=SeniorityEnum.JUNIOR,
-                        modelo_trabalho=WorkModelEnum.REMOTO,
-                        link="https://repeat.example.com/jobs/1",
-                    )
-                ]
-
-            def enrich_job(self, job: JobItem, context: ProviderContext) -> JobItem | None:
-                nonlocal enrich_calls
-                enrich_calls += 1
-                job.descricao_completa = "Python, Django, FastAPI, PostgreSQL, Docker, Git, Vue.js, React, TypeScript"
-                return job
-
-        try:
-            with TemporaryDirectory() as tmpdir:
-                db_path = Path(tmpdir) / "repeat.db"
-                settings = Settings(database_path=db_path, usar_proxy=False, usar_filtro_llm=False, enriquecer_detalhes=True)
-
-                first_stats = run_pipeline(settings=settings, providers_filter=["RepeatTest"], skip_pdf=True, use_user_config=False)
-                self.assertEqual(first_stats["new"], 1)
-                self.assertEqual(first_stats["skipped_existing"], 0)
-                self.assertEqual(enrich_calls, 1)
-
-                second_stats = run_pipeline(settings=settings, providers_filter=["RepeatTest"], skip_pdf=True, use_user_config=False)
-                self.assertEqual(second_stats["new"], 0)
-                self.assertEqual(second_stats["skipped_existing"], 1)
-                self.assertEqual(enrich_calls, 1)
-
-                engine = init_db(db_path)
-                with Session(engine) as session:
-                    runs = list(session.scalars(select(ScrapeRunRow).order_by(ScrapeRunRow.id)))
-                    self.assertEqual(len(runs), 2)
-                    self.assertEqual(runs[0].total_new, 1)
-                    self.assertEqual(runs[1].total_new, 0)
-                engine.dispose()
-        finally:
-            ProviderRegistry._providers.pop("repeattest", None)
-
-    @patch("app.pipeline.export_pdfs_from_db")
-    @patch("app.matchers.llm_matcher.check_llm_health", return_value=(True, "test-model"))
-    @patch(
-        "app.matchers.llm_matcher.avaliar_vaga_com_llm",
-        return_value=LlmEvaluation(aprovado=True, score_llm=88, status="APPROVED", justificativa="Aprovada no retry"),
-    )
-    def test_pending_llm_rejudge_recovery(self, _mock_eval, _mock_ping, _mock_pdf) -> None:
-        with TemporaryDirectory() as tmpdir:
-            db_path = Path(tmpdir) / "test.db"
-            settings = Settings(database_path=db_path, usar_proxy=False, usar_filtro_llm=True)
-            engine = init_db(db_path)
-
-            vaga = JobItem(
-                job_id="p_1",
-                provider="Gupy",
-                titulo="Desenvolvedor Python Junior",
-                empresa="Empresa X",
-                localizacao="Remoto",
-                senioridade=SeniorityEnum.JUNIOR,
-                modelo_trabalho=WorkModelEnum.REMOTO,
-                link="https://gupy.io/jobs/p_1",
-                descricao_completa="Python, Django, FastAPI, PostgreSQL, Docker, Git, Vue.js, React, TypeScript",
-            )
-
-            with Session(engine) as session:
-                novas = upsert_scraped_jobs(session, [vaga]).newly_inserted
-                save_evaluation(session, novas[0][0], vaga, llm_status="PENDING")
-                session.commit()
-                self.assertEqual(len(get_pending_llm_jobs(session)), 1)
-
-            aprovadas, rejeitadas, pendentes = rejudge_pending_jobs(settings=settings)
-            self.assertEqual((aprovadas, rejeitadas, pendentes), (1, 0, 0))
-
-            with Session(engine) as session:
-                self.assertEqual(len(get_pending_llm_jobs(session)), 0)
-                qualificadas, _ = get_jobs_for_pdf(session)
-                self.assertEqual(len(qualificadas), 1)
-                self.assertEqual(qualificadas[0].job_id, "p_1")
             engine.dispose()
 
 

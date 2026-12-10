@@ -16,7 +16,6 @@ from app.db import (
     complete_scrape_run,
     deduplicate_job_items,
     fail_scrape_run,
-    get_jobs_for_pdf,
     get_pending_llm_jobs,
     init_db,
     load_evaluated_job_keys,
@@ -24,7 +23,6 @@ from app.db import (
     save_scrape_query_stats,
     upsert_scraped_jobs,
 )
-from app.exporters.pdf_exporter import gerar_relatorio_qualificadas_pdf, gerar_relatorio_rejeitadas_pdf
 from app.matchers.llm_matcher import filtrar_vagas_com_llm_em_lote
 from app.matchers.resume_matcher import aplicar_camada_1
 from app.models.job import JobItem
@@ -132,17 +130,6 @@ def _avaliar_e_persistir(
     return len(aprovados_c1), len(rejeitados_c1), 0
 
 
-def export_pdfs_from_db(settings: Settings = default_settings) -> None:
-    """Gera os PDFs executivos (qualificadas e rejeitadas) a partir do SQLite."""
-    engine = init_db(settings.database_path)
-    with Session(engine) as session:
-        qualificadas, rejeitadas = get_jobs_for_pdf(session)
-
-    gerar_relatorio_qualificadas_pdf(vagas=qualificadas, caminho_pdf=settings.output_pdf_report)
-    if rejeitadas:
-        gerar_relatorio_rejeitadas_pdf(vagas_rejeitadas=rejeitadas, caminho_pdf=settings.output_rejeitadas_pdf_report)
-
-
 def rejudge_pending_jobs(
     settings: Settings = default_settings,
     profile: Profile | None = None,
@@ -167,8 +154,6 @@ def rejudge_pending_jobs(
                 session, pendentes, effective_settings, effective_profile, "Rejudge Pendentes", user_config.blacklisted_companies
             )
 
-        if not skip_pdf:
-            export_pdfs_from_db(effective_settings)
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         logger.info(
             f"Rejudge finalizado (aprovadas={aprovadas}, rejeitadas={rejeitadas}, pendentes={ainda_pendentes})",
@@ -208,7 +193,6 @@ def run_pipeline(
     settings: Settings = default_settings,
     profile: Profile | None = None,
     providers_filter: list[str] | None = None,
-    skip_pdf: bool = True,
     use_user_config: bool = True,
 ) -> dict[str, int]:
     """Executa o pipeline completo: coleta -> deduplicação SQLite -> filtro/LLM -> PDF."""
@@ -268,9 +252,7 @@ def run_pipeline(
             except Exception:
                 fail_scrape_run(session, run_row, redact_sensitive_text(traceback.format_exc()))
                 raise
-            if not skip_pdf:
-                with timed_stage("pdf_export"):
-                    export_pdfs_from_db(effective_settings)
+
             total_ms = round((time.perf_counter() - pipeline_started) * 1000, 2)
             logger.info(
                 f"✨ Pipeline finalizado! Aprovadas: {aprovadas} | Rejeitadas: {rejeitadas} | Pendentes: {pendentes}",

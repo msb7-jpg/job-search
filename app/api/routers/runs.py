@@ -74,7 +74,6 @@ def api_trigger_run(payload: TriggerRunRequest) -> dict[str, str]:
         target_fn=lambda: run_pipeline(
             settings=settings,
             providers_filter=payload.providers,
-            skip_pdf=True,
         ),
         db_path=settings.database_path,
     )

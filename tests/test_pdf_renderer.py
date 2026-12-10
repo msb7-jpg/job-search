@@ -1,13 +1,11 @@
 """Unit tests for Headless Chromium PDF rendering hardening and pipeline PDF defaults."""
 
-import inspect
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from app.pipeline import rejudge_pending_jobs, run_pipeline
 from app.shared.pdf import DEFAULT_PDF_TIMEOUT_SECONDS, render_html_to_pdf
 
 
@@ -67,9 +65,3 @@ class TestPdfRendererHardening(unittest.TestCase):
 
         self.assertEqual(len(created_profile_dir), 1)
         self.assertFalse(created_profile_dir[0].exists())
-
-    def test_pipeline_skips_pdf_by_default(self) -> None:
-        run_sig = inspect.signature(run_pipeline)
-        rejudge_sig = inspect.signature(rejudge_pending_jobs)
-        self.assertTrue(run_sig.parameters["skip_pdf"].default)
-        self.assertTrue(rejudge_sig.parameters["skip_pdf"].default)

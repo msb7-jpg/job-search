@@ -1,10 +1,5 @@
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from app.exporters.pdf_exporter import gerar_relatorio_qualificadas_pdf
-from app.models.enums import SeniorityEnum, WorkModelEnum
-from app.models.job import JobItem
 from app.shared.classifiers import avaliar_pre_filtro_job_bruto
 
 
@@ -63,26 +58,6 @@ class TestPdfAndAiTrainerFilter(unittest.TestCase):
         )
         self.assertTrue(aprovado)
         self.assertIsNone(motivo)
-
-    def test_pdf_header_minimal_and_candidatar_button(self) -> None:
-        with TemporaryDirectory() as temp_dir:
-            pdf_path = Path(temp_dir) / "test_qualificadas.pdf"
-            vaga = JobItem(
-                job_id="101",
-                titulo="Desenvolvedor Python Júnior",
-                empresa="Tech Corp",
-                localizacao="Remoto",
-                link="https://linkedin.com/jobs/view/101",
-                provider="LinkedIn",
-                modelo_trabalho=WorkModelEnum.REMOTO,
-                senioridade=SeniorityEnum.JUNIOR,
-                descricao_completa="Atuação com desenvolvimento de backend em Python, Django e PostgreSQL para produto interno.",
-            )
-
-            # Gera o PDF
-            gerado = gerar_relatorio_qualificadas_pdf([vaga], caminho_pdf=pdf_path)
-            self.assertTrue(gerado.exists())
-            self.assertGreater(gerado.stat().st_size, 1000)
 
 
 if __name__ == "__main__":

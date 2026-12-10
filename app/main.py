@@ -2,7 +2,7 @@ import argparse
 
 from app.core.config import Settings
 from app.core.logging import logger
-from app.pipeline import export_pdfs_from_db, rejudge_pending_jobs, run_pipeline
+from app.pipeline import rejudge_pending_jobs, run_pipeline
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -17,10 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("--no-proxy", action="store_true", help="Desativa o pool de proxies nesta execução.")
     run_parser.add_argument("--no-llm", action="store_true", help="Desativa o LLM Judge nesta execução.")
-    run_parser.add_argument("--pdf", action="store_true", help="Gera relatórios PDF ao final da execução.")
-
     subparsers.add_parser("rejudge", help="Reavalia vagas com status PENDING no SQLite sem re-executar scrapers.")
-    subparsers.add_parser("export-pdf", help="Regenera os relatórios PDF a partir do SQLite.")
     return parser
 
 
@@ -43,12 +40,9 @@ def main() -> None:
         run_pipeline(
             settings=settings,
             providers_filter=getattr(args, "providers", None),
-            skip_pdf=not getattr(args, "pdf", False),
         )
     elif command == "rejudge":
         rejudge_pending_jobs(settings=settings)
-    elif command == "export-pdf":
-        export_pdfs_from_db(settings=settings)
 
 
 if __name__ == "__main__":

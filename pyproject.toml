@@ -98,7 +98,7 @@ type = "layers"
 layers = [
     "app.api | app.main",
     "app.pipeline",
-    "app.matchers | app.tailor | app.outreach | app.exporters",
+    "app.matchers | app.tailor | app.outreach",
     "app.providers",
     "app.db | app.llm",
     "app.core",
