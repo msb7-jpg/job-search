@@ -25,6 +25,7 @@ Act like a rigorous senior engineer: build practical systems that work in produc
 - Follow [`docs/PATTERNS.md`](docs/PATTERNS.md) (including its Documentation Standard), [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md), and scoped rules in `app/api/AGENTS.md` and `web/AGENTS.md`.
 - If you add/remove a module, DB table, API router, or CLI command, update `docs/ARCHITECTURE.md` and `docs/adr/` for significant changes) in the same diff.
 - For features larger than a bugfix, write a spec in `docs/plans/<feature>.md` (or `openspec/changes/`) before editing code.
+- After implementing a user request, create a semantic commit with the changes, furthermore, ask the user if he wants to create a series of semantic commits for all open changes
 
 ## Definition of Done
 A task is **incomplete** until `make check` exits `0` with no new warnings or suppressed checks.
