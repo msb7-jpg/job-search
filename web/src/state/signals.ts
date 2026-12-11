@@ -36,6 +36,9 @@ export const selectedJobIdSignal = signal<number | null>(initialUrlState.selecte
 /** Job ID currently open in the Review Studio modal, or `null` when closed. */
 export const studioJobIdSignal = signal<number | null>(initialUrlState.studioJobId);
 
+/** Job ID currently open in the global Recruiter Outreach modal, or `null` when closed. */
+export const outreachJobIdSignal = signal<number | null>(initialUrlState.outreachJobId);
+
 /** Whether the global Paste Job modal dialog is currently open. */
 export const pasteJobModalOpenSignal = signal(false);
 
@@ -80,6 +83,7 @@ if (typeof window !== 'undefined') {
     activeTabSignal.value = restored.tab;
     selectedJobIdSignal.value = restored.selectedJobId;
     studioJobIdSignal.value = restored.studioJobId;
+    outreachJobIdSignal.value = restored.outreachJobId;
     trackerViewSignal.value = restored.trackerView;
     selectedHistoryRunIdSignal.value = restored.historyRunId;
     settingsSectionSignal.value = restored.settingsSection;
@@ -93,6 +97,7 @@ effect(() => {
       tab: activeTabSignal.value,
       selectedJobId: selectedJobIdSignal.value,
       studioJobId: studioJobIdSignal.value,
+      outreachJobId: outreachJobIdSignal.value,
       trackerView: trackerViewSignal.value,
       historyRunId: selectedHistoryRunIdSignal.value,
       settingsSection: settingsSectionSignal.value,
@@ -132,6 +137,26 @@ export function inspectJobInTracker(jobId: number): void {
     focusedTrackerJobIdSignal.value = null;
     focusTimerId = undefined;
   }, 5000);
+}
+
+/**
+ * Switches directly from any screen/modal to Tailor Studio for `jobId`.
+ *
+ * @param jobId - Database ID of the job to open in Tailor Studio.
+ */
+export function openStudioForJob(jobId: number): void {
+  outreachJobIdSignal.value = null;
+  studioJobIdSignal.value = jobId;
+}
+
+/**
+ * Switches directly from any screen/modal to Recruiter Outreach for `jobId`.
+ *
+ * @param jobId - Database ID of the job to open in Recruiter Outreach.
+ */
+export function openOutreachForJob(jobId: number): void {
+  studioJobIdSignal.value = null;
+  outreachJobIdSignal.value = jobId;
 }
 
 /**

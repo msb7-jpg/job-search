@@ -21,7 +21,6 @@ def generate_and_render_tailor(
     job_title: str,
     job_company: str,
     job_description_md: str,
-    include_cover_letter: bool,
     template_id: str,
     search_config: UserSearchConfig,
     profile: MasterProfile,
@@ -34,7 +33,6 @@ def generate_and_render_tailor(
         job_title=job_title,
         company=job_company,
         description_md=job_description_md,
-        include_cover_letter=include_cover_letter,
         custom_instructions=custom_instructions,
         settings=settings,
         on_progress=on_progress,
@@ -72,7 +70,9 @@ def persist_tailor_row(
     pdf_path: Path,
 ) -> TailoredResumeRow:
     existing_row = get_latest_tailored_resume(session, job_row.id)
-    cover_letter_md = diff.cover_letter_md or (existing_row.cover_letter_md if existing_row is not None else "")
+    cover_letter_md = existing_row.cover_letter_md if existing_row is not None else ""
+    email_subject = existing_row.email_subject if existing_row is not None else ""
+    email_body_md = existing_row.email_body_md if existing_row is not None else ""
     if cover_letter_md and not diff.cover_letter_md:
         diff.cover_letter_md = cover_letter_md
     row = TailoredResumeRow(
@@ -81,6 +81,8 @@ def persist_tailor_row(
         template_id=template_id,
         diff_json=json.dumps(diff.model_dump(mode="json"), ensure_ascii=False),
         cover_letter_md=cover_letter_md,
+        email_subject=email_subject,
+        email_body_md=email_body_md,
         qa_answers_json=json.dumps(profile.qa_vault, ensure_ascii=False),
         pdf_path=str(pdf_path),
         verification_warnings_json=json.dumps(warnings_dicts, ensure_ascii=False),

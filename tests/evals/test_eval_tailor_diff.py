@@ -67,7 +67,6 @@ def test_eval_tailor_diff_contract_and_anti_hallucination(live_llm_settings) -> 
             "PostgreSQL queries, and React + TypeScript user interfaces. Docker is a plus."
         ),
         profile=profile,
-        include_cover_letter=True,
         settings=live_llm_settings,
     )
 

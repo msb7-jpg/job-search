@@ -102,9 +102,44 @@ interface KanbanCardProps {
 /** Computes card container classes for focused and dragging visual states. */
 function buildCardContainerClass(isFocused: boolean, isDragging: boolean): string {
   return cn(
-    'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-shadow hover:border-emerald-300',
+    'rounded-lg border border-zinc-200 bg-white p-3 shadow-xs transition-all duration-150 hover:border-emerald-300',
     isFocused && 'border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-500/70',
-    isDragging && 'opacity-50 shadow-md',
+    isDragging && 'pointer-events-none border-dashed border-emerald-300 bg-emerald-50/25 opacity-35 shadow-none',
+  );
+}
+
+/** Draggable title, company, PDF badge, and match score header row. */
+function CardDragHeader({
+  job,
+  attributes,
+  listeners,
+}: {
+  job: JobSummary;
+  attributes: ReturnType<typeof useSortable>['attributes'];
+  listeners: ReturnType<typeof useSortable>['listeners'];
+}) {
+  const score = job.evaluation?.llm_score || job.evaluation?.layer1_score || 0;
+  return (
+    <div
+      {...attributes}
+      {...listeners}
+      className="flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing"
+    >
+      <div className="min-w-0">
+        <div className="truncate text-xs font-semibold text-zinc-900">{job.title}</div>
+        <div className="truncate text-[11px] text-zinc-500">{job.company}</div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {job.has_tailored_resume && (
+          <Badge variant="mint" className="text-[10px]" title="Tailored PDF ready">
+            PDF
+          </Badge>
+        )}
+        <Badge variant="mint" className="font-mono">
+          {score}%
+        </Badge>
+      </div>
+    </div>
   );
 }
 
@@ -115,8 +150,7 @@ export function KanbanCard({ job, isFocused = false, onTailor, onSelectNotes, on
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: job.id,
   });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-  const score = job.evaluation?.llm_score || job.evaluation?.layer1_score || 0;
+  const style = isDragging ? undefined : { transform: CSS.Transform.toString(transform), transition };
 
   return (
     <div
@@ -126,26 +160,7 @@ export function KanbanCard({ job, isFocused = false, onTailor, onSelectNotes, on
       data-focused={isFocused ? 'true' : undefined}
       className={buildCardContainerClass(isFocused, isDragging)}
     >
-      <div
-        {...attributes}
-        {...listeners}
-        className="flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing"
-      >
-        <div className="min-w-0">
-          <div className="truncate text-xs font-semibold text-zinc-900">{job.title}</div>
-          <div className="truncate text-[11px] text-zinc-500">{job.company}</div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {job.has_tailored_resume && (
-            <Badge variant="mint" className="text-[10px]" title="Tailored PDF ready">
-              PDF
-            </Badge>
-          )}
-          <Badge variant="mint" className="font-mono">
-            {score}%
-          </Badge>
-        </div>
-      </div>
+      <CardDragHeader job={job} attributes={attributes} listeners={listeners} />
       {job.application?.notes && (
         <p className="mt-2 line-clamp-2 rounded bg-zinc-50 px-2 py-1 text-[11px] text-zinc-600">
           {job.application.notes}

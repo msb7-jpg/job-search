@@ -14,6 +14,7 @@ import type { TriggerRunPayload } from '@/services/runsService';
 import { showToast } from '@/state/signals';
 import type { MasterProfile, UserSearchConfig } from '@/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { applyOptimisticJobStatus, rollbackOptimisticJobStatus } from './optimisticJobStatus';
 
 /**
  * Updates a job's application workflow status and optional notes.
@@ -25,17 +26,18 @@ export function useUpdateJobStatus() {
 
   return useMutation({
     mutationFn: (params: UpdateJobStatusParams) => jobsService.updateJobStatus(params),
+    onMutate: async variables => ({
+      previousLists: await applyOptimisticJobStatus(queryClient, variables),
+    }),
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: jobKeys.detail(variables.jobId) }),
         queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
       ]);
     },
-    onError: err => {
-      showToast({
-        message: extractErrorMessage(err, 'Failed to update job status'),
-        variant: TOAST_VARIANT.ERROR,
-      });
+    onError: (err, _variables, context) => {
+      rollbackOptimisticJobStatus(queryClient, context?.previousLists);
+      showToast({ message: extractErrorMessage(err, 'Failed to update job status'), variant: TOAST_VARIANT.ERROR });
     },
   });
 }
@@ -245,12 +247,8 @@ export function useRejudgeRun() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: runKeys.overview() });
     },
-    onError: err => {
-      showToast({
-        message: extractErrorMessage(err, 'Failed to start rejudge'),
-        variant: TOAST_VARIANT.ERROR,
-      });
-    },
+    onError: err =>
+      showToast({ message: extractErrorMessage(err, 'Failed to start rejudge'), variant: TOAST_VARIANT.ERROR }),
   });
 }
 
@@ -267,11 +265,10 @@ export function useAddProfileBullet() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: profileKeys.all });
     },
-    onError: err => {
+    onError: err =>
       showToast({
         message: extractErrorMessage(err, 'Failed to save bullet to Master Profile'),
         variant: TOAST_VARIANT.ERROR,
-      });
-    },
+      }),
   });
 }

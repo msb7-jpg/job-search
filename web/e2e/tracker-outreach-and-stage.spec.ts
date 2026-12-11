@@ -79,17 +79,35 @@ test.describe('Tracker -> Recruiter Outreach AI & Stage Persistence', () => {
     await page.getByRole('button', { name: /Save Outreach/i }).click();
     await saveOutreachPatch;
 
-    // When: switch to Table view and change stage to APPLIED
-    await page.getByRole('button', { name: /^Table$/i }).click();
+    // When: reopen Outreach, jump directly to Tailor Studio, and jump back to Outreach
+    await page.getByRole('button', { name: /^Outreach$/i }).click();
+    await expect(page.getByRole('heading', { name: 'Recruiter Outreach' })).toBeVisible();
+    await page.getByRole('button', { name: /Tailor Studio/i }).click();
+    await expect(page.getByText('Tailor Studio', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recruiter Outreach' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Outreach$/i }).click();
+    await expect(page.getByRole('heading', { name: 'Recruiter Outreach' })).toBeVisible();
+    await page.getByRole('button', { name: /^Cancel$/i }).click();
+    await expect(page.getByRole('heading', { name: 'Recruiter Outreach' })).toHaveCount(0);
+
+    // When: drag card across Kanban columns to Applied and verify drop shadow preview + persistence
+    const cardDragHandle = page.locator(`[data-job-id="${jobId}"] [role="button"]`).first();
+    const appliedColumn = page.locator('[data-kanban-column="APPLIED"]');
+    const startBox = await cardDragHandle.boundingBox();
+    const targetBox = await appliedColumn.boundingBox();
+    expect(startBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
     const appliedPatch = page.waitForResponse(
       res =>
         res.url().includes(`/api/jobs/${jobId}/status`) &&
         res.request().method() === 'PATCH' &&
         res.status() === 200
     );
-    const stageCombobox = page.locator('table').getByRole('combobox').first();
-    await stageCombobox.click();
-    await page.getByRole('option', { name: 'Applied' }).click();
+    await page.mouse.move(startBox!.x + startBox!.width / 2, startBox!.y + startBox!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + 80, { steps: 10 });
+    await expect(appliedColumn.getByTestId('kanban-drop-shadow')).toBeVisible();
+    await page.mouse.up();
     const appliedResponse = await appliedPatch;
     const appliedJson = (await appliedResponse.json()) as {
       status: string;
@@ -102,6 +120,7 @@ test.describe('Tracker -> Recruiter Outreach AI & Stage Persistence', () => {
     expect(appliedJson.applied_at).not.toBeNull();
     expect(appliedJson.recruiter_connected).toBe(true);
 
+    await page.getByRole('button', { name: /^Table$/i }).click();
     await page.reload();
     await expect(page.locator('table').getByRole('combobox').first()).toContainText('Applied');
   });

@@ -92,7 +92,7 @@ class TestTailorAndParseSse(unittest.TestCase):
             patch("app.tailor.renderer.PdfReader") as mock_reader,
         ):
             mock_reader.return_value.pages = [object()]
-            response = client.post(f"/api/jobs/{job_db_id}/tailor/stream", json={"include_cover_letter": False})
+            response = client.post(f"/api/jobs/{job_db_id}/tailor/stream", json={})
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("text/event-stream", response.headers["content-type"])
@@ -113,7 +113,7 @@ class TestTailorAndParseSse(unittest.TestCase):
             patch("app.api.routers.tailor.load_master_profile", return_value=self.profile),
             patch("app.tailor.service.post_chat_completion", side_effect=RuntimeError("LLM offline")),
         ):
-            response = client.post(f"/api/jobs/{job_db_id}/tailor/stream", json={"include_cover_letter": False})
+            response = client.post(f"/api/jobs/{job_db_id}/tailor/stream", json={})
 
         self.assertEqual(response.status_code, 200)
         frames = _parse_sse_frames(response.text)

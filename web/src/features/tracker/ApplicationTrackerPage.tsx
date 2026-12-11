@@ -4,6 +4,7 @@ import { APP_TAB, JOB_STATUS } from '@/lib/constants';
 import {
   activeTabSignal,
   focusedTrackerJobIdSignal,
+  openOutreachForJob,
   showToast,
   studioJobIdSignal,
   trackerViewSignal,
@@ -14,7 +15,6 @@ import { useDebounce } from '@reactuses/core';
 import { useQuery } from '@tanstack/react-query';
 import { KanbanBoard } from './components/KanbanBoard';
 import { NotesModal } from './components/NotesModal';
-import { RecruiterOutreachModal } from './components/RecruiterOutreachModal';
 import { TrackerHeader } from './components/TrackerHeader';
 import { TrackerTable } from './components/TrackerTable';
 import { ACTIVE_TRACKER_STATUSES } from './constants';
@@ -22,7 +22,6 @@ import { ACTIVE_TRACKER_STATUSES } from './constants';
 /** Page orchestrator for tracking applications across Kanban and Table views. */
 export function ApplicationTrackerPage() {
   const editingNotesJob = useSignal<JobSummary | null>(null);
-  const outreachJob = useSignal<JobSummary | null>(null);
   const searchFilter = useSignal('');
   const showRejected = useSignal(false);
 
@@ -42,7 +41,7 @@ export function ApplicationTrackerPage() {
   };
   const openStudio = (jobId: number) => void (studioJobIdSignal.value = jobId);
   const openNotes = (job: JobSummary) => void (editingNotesJob.value = job);
-  const openOutreach = (job: JobSummary) => void (outreachJob.value = job);
+  const openOutreach = (job: JobSummary) => openOutreachForJob(job.id);
 
   const handleSaveNotes = (notes: string) => {
     const targetJob = editingNotesJob.value;
@@ -108,14 +107,6 @@ export function ApplicationTrackerPage() {
             editingNotesJob.value = null;
           }}
           onSave={handleSaveNotes}
-        />
-      )}
-      {outreachJob.value && (
-        <RecruiterOutreachModal
-          job={outreachJob.value}
-          onClose={() => {
-            outreachJob.value = null;
-          }}
         />
       )}
     </div>

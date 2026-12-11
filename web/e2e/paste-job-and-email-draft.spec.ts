@@ -52,7 +52,9 @@ test.describe('Paste Job with AI Insights -> Save & Tailor -> Email Draft Cover 
 
     await expect(page.getByText('Tailor Studio', { exact: true })).toBeVisible();
 
-    // Switch to Email Draft tab and generate email subject + body
+    // Open dedicated Cover Letter modal, switch to Email Draft tab, and generate email subject + body
+    await page.getByRole('button', { name: /^Cover Letter$/i }).click();
+    await expect(page.getByRole('heading', { name: /Cover Letter & Email Draft/i })).toBeVisible();
     await page.getByRole('tab', { name: /Email Draft/i }).click();
     const emailPost = page.waitForResponse(
       res => res.url().includes('/cover-letter') && res.request().method() === 'POST' && res.status() === 200,
@@ -62,6 +64,7 @@ test.describe('Paste Job with AI Insights -> Save & Tailor -> Email Draft Cover 
 
     await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue(/Backend Engineer/i);
     await expect(page.getByRole('textbox', { name: 'Email Body' })).toContainText(/Nexus/i);
+    await expect(page.getByRole('button', { name: /Download \.txt/i })).toBeVisible();
     const mailtoLink = page.getByRole('link', { name: /Open in Mail/i });
     await expect(mailtoLink).toHaveAttribute('href', /^mailto:hiring%40nexus\.ai\?subject=/);
 

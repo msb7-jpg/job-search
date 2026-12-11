@@ -1,4 +1,21 @@
-import { DndContext, type DragEndEvent, PointerSensor, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  closestCorners,
+  type CollisionDetection,
+  DndContext,
+  type DragEndEvent,
+  type DragOverEvent,
+  DragOverlay,
+  type DragStartEvent,
+  type DropAnimation,
+  defaultDropAnimationSideEffects,
+  PointerSensor,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { useSignal } from '@preact/signals-react';
 import { Inbox } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,6 +24,34 @@ import { cn } from '@/lib/utils';
 import type { ApplicationStatus, JobSummary } from '@/types';
 import { KANBAN_COLUMNS, TRACKER_STATUS_OPTIONS } from '../constants';
 import { KanbanCard } from './KanbanCard';
+import { KanbanCardOverlay, KanbanDropShadowPlaceholder } from './KanbanCardOverlay';
+
+const DROP_ANIMATION: DropAnimation = {
+  duration: 200,
+  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: {
+      active: { opacity: '0.35' },
+    },
+  }),
+};
+
+const KANBAN_COLLISION_DETECTION: CollisionDetection = args => {
+  const pointerCollisions = pointerWithin(args);
+  return pointerCollisions.length > 0 ? pointerCollisions : closestCorners(args);
+};
+
+/** Resolves the target column status from an `@dnd-kit` over target ID (column ID or card ID). */
+function resolveTargetStatus(
+  overId: string | number | undefined,
+  columns: readonly { id: ApplicationStatus; label: string }[],
+  jobs: JobSummary[],
+): ApplicationStatus | undefined {
+  if (overId === undefined) return undefined;
+  const colMatch = columns.find(col => col.id === String(overId))?.id;
+  if (colMatch) return colMatch;
+  return jobs.find(item => item.id === Number(overId))?.application?.status;
+}
 
 /** Droppable Kanban column representing a single application workflow stage. */
 function KanbanColumn({
@@ -14,6 +59,8 @@ function KanbanColumn({
   label,
   jobs,
   focusedJobId,
+  draggedJob,
+  isDropTarget,
   onTailor,
   onSelectNotes,
   onSelectOutreach,
@@ -22,18 +69,23 @@ function KanbanColumn({
   label: string;
   jobs: JobSummary[];
   focusedJobId: number | null;
+  draggedJob: JobSummary | null;
+  isDropTarget: boolean;
   onTailor: (jobId: number) => void;
   onSelectNotes: (job: JobSummary) => void;
   onSelectOutreach: (job: JobSummary) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const highlightColumn = isOver || isDropTarget;
+  const showShadowPreview = isDropTarget && draggedJob !== null && draggedJob.application?.status !== id;
 
   return (
     <div
       ref={setNodeRef}
+      data-kanban-column={id}
       className={cn(
-        'flex min-h-[420px] flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5 transition-colors',
-        isOver && 'border-emerald-400 bg-emerald-50/40',
+        'flex min-h-[420px] flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5 transition-all duration-150',
+        highlightColumn && 'border-emerald-400 bg-emerald-50/50 ring-1 ring-emerald-300/60',
       )}
     >
       <div className="mb-2.5 flex items-center justify-between px-1">
@@ -42,18 +94,21 @@ function KanbanColumn({
           {jobs.length}
         </Badge>
       </div>
-      <div className="flex flex-1 flex-col gap-2">
-        {jobs.map(job => (
-          <KanbanCard
-            key={job.id}
-            job={job}
-            isFocused={focusedJobId === job.id}
-            onTailor={onTailor}
-            onSelectNotes={onSelectNotes}
-            onSelectOutreach={onSelectOutreach}
-          />
-        ))}
-      </div>
+      <SortableContext items={jobs.map(job => job.id)} strategy={verticalListSortingStrategy}>
+        <div className="flex flex-1 flex-col gap-2">
+          {jobs.map(job => (
+            <KanbanCard
+              key={job.id}
+              job={job}
+              isFocused={focusedJobId === job.id}
+              onTailor={onTailor}
+              onSelectNotes={onSelectNotes}
+              onSelectOutreach={onSelectOutreach}
+            />
+          ))}
+          {showShadowPreview && <KanbanDropShadowPlaceholder job={draggedJob} />}
+        </div>
+      </SortableContext>
     </div>
   );
 }
@@ -81,7 +136,7 @@ interface KanbanBoardProps {
 }
 
 /**
- * Drag-and-drop Kanban board powered by `@dnd-kit/core`.
+ * Drag-and-drop Kanban board powered by `@dnd-kit/core` with floating overlay and target drop-shadow preview.
  */
 export function KanbanBoard({
   jobs,
@@ -95,6 +150,8 @@ export function KanbanBoard({
   onSelectOutreach,
 }: KanbanBoardProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const activeJobId = useSignal<number | null>(null);
+  const overColumnId = useSignal<ApplicationStatus | null>(null);
   const columns = showRejected ? TRACKER_STATUS_OPTIONS : KANBAN_COLUMNS;
 
   if (isLoading) {
@@ -114,21 +171,40 @@ export function KanbanBoard({
     );
   }
 
+  const activeJob = activeJobId.value !== null ? (jobs.find(item => item.id === activeJobId.value) ?? null) : null;
+
+  const handleDragStart = (event: DragStartEvent) => {
+    activeJobId.value = Number(event.active.id);
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    overColumnId.value = resolveTargetStatus(event.over?.id, columns, jobs) ?? null;
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) return;
-    const jobId = Number(active.id);
-    const colMatch = columns.find(col => col.id === String(over.id))?.id;
-    const targetStatus = (colMatch ?? jobs.find(item => item.id === Number(over.id))?.application?.status) as
-      | ApplicationStatus
-      | undefined;
+    const jobId = Number(event.active.id);
+    const targetStatus = resolveTargetStatus(event.over?.id, columns, jobs);
+    activeJobId.value = null;
+    overColumnId.value = null;
     const job = jobs.find(item => item.id === jobId);
     if (!job || !targetStatus || job.application?.status === targetStatus) return;
     onMoveStatus(jobId, targetStatus);
   };
 
+  const handleDragCancel = () => {
+    activeJobId.value = null;
+    overColumnId.value = null;
+  };
+
   return (
-    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={KANBAN_COLLISION_DETECTION}
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
       <div className={cn('grid grid-cols-1 gap-3 md:grid-cols-3', showRejected ? 'xl:grid-cols-7' : 'xl:grid-cols-6')}>
         {columns.map(col => (
           <KanbanColumn
@@ -137,12 +213,17 @@ export function KanbanBoard({
             label={col.label}
             jobs={jobs.filter(job => job.application?.status === col.id)}
             focusedJobId={focusedJobId}
+            draggedJob={activeJob}
+            isDropTarget={overColumnId.value === col.id}
             onTailor={onTailor}
             onSelectNotes={onSelectNotes}
             onSelectOutreach={onSelectOutreach}
           />
         ))}
       </div>
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
+        {activeJob ? <KanbanCardOverlay job={activeJob} /> : null}
+      </DragOverlay>
     </DndContext>
   );
 }

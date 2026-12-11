@@ -19,7 +19,7 @@ Never hand-roll native HTML primitives when a `shadcn/ui` (`radix-ui`) component
 
 | UI Need | Use | Avoid | Notes |
 |---|---|---|---|
-| **Boolean mode / filter / setting** | `Switch` (`@/components/ui/switch`) | `<input type="checkbox">` | Communicates "turn this capability or filter ON/OFF" (e.g. *Remote Only*, *Use Proxy*, *Score with AI*, *Show Rejected*, *Cover Letter*). |
+| **Boolean mode / filter / setting** | `Switch` (`@/components/ui/switch`) | `<input type="checkbox">` | Communicates "turn this capability or filter ON/OFF" (e.g. *Remote Only*, *Use Proxy*, *Score with AI*, *Show Rejected*). |
 | **Per-row condition / multi-select / consent** | Native `<input type="checkbox">` or `Checkbox` | `Switch` | Reserved for dense multi-row rule conditions (e.g. *Require all* in `ScoringRulesCard`) or bulk/consent checks where a column of switches adds visual noise. |
 | **Single-choice dropdown** | `Select` (`@/components/ui/select`) | `<select>` | Never pass `value=""` to `<SelectItem>`; map empty state to a named sentinel constant (e.g. `ALL_PROVIDERS_OPTION`). |
 | **View / section switcher** | `Tabs` (`@/components/ui/tabs`) when `TabsContent` panels are mounted; otherwise `<button role="tab" aria-selected>` | Dangling `aria-controls` | Radix `TabsTrigger` emits `aria-controls` pointing to `TabsContent`; if panels are conditionally unmounted, use `role="tab"` + `aria-selected` to satisfy WCAG `aria-valid-attr-value`. |

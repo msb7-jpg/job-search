@@ -58,8 +58,6 @@ export interface PatchTailorParams {
   jobId: number;
   /** Edited structured resume diff. */
   diff: TailoredDiff;
-  /** Edited cover letter Markdown text. */
-  coverLetterMd: string;
   /** Optional resume template identifier. */
   templateId?: string;
 }
@@ -68,8 +66,6 @@ export interface PatchTailorParams {
 export interface StreamTailorParams {
   /** Database ID of the target job. */
   jobId: number;
-  /** Whether to also generate a tailored cover letter. */
-  includeCoverLetter: boolean;
   /** Selected resume template identifier. */
   templateId: string;
   /** Optional user instructions for tailoring emphasis or real bullet additions. */
@@ -209,7 +205,6 @@ export async function patchTailor(params: PatchTailorParams): Promise<TailorResp
     pathParams: { job_id: params.jobId },
     body: {
       diff: params.diff,
-      cover_letter_md: params.coverLetterMd,
       template_id: params.templateId ?? null,
     },
   })) as unknown as TailorResponse;
@@ -232,7 +227,6 @@ export async function streamTailorResume(
       method: 'post',
       pathParams: { job_id: params.jobId },
       body: {
-        include_cover_letter: params.includeCoverLetter,
         template_id: params.templateId,
         custom_instructions: params.customInstructions ?? '',
       },

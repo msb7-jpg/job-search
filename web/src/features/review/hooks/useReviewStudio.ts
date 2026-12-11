@@ -23,7 +23,6 @@ export function useReviewStudio(jobId: number) {
   const templateOverride = useSignal<string | null>(null);
   const customInstructions = useSignal('');
   const isDirty = useSignal(false);
-  const includeCoverLetter = useSignal(false);
 
   const session = readTailorSessionSnapshot(jobId);
   const effectiveDiff = diffOverride.value ?? session.lastDiff;
@@ -46,7 +45,6 @@ export function useReviewStudio(jobId: number) {
     diffOverride,
     templateOverride,
     isDirty,
-    includeCoverLetter,
     customInstructions,
   });
 
@@ -64,15 +62,11 @@ export function useReviewStudio(jobId: number) {
     pdfVersion: session.pdfVersion,
     hasPdf: Boolean(diffState.diffDraft && (diffState.hasPersistedPdf || session.pdfVersion > 0)),
     isDirty: isDirty.value,
-    includeCoverLetter: includeCoverLetter.value,
     customInstructions: customInstructions.value,
     isGenerating: session.isGenerating,
     setDiffDraft: (next: TailoredDiff | null) => {
       diffOverride.value = next;
       isDirty.value = next !== null;
-    },
-    setIncludeCoverLetter: (checked: boolean) => {
-      includeCoverLetter.value = checked;
     },
     setCustomInstructions: (next: string) => {
       customInstructions.value = next;

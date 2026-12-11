@@ -1,4 +1,4 @@
-import { Check, Copy, Loader2, Mail, Save } from 'lucide-react';
+import { Check, Copy, Download, Loader2, Mail, Save } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +33,8 @@ export interface EmailDraftEditorProps {
   onCopySubject: () => void;
   /** Copies the email body to clipboard. */
   onCopyBody: () => void;
+  /** Downloads the email draft as a `.txt` file. */
+  onDownloadTxt: () => void;
 }
 
 /** Compact recipient badge shown when an application email was extracted from the job description. */
@@ -63,6 +65,7 @@ function EmailDraftActions({
   mailtoHref,
   onSave,
   onCopyBody,
+  onDownloadTxt,
 }: {
   charCount: number;
   isDirty: boolean;
@@ -71,6 +74,7 @@ function EmailDraftActions({
   mailtoHref: string;
   onSave: () => void;
   onCopyBody: () => void;
+  onDownloadTxt: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,6 +86,10 @@ function EmailDraftActions({
             Save Email Draft
           </Button>
         )}
+        <Button type="button" variant="outline" size="xs" onClick={onDownloadTxt}>
+          <Download className="h-3 w-3" />
+          Download .txt
+        </Button>
         <Button type="button" variant="outline" size="xs" onClick={onCopyBody}>
           {copiedBody ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
           {copiedBody ? 'Copied' : 'Copy Body'}
@@ -113,6 +121,7 @@ export function EmailDraftEditor({
   onSave,
   onCopySubject,
   onCopyBody,
+  onDownloadTxt,
 }: EmailDraftEditorProps) {
   const hasDraft = Boolean(subject.trim() || body.trim());
   if (!hasDraft) {
@@ -176,6 +185,7 @@ export function EmailDraftEditor({
         mailtoHref={mailtoHref}
         onSave={onSave}
         onCopyBody={onCopyBody}
+        onDownloadTxt={onDownloadTxt}
       />
     </div>
   );

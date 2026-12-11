@@ -35,7 +35,8 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     await page.getByRole('button', { name: /Generate Tailored Resume/i }).click();
     await tailorPost;
 
-    // Then: Fake LLM was called once and PDF preview iframe + template selector (Jake's default) + Re-render + Ready to Apply appear
+    // Then: old Cover Letter toggle switch is gone; Fake LLM was called once and PDF preview iframe + template selector + Re-render + Ready to Apply appear
+    await expect(page.getByRole('switch', { name: /Cover Letter/i })).toHaveCount(0);
     const llmLog = await getRecordedLlmRequests(request);
     expect(llmLog.count).toBe(1);
     await expect(page.getByRole('button', { name: /Re-render PDF/i })).toBeVisible();
@@ -47,7 +48,9 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     const templateSelect = page.getByRole('combobox', { name: 'Resume template' });
     await expect(templateSelect).toContainText(/Jake/i);
 
-    // When: generate a standalone Short (<=400 chars) cover letter without re-tailoring or re-rendering PDF
+    // When: open dedicated Cover Letter modal, generate Short (<=400 chars) cover letter, and download as .txt
+    await page.getByRole('button', { name: /^Cover Letter$/i }).click();
+    await expect(page.getByRole('heading', { name: /Cover Letter & Email Draft/i })).toBeVisible();
     const coverLetterPost = page.waitForResponse(
       res =>
         res.url().includes(`/api/jobs/${jobId}/cover-letter`) &&
@@ -55,7 +58,7 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
         res.status() === 200
     );
     await page.getByRole('tab', { name: /Short · LinkedIn/i }).click();
-    await page.getByRole('button', { name: /Cover Letter/i }).click();
+    await page.getByRole('button', { name: /Generate Cover Letter/i }).click();
     await coverLetterPost;
     const coverTextarea = page.getByLabel('Cover letter text');
     await expect(coverTextarea).toBeVisible();
@@ -63,6 +66,14 @@ test.describe('Review Studio -> Deterministic AI Tailor -> Tracker status transi
     expect(shortCoverValue.length).toBeGreaterThan(20);
     expect(shortCoverValue.length).toBeLessThanOrEqual(400);
     await expect(page.getByText(/\/ 400 chars/i)).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: /Download \.txt/i }).click();
+    const txtDownload = await downloadPromise;
+    expect(txtDownload.suggestedFilename()).toMatch(/Cover-Letter-TailorWorks\.txt$/);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: /Cover Letter & Email Draft/i })).toHaveCount(0);
 
     // When: switch template to Modern Emerald (re-renders via PATCH without calling the LLM again)
     const templatePatch = page.waitForResponse(

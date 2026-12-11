@@ -145,7 +145,6 @@ export async function startTailorSession(params: StartTailorSessionParams): Prom
   const response = await runStreamTailor(
     {
       jobId: params.jobId,
-      includeCoverLetter: params.includeCoverLetter,
       templateId: params.templateId,
       customInstructions: params.customInstructions,
     },

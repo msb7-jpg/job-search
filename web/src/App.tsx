@@ -10,11 +10,13 @@ import { ReviewStudioModal } from '@/features/review/ReviewStudioModal';
 import { ScraperControlPage } from '@/features/scraper/ScraperControlPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { ApplicationTrackerPage } from '@/features/tracker/ApplicationTrackerPage';
+import { RecruiterOutreachModal } from '@/features/tracker/components/RecruiterOutreachModal';
 import { TriageInboxPage } from '@/features/triage/TriageInboxPage';
 import { APP_TAB, JOB_STATUS, LLM_STATUS } from '@/lib/constants';
 import {
   type AppTab,
   activeTabSignal,
+  outreachJobIdSignal,
   pasteJobModalOpenSignal,
   profileDraftSignal,
   settingsDraftSignal,
@@ -38,6 +40,7 @@ function renderTabContent(activeTab: AppTab) {
 export default function App() {
   const activeTab = activeTabSignal.value;
   const studioJobId = studioJobIdSignal.value;
+  const outreachJobId = outreachJobIdSignal.value;
   const isPasteModalOpen = pasteJobModalOpenSignal.value;
   const runsQuery = useQuery(runQueries.overview());
   const inboxCountQuery = useQuery(
@@ -58,6 +61,7 @@ export default function App() {
         <AppHeader activeTab={activeTab} badges={badges} unsaved={unsaved} />
         <main className="mx-auto max-w-[1440px] p-4 sm:p-6">{renderTabContent(activeTab)}</main>
         {studioJobId !== null && <ReviewStudioModal key={studioJobId} jobId={studioJobId} />}
+        {outreachJobId !== null && <RecruiterOutreachModal key={outreachJobId} jobId={outreachJobId} />}
         {isPasteModalOpen && <PasteJobModal />}
         <ToastBanner
           toast={toastSignal.value}

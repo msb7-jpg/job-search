@@ -1258,11 +1258,6 @@ export interface components {
         /** PatchTailorRequest */
         PatchTailorRequest: {
             diff: components["schemas"]["TailoredDiff"];
-            /**
-             * Cover Letter Md
-             * @default
-             */
-            cover_letter_md: string;
             /** Template Id */
             template_id?: string | null;
         };
@@ -1644,11 +1639,6 @@ export interface components {
         };
         /** TailorRequest */
         TailorRequest: {
-            /**
-             * Include Cover Letter
-             * @default false
-             */
-            include_cover_letter: boolean;
             /** Template Id */
             template_id?: string | null;
             /**

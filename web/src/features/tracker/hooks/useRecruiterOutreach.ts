@@ -1,7 +1,7 @@
 import { useGenerateOutreachDm, useUpdateRecruiter } from '@/api/outreach';
 import { OUTREACH_MESSAGE_TYPE, type OutreachMessageType, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
-import type { JobSummary } from '@/types';
+import type { JobDetail } from '@/types';
 import { useSignal } from '@preact/signals-react';
 import { extractRecruiterFirstName, isValidLinkedInProfileUrl } from '../outreachUrl';
 
@@ -29,7 +29,7 @@ function copyOutreachText(text: string, label: string, onCopied: () => void) {
  * @param job - Target job summary.
  * @returns Normalized initial field values for the modal.
  */
-function getInitialOutreachState(job: JobSummary) {
+function getInitialOutreachState(job: Pick<JobDetail, 'application'>) {
   const app = job.application;
   return {
     linkedinUrl: app ? app.recruiter_linkedin_url : '',
@@ -43,12 +43,16 @@ function getInitialOutreachState(job: JobSummary) {
 /**
  * Manages Recruiter Outreach modal signals, LinkedIn URL validation, AI instructions, and persistence.
  *
- * @param job - Target job summary whose recruiter outreach is being edited.
+ * @param job - Target job detail whose recruiter outreach is being edited.
  * @param onClose - Callback invoked when the modal finishes saving or cancelling.
  * @returns Reactive outreach state and action handlers.
  */
-export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
-  const initial = getInitialOutreachState(job);
+export function useRecruiterOutreach(job: Pick<JobDetail, 'id' | 'application'>, onClose: () => void) {
+  const initialSignal = useSignal<ReturnType<typeof getInitialOutreachState> | null>(null);
+  if (initialSignal.value === null) {
+    initialSignal.value = getInitialOutreachState(job);
+  }
+  const initial = initialSignal.value;
   const linkedinUrl = useSignal(initial.linkedinUrl);
   const isConnected = useSignal(initial.isConnected);
   const messageType = useSignal<OutreachMessageType>(initial.messageType);
@@ -64,6 +68,12 @@ export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
   const isConnection = messageType.value === OUTREACH_MESSAGE_TYPE.CONNECTION;
   const activeText = isConnection ? outreachConnection.value : outreachDm.value;
   const canGenerate = isValidLinkedInProfileUrl(linkedinUrl.value);
+  const hasUnsavedChanges =
+    draftedInSession.value ||
+    linkedinUrl.value !== initial.linkedinUrl ||
+    isConnected.value !== initial.isConnected ||
+    outreachDm.value !== initial.outreachDm ||
+    outreachConnection.value !== initial.outreachConnection;
 
   const handleDraftMessage = () => {
     if (!canGenerate) return;
@@ -91,8 +101,8 @@ export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
     );
   };
 
-  const handleCancel = () => {
-    if (!draftedInSession.value) return onClose();
+  const discardAndRun = (nextAction: () => void) => {
+    if (!draftedInSession.value) return nextAction();
     updateRecruiter.mutate(
       {
         jobId: job.id,
@@ -100,8 +110,12 @@ export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
         outreachDmMd: initial.outreachDm,
         outreachConnectionMd: initial.outreachConnection,
       },
-      { onSettled: onClose },
+      { onSettled: nextAction },
     );
+  };
+
+  const handleCancel = () => {
+    discardAndRun(onClose);
   };
 
   const handleCopyMessage = () => {
@@ -142,6 +156,7 @@ export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
     copiedRecently: copiedRecently.value,
     isDrafting: generateDm.isPending,
     isSaving: updateRecruiter.isPending,
+    hasUnsavedChanges,
     setLinkedinUrl: (nextUrl: string) => {
       linkedinUrl.value = nextUrl;
     },
@@ -162,6 +177,7 @@ export function useRecruiterOutreach(job: JobSummary, onClose: () => void) {
     handleDraftMessage,
     handleCopyMessage,
     handleCancel,
+    discardAndRun,
     handleSave,
   };
 }

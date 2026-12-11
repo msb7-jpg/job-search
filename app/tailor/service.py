@@ -178,7 +178,6 @@ def generate_tailored_diff(
     job_title: str,
     company: str,
     description_md: str,
-    include_cover_letter: bool = False,
     custom_instructions: str = "",
     settings: Settings = default_settings,
     on_progress: ProgressCallback | None = None,
@@ -232,7 +231,7 @@ def generate_tailored_diff(
     ]
     skill_catalog = [{"category": group.category, "skills": group.skills} for group in profile.skill_groups]
 
-    system_prompt = build_tailor_system_prompt(lang, lang_label, include_cover_letter)
+    system_prompt = build_tailor_system_prompt(lang, lang_label)
 
     profile_payload = {
         "full_name": profile.identity.full_name,

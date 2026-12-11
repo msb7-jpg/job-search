@@ -263,7 +263,7 @@ class TestResumeTemplatesAndSettings(unittest.TestCase):
             patch("app.api.tailor_flow.generate_tailored_diff", return_value=(diff, [])),
             patch("app.api.routers.tailor.render_tailored_resume_pdf", side_effect=_fake_render),
         ):
-            post_resp = self.client.post(f"/api/jobs/{self.job_id}/tailor", json={"include_cover_letter": False})
+            post_resp = self.client.post(f"/api/jobs/{self.job_id}/tailor", json={})
             self.assertEqual(post_resp.status_code, 200)
             self.assertEqual(post_resp.json()["template_id"], "jakes")
 

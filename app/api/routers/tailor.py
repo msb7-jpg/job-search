@@ -25,14 +25,12 @@ templates_router = APIRouter(prefix="/api/tailor", tags=["tailor"])
 
 
 class TailorRequest(BaseModel):
-    include_cover_letter: bool = False
     template_id: str | None = None
     custom_instructions: str = Field(default="", max_length=1000)
 
 
 class PatchTailorRequest(BaseModel):
     diff: TailoredDiff
-    cover_letter_md: str = ""
     template_id: str | None = None
 
 
@@ -104,7 +102,6 @@ def api_tailor_job(
             job_title=job_row.title,
             job_company=job_row.company,
             job_description_md=job_row.description_md or "",
-            include_cover_letter=payload.include_cover_letter,
             template_id=template_id,
             search_config=search_config,
             profile=profile,
@@ -148,7 +145,6 @@ def api_tailor_job_stream(
             job_title=job_title,
             job_company=job_company,
             job_description_md=job_description_md,
-            include_cover_letter=payload.include_cover_letter,
             template_id=template_id,
             search_config=search_config,
             profile=profile,
@@ -221,7 +217,6 @@ def api_update_tailor(
 
     latest.template_id = template_id
     latest.diff_json = json.dumps(payload.diff.model_dump(mode="json"), ensure_ascii=False)
-    latest.cover_letter_md = payload.cover_letter_md or payload.diff.cover_letter_md
     latest.qa_answers_json = json.dumps(profile.qa_vault, ensure_ascii=False)
     latest.pdf_path = str(pdf_path)
     latest.verification_warnings_json = json.dumps(warnings_dicts, ensure_ascii=False)

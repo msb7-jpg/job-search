@@ -69,6 +69,12 @@ export function resolveDisplayMeta(detail: JobDetail | undefined, profile: Maste
     jobCompany: detail ? detail.company : '',
     originalHeadline: profile ? profile.identity.headline : '',
     originalSummary: profile ? profile.default_summary : '',
+    isRecruiterConnected: Boolean(detail?.application?.recruiter_connected),
+    hasCoverLetterOrEmail: Boolean(
+      detail?.tailored_resume?.cover_letter_md?.trim() ||
+        detail?.tailored_resume?.email_subject?.trim() ||
+        detail?.tailored_resume?.email_body_md?.trim(),
+    ),
   };
 }
 
@@ -124,7 +130,6 @@ export interface PersistDirtyDiffParams {
   mutateAsync: (payload: {
     jobId: number;
     diff: TailoredDiff;
-    coverLetterMd: string;
     templateId: string;
   }) => Promise<Awaited<ReturnType<typeof jobsService.patchTailor>>>;
 }
@@ -141,7 +146,6 @@ export async function persistDirtyDiff(params: PersistDirtyDiffParams) {
     return await params.mutateAsync({
       jobId: params.jobId,
       diff: params.diffDraft,
-      coverLetterMd: params.diffDraft.cover_letter_md,
       templateId: params.templateId,
     });
   } catch {

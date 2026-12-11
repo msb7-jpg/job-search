@@ -149,7 +149,7 @@ class TestTailorMinimalDiffAndDedup(unittest.TestCase):
             patch("app.tailor.renderer.PdfReader") as mock_reader,
         ):
             mock_reader.return_value.pages = [MagicMock(), MagicMock()]
-            response = client.post(f"/api/jobs/{job_db_id}/tailor", json={"include_cover_letter": False})
+            response = client.post(f"/api/jobs/{job_db_id}/tailor", json={})
 
         self.assertEqual(response.status_code, 200)
         body = response.json()

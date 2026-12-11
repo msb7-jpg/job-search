@@ -2,6 +2,7 @@ import { useGenerateCoverLetter, usePatchCoverLetter } from '@/api/mutations';
 import { COVER_LETTER_MODE, COVER_LETTER_SHORT_MAX_CHARS, type CoverLetterMode, TOAST_VARIANT } from '@/lib/constants';
 import { showToast } from '@/state/signals';
 import { type Signal, useSignal } from '@preact/signals-react';
+import { buildCoverLetterDownloadFilename, downloadTextFile } from '../resumeFilename';
 
 /** Identifier of the most recently copied cover letter or email draft field. */
 type CopiedKey = 'cover' | 'subject' | 'body' | null;
@@ -57,6 +58,10 @@ function isEmailDraftDirty(
 export interface UseCoverLetterParams {
   /** Database ID of the target job. */
   jobId: number;
+  /** Candidate full name used for `.txt` download filenames. */
+  candidateName: string;
+  /** Target company name used for `.txt` download filenames. */
+  company: string;
   /** Latest persisted standard/short cover letter text from the server. */
   persistedText: string;
   /** Latest persisted email draft subject from the server. */
@@ -69,13 +74,14 @@ export interface UseCoverLetterParams {
 
 /**
  * Manages standalone cover letter (Standard, Short ≤400) and Email Draft (Subject + Body)
- * mode selection, instructions, generation, independent saving, clipboard copy, and `mailto:` links.
+ * mode selection, instructions, generation, independent saving, `.txt` download, clipboard copy, and `mailto:` links.
  *
  * @param params - Target job ID and latest persisted cover letter / email draft values.
- * @returns Draft state, mode toggle, copy/mailto helpers, and mutation handlers.
+ * @returns Draft state, mode toggle, download/copy/mailto helpers, and mutation handlers.
  */
 export function useCoverLetter(params: UseCoverLetterParams) {
-  const { jobId, persistedText, persistedEmailSubject, persistedEmailBody, applicationEmail } = params;
+  const { jobId, candidateName, company, persistedText, persistedEmailSubject, persistedEmailBody, applicationEmail } =
+    params;
   const mode = useSignal<CoverLetterMode>(COVER_LETTER_MODE.STANDARD);
   const instructions = useSignal('');
   const localDraft = useSignal<string | null>(null);
@@ -115,14 +121,14 @@ export function useCoverLetter(params: UseCoverLetterParams) {
         customInstructions: instructions.value,
       },
       {
-        onSuccess: res => {
+        onSuccess: () => {
           if (isEmailMode) {
-            localSubject.value = res.email_subject ?? '';
-            localBody.value = res.email_body_md ?? '';
+            localSubject.value = null;
+            localBody.value = null;
             showToast({ message: 'Email draft generated' });
             return;
           }
-          localDraft.value = res.cover_letter_md;
+          localDraft.value = null;
           showToast({
             message: isShortMode ? 'Short cover letter generated (≤400 chars)' : 'Cover letter generated',
           });
@@ -166,6 +172,7 @@ export function useCoverLetter(params: UseCoverLetterParams) {
     mailtoHref,
     charCount,
     isDirty: isEmailMode ? isEmailDirty : isCoverDirty,
+    hasAnyUnsavedChanges: isCoverDirty || isEmailDirty,
     isShortMode,
     isEmailMode,
     isOverShortLimit,
@@ -189,6 +196,18 @@ export function useCoverLetter(params: UseCoverLetterParams) {
     },
     handleGenerate,
     handleSave,
+    resetUnsavedChanges: () => {
+      localDraft.value = null;
+      localSubject.value = null;
+      localBody.value = null;
+    },
+    handleDownloadTxt: () => {
+      const content = isEmailMode ? `Subject: ${emailSubject}\n\n${emailBody}`.trim() : text.trim();
+      if (!content) return;
+      const filename = buildCoverLetterDownloadFilename(candidateName, company, jobId, mode.value);
+      downloadTextFile(content, filename);
+      showToast({ message: isEmailMode ? 'Email draft downloaded (.txt)' : 'Cover letter downloaded (.txt)' });
+    },
     handleCopyCover: () => copyTextWithFeedback(text, 'cover', 'Cover letter', copiedKey),
     handleCopySubject: () => copyTextWithFeedback(emailSubject, 'subject', 'Email subject', copiedKey),
     handleCopyBody: () => copyTextWithFeedback(emailBody, 'body', 'Email body', copiedKey),

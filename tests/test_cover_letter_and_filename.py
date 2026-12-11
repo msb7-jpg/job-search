@@ -65,13 +65,12 @@ def test_build_resume_download_filename_uses_hyphens_and_sanitizes() -> None:
     assert build_resume_download_filename("", "", 99) == "CV-Job-99.pdf"
 
 
-def test_tailor_prompt_includes_positive_framing_when_cover_letter_enabled() -> None:
-    prompt_with = build_tailor_system_prompt("pt", "Portuguese (pt-BR)", include_cover_letter=True)
-    prompt_without = build_tailor_system_prompt("pt", "Portuguese (pt-BR)", include_cover_letter=False)
-    assert "COVER LETTER POSITIVE FRAMING" in prompt_with
-    assert "Embora minha experiência" in prompt_with
-    assert "Candidato" in prompt_with
-    assert "COVER LETTER POSITIVE FRAMING" not in prompt_without
+def test_tailor_prompt_forbids_seniority_in_headline_and_excludes_cover_letter() -> None:
+    prompt = build_tailor_system_prompt("pt", "Portuguese (pt-BR)")
+    assert "HEADLINE SENIORITY-FREE" in prompt
+    assert "WITHOUT any seniority level" in prompt
+    assert "COVER LETTER POSITIVE FRAMING" not in prompt
+    assert '"cover_letter_md"' not in prompt
 
 
 def test_resume_pdf_endpoint_sets_hyphenated_candidate_and_company_filename(tmp_path: Path, monkeypatch) -> None:

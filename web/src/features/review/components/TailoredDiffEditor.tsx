@@ -7,7 +7,6 @@ import type { MasterProfile, TailoredDiff, VerificationWarning } from '@/types';
 import { buildBulletGroups } from '../bulletDiff';
 import { BeforeAfterDiffCard } from './BeforeAfterDiffCard';
 import { BulletGroupSection } from './BulletGroupSection';
-import { CoverLetterCard } from './CoverLetterCard';
 import { ExtraInstructionsBox } from './ExtraInstructionsBox';
 
 /** Props for the verification warnings banner above the diff editor. */
@@ -63,16 +62,6 @@ function TailoredDiffHeader({
 
 /** Props for the middle editable tailored diff and verification warning pane. */
 export interface TailoredDiffEditorProps {
-  /** Database ID of the job open in Review Studio. */
-  jobId: number;
-  /** Latest persisted cover letter text for standalone editing/generation. */
-  persistedCoverLetter: string;
-  /** Latest persisted email draft subject for standalone editing/generation. */
-  persistedEmailSubject: string;
-  /** Latest persisted email draft body for standalone editing/generation. */
-  persistedEmailBody: string;
-  /** Optional contact/application email extracted from the job description. */
-  applicationEmail: string;
   /** Current tailored diff, or `null` before generation. */
   diffDraft: TailoredDiff | null;
   /** Candidate MasterProfile used to group bullets by experience, academic, and project entries. */
@@ -103,11 +92,6 @@ export interface TailoredDiffEditorProps {
  * Editable diff studio highlighting modified summary and grouped bullets with sticky entry headers.
  */
 export function TailoredDiffEditor({
-  jobId,
-  persistedCoverLetter,
-  persistedEmailSubject,
-  persistedEmailBody,
-  applicationEmail,
   diffDraft,
   profile,
   originalHeadline,
@@ -127,13 +111,6 @@ export function TailoredDiffEditor({
     return (
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5 lg:col-span-5">
         <ExtraInstructionsBox value={customInstructions} onChange={onChangeCustomInstructions} />
-        <CoverLetterCard
-          jobId={jobId}
-          persistedCoverLetter={persistedCoverLetter}
-          persistedEmailSubject={persistedEmailSubject}
-          persistedEmailBody={persistedEmailBody}
-          applicationEmail={applicationEmail}
-        />
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-xs text-zinc-600">
           <FileText className="h-8 w-8 text-zinc-300" />
           <p>Click "Generate Tailored Resume" to create a minimal diff and 1–2 page ATS PDF.</p>
@@ -223,14 +200,6 @@ export function TailoredDiffEditor({
             ))
           )}
         </div>
-
-        <CoverLetterCard
-          jobId={jobId}
-          persistedCoverLetter={persistedCoverLetter}
-          persistedEmailSubject={persistedEmailSubject}
-          persistedEmailBody={persistedEmailBody}
-          applicationEmail={applicationEmail}
-        />
       </div>
     </div>
   );

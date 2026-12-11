@@ -98,8 +98,8 @@ def test_tailor_keeps_new_job_in_inbox_and_promotes_saved_to_tailoring(tmp_path:
         ),
     ):
         client = TestClient(app)
-        res_new = client.post(f"/api/jobs/{new_id}/tailor", json={"include_cover_letter": False})
-        res_saved = client.post(f"/api/jobs/{saved_id}/tailor", json={"include_cover_letter": False})
+        res_new = client.post(f"/api/jobs/{new_id}/tailor", json={})
+        res_saved = client.post(f"/api/jobs/{saved_id}/tailor", json={})
 
         assert res_new.status_code == 200
         assert res_saved.status_code == 200

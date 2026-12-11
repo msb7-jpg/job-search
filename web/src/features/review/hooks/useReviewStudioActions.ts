@@ -21,8 +21,6 @@ export interface UseReviewStudioActionsParams {
   templateOverride: Signal<string | null>;
   /** Signal tracking whether manual edits remain unrendered. */
   isDirty: Signal<boolean>;
-  /** Signal controlling cover letter generation. */
-  includeCoverLetter: Signal<boolean>;
   /** Signal holding optional custom tailoring instructions. */
   customInstructions: Signal<string>;
 }
@@ -51,7 +49,6 @@ export function useReviewStudioActions(params: UseReviewStudioActionsParams) {
     params.isDirty.value = false;
     const res = await startTailorSession({
       jobId: params.jobId,
-      includeCoverLetter: params.includeCoverLetter.value,
       templateId: params.templateId,
       customInstructions: params.customInstructions.value,
       queryClient,
@@ -67,7 +64,6 @@ export function useReviewStudioActions(params: UseReviewStudioActionsParams) {
       {
         jobId: params.jobId,
         diff: params.diffDraft,
-        coverLetterMd: params.diffDraft.cover_letter_md,
         templateId: overrideTemplateId ?? params.templateId,
       },
       { onSuccess: applyTailorResult },

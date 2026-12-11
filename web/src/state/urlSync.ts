@@ -12,6 +12,8 @@ export interface UrlNavigationState {
   selectedJobId: number | null;
   /** Job ID open in Review Studio, or `null`. */
   studioJobId: number | null;
+  /** Job ID open in Recruiter Outreach, or `null`. */
+  outreachJobId: number | null;
   /** Display mode for the Application Tracker. */
   trackerView: TrackerViewMode;
   /** Selected historical scrape run ID in Scraper Control, or `null`. */
@@ -46,6 +48,7 @@ export function readUrlState(): UrlNavigationState {
       tab: APP_TAB.TRIAGE,
       selectedJobId: null,
       studioJobId: null,
+      outreachJobId: null,
       trackerView: TRACKER_VIEW_MODE.KANBAN,
       historyRunId: null,
       settingsSection: SETTINGS_SECTION.FILTERS,
@@ -64,6 +67,7 @@ export function readUrlState(): UrlNavigationState {
     tab,
     selectedJobId: parsePositiveInt(params.get('job')),
     studioJobId: parsePositiveInt(params.get('studio')),
+    outreachJobId: parsePositiveInt(params.get('outreach')),
     trackerView,
     historyRunId: parsePositiveInt(params.get('run')),
     settingsSection,
@@ -100,6 +104,7 @@ function buildSearchString(state: UrlNavigationState): string {
   setConditionalParam(params, 'tab', state.tab, state.tab !== APP_TAB.TRIAGE);
   setConditionalParam(params, 'job', state.selectedJobId, state.tab === APP_TAB.TRIAGE);
   setConditionalParam(params, 'studio', state.studioJobId);
+  setConditionalParam(params, 'outreach', state.outreachJobId);
   setConditionalParam(
     params,
     'view',
