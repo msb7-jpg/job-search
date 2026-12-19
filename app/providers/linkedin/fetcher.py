@@ -127,14 +127,37 @@ def buscar_vagas_linkedin_guest(
     return vagas
 
 
-def obter_descricao_completa_linkedin(
+def _extrair_senioridade_criterios_linkedin(soup: BeautifulSoup) -> SeniorityEnum | None:
+    for item in soup.find_all("li", class_="description__job-criteria-item"):
+        header = item.find("h3", class_="description__job-criteria-subheader")
+        value = item.find("span", class_="description__job-criteria-text")
+        if not header or not value:
+            continue
+        header_text = header.get_text().strip().lower()
+        if header_text not in ("seniority level", "nível de experiência"):
+            continue
+        value_text = value.get_text().strip().lower()
+        if value_text in ("internship", "estágio"):
+            return SeniorityEnum.ESTAGIO
+        if value_text in ("entry level", "assistente", "júnior"):
+            return SeniorityEnum.JUNIOR
+        if value_text in ("mid-senior level", "pleno-sênior"):
+            return SeniorityEnum.PLENO
+        if value_text in ("director", "executive", "diretor", "executivo"):
+            return SeniorityEnum.SENIOR
+        if value_text in ("associate", "not applicable", "não aplicável"):
+            return None
+    return None
+
+
+def _obter_detalhes_linkedin(
     job_id: str,
     usar_proxy: bool,
     timeout: int,
     max_retries: int,
-) -> str:
+) -> tuple[str, SeniorityEnum | None]:
     if not job_id or job_id.startswith("job_"):
-        return ""
+        return "", None
     url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
     try:
         response = requisicao_com_rotacao(
@@ -145,17 +168,33 @@ def obter_descricao_completa_linkedin(
         )
         if response and response.status_code == 200:
             soup = BeautifulSoup(response.text, "html.parser")
+            senioridade_criterio = _extrair_senioridade_criterios_linkedin(soup)
             desc_elem = (
                 soup.find("div", class_="show-more-less-html__markup")
                 or soup.find("div", class_="description__text")
                 or soup.find("section", class_="description")
                 or soup.find("div", class_="decorated-job-posting__details")
             )
-            if desc_elem:
-                return html_to_markdown(str(desc_elem))
+            descricao = html_to_markdown(str(desc_elem)) if desc_elem else ""
+            return descricao, senioridade_criterio
     except Exception as excecao:
         logger.debug(f"[LINKEDIN-DETAIL] Erro ao extrair descrição de {job_id}: {excecao}")
-    return ""
+    return "", None
+
+
+def obter_descricao_completa_linkedin(
+    job_id: str,
+    usar_proxy: bool,
+    timeout: int,
+    max_retries: int,
+) -> str:
+    descricao, _ = _obter_detalhes_linkedin(
+        job_id,
+        usar_proxy=usar_proxy,
+        timeout=timeout,
+        max_retries=max_retries,
+    )
+    return descricao
 
 
 def enriquecer_vaga_linkedin(
@@ -166,7 +205,7 @@ def enriquecer_vaga_linkedin(
     timeout: int,
     max_retries: int,
 ) -> JobItem:
-    descricao = obter_descricao_completa_linkedin(
+    descricao, senioridade_criterio = _obter_detalhes_linkedin(
         job.job_id,
         usar_proxy=usar_proxy,
         timeout=timeout,
@@ -174,5 +213,16 @@ def enriquecer_vaga_linkedin(
     )
     job.descricao_completa = descricao
     job.modelo_trabalho = classificar_modelo_trabalho(job.titulo, job.localizacao, descricao, padrao_remoto=apenas_remoto)
-    job.senioridade = classificar_senioridade(job.titulo, descricao, padrao_junior=(senioridade_filtro == "JUNIOR"))
+    senioridade_texto = classificar_senioridade(job.titulo, descricao, padrao_junior=(senioridade_filtro == "JUNIOR"))
+    if senioridade_texto in (SeniorityEnum.PLENO, SeniorityEnum.SENIOR):
+        job.senioridade = senioridade_texto
+    elif senioridade_criterio is not None and senioridade_criterio in (
+        SeniorityEnum.PLENO,
+        SeniorityEnum.SENIOR,
+        SeniorityEnum.ESTAGIO,
+        SeniorityEnum.JUNIOR,
+    ):
+        job.senioridade = senioridade_criterio
+    else:
+        job.senioridade = senioridade_texto
     return job

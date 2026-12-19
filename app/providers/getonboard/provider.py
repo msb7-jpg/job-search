@@ -1,3 +1,4 @@
+import re
 from typing import ClassVar
 
 import requests
@@ -19,6 +20,25 @@ from app.providers.registry import ProviderRegistry
 
 GETONBOARD_API_URL = "https://www.getonbrd.com/api/v0/categories/programming/jobs"
 GETONBOARD_PER_PAGE = 50
+SPANISH_LATAM_TITLE_TERMS = (
+    "desarrollador",
+    "desarrolladora",
+    "programador",
+    "programadora",
+    "ingeniero de software",
+    "ingeniera de software",
+)
+
+
+def _merge_title_terms(base_terms: list[str]) -> list[str]:
+    seen: set[str] = set()
+    merged: list[str] = []
+    for raw_term in (*base_terms, *SPANISH_LATAM_TITLE_TERMS):
+        clean = raw_term.strip().lower()
+        if clean and clean not in seen:
+            seen.add(clean)
+            merged.append(clean)
+    return merged
 
 
 def _map_getonboard_work_model(attrs: dict) -> WorkModelEnum:
@@ -35,12 +55,12 @@ def _map_getonboard_work_model(attrs: dict) -> WorkModelEnum:
 def _map_getonboard_seniority(raw_seniority: object) -> SeniorityEnum:
     if isinstance(raw_seniority, dict):
         raw_seniority = raw_seniority.get("data", {}).get("id") or raw_seniority.get("name") or ""
-    text = str(raw_seniority or "").lower()
-    if any(token in text for token in ("junior", "entry", "trainee", "intern", "1")):
+    text = str(raw_seniority or "").strip().lower()
+    if text in ("1", "2") or any(token in text for token in ("junior", "entry", "trainee", "intern")) or re.search(r"\b(?:1|2)\b", text):
         return SeniorityEnum.JUNIOR
-    if any(token in text for token in ("semi", "mid", "pleno", "2")):
+    if text == "3" or any(token in text for token in ("semi", "mid", "pleno")) or re.search(r"\b3\b", text):
         return SeniorityEnum.PLENO
-    if any(token in text for token in ("senior", "lead", "expert", "3", "4")):
+    if text in ("4", "5") or any(token in text for token in ("senior", "lead", "expert")) or re.search(r"\b(?:4|5)\b", text):
         return SeniorityEnum.SENIOR
     return SeniorityEnum.NAO_ESPECIFICADO
 
@@ -113,7 +133,7 @@ class GetOnBoardProvider(JobProviderStrategy):
 
     def search_jobs(self, context: ProviderContext) -> list[JobItem]:
         logger.info("🌎 [Get on Board] Consultando feed JSON:API do Get on Board...")
-        title_terms = extract_title_terms(context.profile)
+        title_terms = _merge_title_terms(extract_title_terms(context.profile))
         max_pages = max(1, context.settings.max_paginas_boards)
         timeout = max(context.settings.http_timeout, 10)
         collected: list[JobItem] = []

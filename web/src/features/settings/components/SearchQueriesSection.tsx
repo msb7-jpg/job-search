@@ -89,7 +89,7 @@ export function SearchQueriesSection({ draft, onChangeDraft }: SearchQueriesSect
 
         <QueryGroupCard
           title="InHire Title Terms"
-          description="Role title terms matched across InHire, CI&T, and FullStack providers."
+          description="Role title terms matched across InHire and FullStack providers."
           target={PROBE_TARGET.INHIRE}
           queries={draft.termos_cargo_inhire}
           statsByQuery={statsByTarget[PROBE_TARGET.INHIRE]}

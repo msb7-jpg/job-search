@@ -24,7 +24,7 @@ GREENHOUSE_API_TEMPLATE = "https://boards-api.greenhouse.io/v1/boards/{slug}/job
 
 def _infer_greenhouse_work_model(location_name: str, title: str) -> WorkModelEnum:
     text = f"{location_name} {title}".lower()
-    if "remote" in text or "remoto" in text:
+    if any(token in text for token in ("remote", "remoto", "home based", "home-based", "work from home", "anywhere")):
         return WorkModelEnum.REMOTO
     if "hybrid" in text or "híbrido" in text:
         return WorkModelEnum.HIBRIDO

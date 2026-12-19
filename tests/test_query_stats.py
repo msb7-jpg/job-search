@@ -90,25 +90,25 @@ def test_collector_and_title_term_stats_aggregate_across_providers() -> None:
             provider="InHire",
         )
     ]
-    ciandt_jobs = [
+    fullstack_jobs = [
         JobItem(
-            job_id="ciandt-1",
+            job_id="fullstack-1",
             titulo="Fullstack Python Developer",
-            empresa="CI&T",
+            empresa="FullStack",
             localizacao="Remote",
             link="https://example.com/2",
             data_postagem="2026-11-28",
-            provider="CI&T",
+            provider="FullStack",
         )
     ]
 
     record_title_term_stats(context, ["fullstack", "python", "FULLSTACK"], inhire_jobs, provider="InHire")
-    record_title_term_stats(context, ["fullstack", "python"], ciandt_jobs, provider="CI&T")
+    record_title_term_stats(context, ["fullstack", "python"], fullstack_jobs, provider="FullStack")
 
     snap = collector.snapshot()
     assert snap[("inhire", "InHire", "fullstack", "")] == (1, "OK")
-    assert snap[("inhire", "CI&T", "fullstack", "")] == (1, "OK")
-    assert snap[("inhire", "CI&T", "python", "")] == (1, "OK")
+    assert snap[("inhire", "FullStack", "fullstack", "")] == (1, "OK")
+    assert snap[("inhire", "FullStack", "python", "")] == (1, "OK")
 
 
 def test_api_get_query_stats_endpoint(db_session: Session) -> None:

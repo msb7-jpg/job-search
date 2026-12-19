@@ -12,17 +12,17 @@ from app.providers.ashby.provider import parse_ashby_job
 from app.providers.ats_common import AtsTenant, load_ats_tenants
 from app.providers.greenhouse.provider import parse_greenhouse_job
 from app.providers.lever.provider import LeverProvider
-from app.providers.recruitee.provider import parse_recruitee_offer
-from app.providers.rippling.provider import RipplingProvider, parse_rippling_summary
 from app.providers.workable.provider import parse_workable_job
 from app.shared.classifiers import avaliar_pre_filtro_job_bruto
 
 
 class TestInternationalAtsProviders(unittest.TestCase):
-    def test_phase2_ats_providers_registered(self) -> None:
+    def test_active_ats_providers_registered(self) -> None:
         active_names = {prov.provider_name for prov in ProviderRegistry.get_active_providers(Settings())}
-        for expected in ("Greenhouse", "Lever", "Ashby", "Workable", "Recruitee", "Rippling"):
+        for expected in ("Greenhouse", "Lever", "Ashby", "Workable"):
             self.assertIn(expected, active_names)
+        for removed in ("Recruitee", "Rippling"):
+            self.assertNotIn(removed, active_names)
 
     def test_load_ats_tenants_and_layer1_us_only_remote_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -54,7 +54,7 @@ class TestInternationalAtsProviders(unittest.TestCase):
         assert reason is not None
         self.assertIn("Restrição", reason)
 
-    def test_greenhouse_unescapes_doubly_encoded_html(self) -> None:
+    def test_greenhouse_unescapes_doubly_encoded_html_and_home_based(self) -> None:
         tenant = AtsTenant(slug="gitlab", name="GitLab")
         item = {
             "id": 101,
@@ -68,6 +68,19 @@ class TestInternationalAtsProviders(unittest.TestCase):
         assert job is not None
         self.assertIn("Build **FastAPI** APIs.", job.descricao_completa)
         self.assertNotIn("&lt;p&gt;", job.descricao_completa)
+
+        canonical_tenant = AtsTenant(slug="canonical", name="Canonical")
+        for location_name in ("Home based - Worldwide", "Home Based - Americas"):
+            home_item = {
+                "id": 202,
+                "title": "Software Engineer (Python)",
+                "absolute_url": "https://boards.greenhouse.io/canonical/jobs/202",
+                "location": {"name": location_name},
+                "content": "<p>Ubuntu and Python</p>",
+            }
+            home_job = parse_greenhouse_job(home_item, canonical_tenant, ["engineer"], apenas_remoto=True)
+            assert home_job is not None
+            self.assertEqual(home_job.modelo_trabalho, WorkModelEnum.REMOTO)
 
     def test_lever_eu_fallback_and_ms_timestamp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -142,7 +155,7 @@ class TestInternationalAtsProviders(unittest.TestCase):
         }
         self.assertIsNone(parse_ashby_job(sales_dev, tenant, ["dev"], apenas_remoto=True))
 
-    def test_workable_recruitee_and_rippling(self) -> None:
+    def test_workable_parser(self) -> None:
         workable_job = parse_workable_job(
             {
                 "shortcode": "W123",
@@ -159,47 +172,3 @@ class TestInternationalAtsProviders(unittest.TestCase):
         )
         assert workable_job is not None
         self.assertEqual(workable_job.modelo_trabalho, WorkModelEnum.REMOTO)
-
-        recruitee_job = parse_recruitee_offer(
-            {
-                "id": 88,
-                "title": "AI Engineer",
-                "careers_url": "https://acme.recruitee.com/o/ai-engineer",
-                "remote": True,
-                "published_at": "2026-10-13 10:58:56 UTC",
-                "salary": {"min": 60000, "max": 90000, "currency": "EUR", "period": "year"},
-                "description": "<p>LangGraph agents</p>",
-            },
-            AtsTenant(slug="acme", name="Acme"),
-            ["engineer"],
-            apenas_remoto=True,
-        )
-        assert recruitee_job is not None
-        self.assertEqual(recruitee_job.data_postagem, "2026-10-13")
-        self.assertIn("EUR 60,000-90,000/year", recruitee_job.descricao_completa)
-
-        rippling_summary = parse_rippling_summary(
-            {
-                "id": "uuid-99",
-                "name": "Full Stack Developer",
-                "url": "https://ats.rippling.com/acme/jobs/uuid-99",
-                "isRemote": True,
-            },
-            AtsTenant(slug="acme", name="Acme"),
-            ["developer"],
-            apenas_remoto=True,
-        )
-        assert rippling_summary is not None
-        with patch("app.providers.rippling.provider.requests.get") as mock_get:
-            detail_resp = MagicMock(status_code=200)
-            detail_resp.json.return_value = {
-                "createdAt": "2026-11-20T12:00:00Z",
-                "description": {"role": "<p>FastAPI + React 19</p>"},
-                "payRange": {"min": 100000, "max": 130000, "currency": "USD"},
-            }
-            mock_get.return_value = detail_resp
-            enriched = RipplingProvider().enrich_job(rippling_summary, ProviderContext(settings=Settings(), profile=DEFAULT_PROFILE))
-        assert enriched is not None
-        self.assertEqual(enriched.data_postagem, "2026-11-20")
-        self.assertIn("FastAPI + React 19", enriched.descricao_completa)
-        self.assertIn("USD 100,000-130,000", enriched.descricao_completa)

@@ -7,9 +7,8 @@ from app.models.enums import SeniorityEnum, TimeFilterEnum, WorkModelEnum
 from app.models.job import JobItem
 from app.profiles.predefined import DEFAULT_PROFILE
 from app.providers import JobProviderStrategy, ProviderContext, ProviderRegistry
-from app.providers.ciandt import parse_ciandt_lever_jobs
 from app.providers.fullstack import converter_item_fullstack
-from app.providers.linkedin.fetcher import buscar_vagas_linkedin_guest
+from app.providers.linkedin.fetcher import buscar_vagas_linkedin_guest, enriquecer_vaga_linkedin
 from app.providers.linkedin.provider import LinkedInProvider
 
 
@@ -21,17 +20,18 @@ class TestProviderStrategyAndOcp(unittest.TestCase):
         self.assertIn("LinkedIn", nomes)
         self.assertIn("Gupy", nomes)
         self.assertIn("InHire", nomes)
-        self.assertIn("CI&T", nomes)
         self.assertIn("FullStack", nomes)
+        self.assertIn("GitHub Vagas", nomes)
+        self.assertNotIn("CI&T", nomes)
 
     def test_provedores_desabilitados_filtering(self) -> None:
-        settings = Settings(provedores_desabilitados=["gupy", "CI&T"])
+        settings = Settings(provedores_desabilitados=["gupy", "FullStack"])
         ativos = ProviderRegistry.get_active_providers(settings)
         nomes = {prov.provider_name for prov in ativos}
         self.assertNotIn("Gupy", nomes)
-        self.assertNotIn("CI&T", nomes)
+        self.assertNotIn("FullStack", nomes)
         self.assertIn("LinkedIn", nomes)
-        self.assertIn("FullStack", nomes)
+        self.assertIn("InHire", nomes)
 
     def test_template_method_search_prefilter_and_enrich_lifecycle(self) -> None:
         @ProviderRegistry.register
@@ -89,37 +89,6 @@ class TestProviderStrategyAndOcp(unittest.TestCase):
         finally:
             ProviderRegistry._providers.pop("customportal", None)
 
-    def test_parse_ciandt_lever_jobs(self) -> None:
-        raw_items = [
-            {
-                "id": "70ef0c61-f0de-422c-9adb-54e39f7eabd9",
-                "text": "Junior Python Developer, Brazil",
-                "hostedUrl": "https://jobs.lever.co/ciandt/70ef0c61-f0de-422c-9adb-54e39f7eabd9",
-                "workplaceType": "remote",
-                "categories": {"location": "Brazil"},
-                "createdAt": 1732800000000,
-                "description": "<p>Python FastAPI</p>",
-            },
-            {
-                "id": "99999999",
-                "text": "On-site Office Manager",
-                "hostedUrl": "https://jobs.lever.co/ciandt/99999999",
-                "workplaceType": "onsite",
-                "categories": {"location": "Campinas"},
-                "createdAt": 1732800000000,
-                "description": "<p>Office operations</p>",
-            },
-        ]
-        vagas = parse_ciandt_lever_jobs(
-            raw_items=raw_items,
-            title_terms=["python", "developer"],
-            apenas_remoto=True,
-        )
-        self.assertEqual(len(vagas), 1)
-        self.assertEqual(vagas[0].provider, "CI&T")
-        self.assertEqual(vagas[0].job_id, "ciandt_70ef0c61-f0de-422c-9adb-54e39f7eabd9")
-        self.assertEqual(vagas[0].modelo_trabalho, WorkModelEnum.REMOTO)
-
     def test_converter_item_fullstack(self) -> None:
         item_valido = {
             "id": "abc-123",
@@ -172,6 +141,44 @@ class TestProviderStrategyAndOcp(unittest.TestCase):
         self.assertIn("f_TPR=r604800", called_url)
         self.assertIn("f_WT=2", called_url)
         self.assertNotIn("f_E=2", called_url)
+
+    def test_linkedin_enrichment_extracts_criteria_seniority(self) -> None:
+        cases = [
+            ("Mid-Senior level", SeniorityEnum.PLENO),
+            ("Director", SeniorityEnum.SENIOR),
+            ("Entry level", SeniorityEnum.JUNIOR),
+        ]
+        for label, expected in cases:
+            html = f"""
+            <html><body>
+              <div class="show-more-less-html__markup"><p>Build Python APIs remotely.</p></div>
+              <ul class="description__job-criteria-list">
+                <li class="description__job-criteria-item">
+                  <h3 class="description__job-criteria-subheader">Seniority level</h3>
+                  <span class="description__job-criteria-text">{label}</span>
+                </li>
+              </ul>
+            </body></html>
+            """
+            fake_response = MagicMock(status_code=200, text=html)
+            job = JobItem(
+                job_id="123456",
+                provider="LinkedIn",
+                titulo="Python Developer",
+                empresa="Acme",
+                localizacao="Remote",
+                link="https://www.linkedin.com/jobs/view/123456",
+            )
+            with patch("app.providers.linkedin.fetcher.requisicao_com_rotacao", return_value=fake_response):
+                enriched = enriquecer_vaga_linkedin(
+                    job,
+                    apenas_remoto=True,
+                    senioridade_filtro="JUNIOR",
+                    usar_proxy=False,
+                    timeout=4,
+                    max_retries=1,
+                )
+            self.assertEqual(enriched.senioridade, expected)
 
     def test_linkedin_provider_queries_multiple_locations(self) -> None:
         settings = Settings(localizacoes_linkedin=["Brazil", "Remote"])

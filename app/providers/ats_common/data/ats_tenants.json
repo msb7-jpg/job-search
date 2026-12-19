@@ -1,37 +1,24 @@
 {
   "greenhouse": [
+    { "slug": "gympass", "name": "Wellhub (Gympass)" },
+    { "slug": "quintoandar", "name": "QuintoAndar" },
+    { "slug": "brex", "name": "Brex" },
+    { "slug": "wildlifestudios", "name": "Wildlife Studios" },
     { "slug": "gitlab", "name": "GitLab" },
-    { "slug": "canonical", "name": "Canonical" },
-    { "slug": "vercel", "name": "Vercel" },
-    { "slug": "anthropic", "name": "Anthropic" },
-    { "slug": "cloudflare", "name": "Cloudflare" },
-    { "slug": "datadog", "name": "Datadog" }
+    { "slug": "canonical", "name": "Canonical" }
   ],
   "lever": [
-    { "slug": "spotify", "name": "Spotify" },
-    { "slug": "zoox", "name": "Zoox" },
-    { "slug": "palantir", "name": "Palantir" }
+    { "slug": "loadsmart", "name": "Loadsmart" },
+    { "slug": "kavak", "name": "Kavak" }
   ],
   "ashby": [
-    { "slug": "openai", "name": "OpenAI" },
-    { "slug": "linear", "name": "Linear" },
-    { "slug": "replit", "name": "Replit" },
-    { "slug": "cohere", "name": "Cohere" },
-    { "slug": "langchain", "name": "LangChain" },
     { "slug": "supabase", "name": "Supabase" },
-    { "slug": "posthog", "name": "PostHog" },
-    { "slug": "ramp", "name": "Ramp" },
-    { "slug": "notion", "name": "Notion" },
-    { "slug": "modal", "name": "Modal" },
-    { "slug": "cursor", "name": "Cursor" }
+    { "slug": "langchain", "name": "LangChain" },
+    { "slug": "linear", "name": "Linear" },
+    { "slug": "zapier", "name": "Zapier" },
+    { "slug": "vanta", "name": "Vanta" }
   ],
   "workable": [
     { "slug": "huggingface", "name": "Hugging Face" }
-  ],
-  "recruitee": [
-    { "slug": "bunq", "name": "bunq" }
-  ],
-  "rippling": [
-    { "slug": "rippling", "name": "Rippling" }
   ]
 }

@@ -38,7 +38,7 @@ job-search/
 │   ├── models/               # Pydantic models, StrEnums & MasterProfile domain/persistence
 │   ├── outreach/             # Recruiter outreach repository & LLM DM drafting service
 │   ├── profiles/             # Default profile schema & scoring rules
-│   ├── providers/            # Strategy + Registry scrapers (BR/general, 8 open remote boards, 6 JSON ATSs via ats_common) & dry-run probe.py
+│   ├── providers/            # Strategy + Registry scrapers (LinkedIn, Gupy, InHire, FullStack, GitHub Vagas, Get on Board, Jobicy, 4 JSON ATSs via ats_common) & dry-run probe.py
 │   ├── shared/               # Layer 1 pre-filter classifiers, blocklists, HTML->Markdown, language detection, Chromium PDF helper
 │   ├── tailor/               # LLM resume parser, TailoredDiff, cover_letter, filename, ATS scoring, verifier, PDF renderer
 │   ├── pipeline.py           # Concurrent scrape -> SQLite upsert -> Layer 1/2 -> optional PDF
