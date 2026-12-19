@@ -7,6 +7,11 @@ from app.core.config import Settings
 from app.models.enums import SeniorityEnum, WorkModelEnum
 from app.profiles.predefined import DEFAULT_PROFILE
 from app.providers import ProviderContext, ProviderRegistry, QueryStatsCollector
+from app.providers.geekhunter.provider import (
+    GeekHunterProvider,
+    apply_geekhunter_job_posting,
+    parse_geekhunter_search_html,
+)
 from app.providers.getonboard.provider import GetOnBoardProvider, _map_getonboard_seniority, parse_getonboard_job
 from app.providers.github_vagas.provider import GitHubVagasProvider, parse_github_vaga_issue
 from app.providers.jobicy.provider import parse_jobicy_job
@@ -16,7 +21,7 @@ from app.providers.remotive.provider import RemotiveProvider, parse_remotive_job
 class TestOpenRemoteBoardProviders(unittest.TestCase):
     def test_registry_defaults_and_remotive_disabled(self) -> None:
         active_names = {prov.provider_name for prov in ProviderRegistry.get_active_providers(Settings())}
-        for expected in ("Get on Board", "Jobicy", "GitHub Vagas"):
+        for expected in ("Get on Board", "Jobicy", "GitHub Vagas", "GeekHunter"):
             self.assertIn(expected, active_names)
         for removed in ("Himalayas", "HN Hiring", "RemoteOK", "Arbeitnow", "WWR", "CI&T", "Recruitee", "Rippling"):
             self.assertNotIn(removed, active_names)
@@ -183,3 +188,68 @@ class TestOpenRemoteBoardProviders(unittest.TestCase):
         self.assertEqual(snap[("board", "GitHub Vagas", "backend-br/vagas", "")], (1, "OK"))
         self.assertEqual(snap[("board", "GitHub Vagas", "frontendbr/vagas", "")], (1, "OK"))
         self.assertEqual(snap[("board", "GitHub Vagas", "react-brasil/vagas", "")], (1, "OK"))
+
+    def test_geekhunter_json_ld_search_enrichment_and_stats(self) -> None:
+        search_html = """
+        <html><head>
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Desenvolvedor Full Stack (Python)",
+              "url": "https://www.geekhunter.com/pt/sofira-ai/jobs/full-stack-developer--python--1"
+            }
+          ]
+        }
+        </script>
+        </head><body></body></html>
+        """
+        parsed_list = parse_geekhunter_search_html(search_html)
+        self.assertEqual(len(parsed_list), 1)
+        job = parsed_list[0]
+        self.assertEqual(job.provider, "GeekHunter")
+        self.assertEqual(job.empresa, "Sofira Ai")
+
+        detail_html = """
+        <html><head>
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "JobPosting",
+          "title": "Desenvolvedor Full Stack (Python)",
+          "hiringOrganization": {"@type": "Organization", "name": "Sofira AI"},
+          "datePosted": "2026-12-18",
+          "jobLocationType": "TELECOMMUTE",
+          "applicantLocationRequirements": [{"@type": "Country", "name": "BRA"}],
+          "experienceRequirements": {"@type": "OccupationalExperienceRequirements", "monthsOfExperience": 36},
+          "skills": "Python, SQL, React",
+          "description": "<p>Build Python APIs with FastAPI.</p>"
+        }
+        </script>
+        </head><body></body></html>
+        """
+        enriched = apply_geekhunter_job_posting(job, detail_html, apenas_remoto=True, senioridade_filtro="JUNIOR")
+        assert enriched is not None
+        self.assertEqual(enriched.empresa, "Sofira AI")
+        self.assertEqual(enriched.data_postagem, "2026-12-18")
+        self.assertEqual(enriched.modelo_trabalho, WorkModelEnum.REMOTO)
+        self.assertEqual(enriched.localizacao, "Remoto (Brasil)")
+        self.assertEqual(enriched.senioridade, SeniorityEnum.PLENO)
+        self.assertIn("Build Python APIs with FastAPI.", enriched.descricao_completa)
+        self.assertIn("Skills: Python, SQL, React", enriched.descricao_completa)
+
+        collector = QueryStatsCollector()
+        profile = DEFAULT_PROFILE.model_copy(update={"queries_ats": ["Python", "Vue.js"]})
+        context = ProviderContext(settings=Settings(), profile=profile, query_stats=collector)
+        mock_resp = MagicMock(status_code=200, text=search_html)
+        with patch("app.providers.geekhunter.provider.requests.get", return_value=mock_resp):
+            jobs = GeekHunterProvider().search_jobs(context)
+
+        self.assertEqual(len(jobs), 1)
+        snap = collector.snapshot()
+        self.assertEqual(snap[("ats", "GeekHunter", "Python", "")], (1, "OK"))
+        self.assertEqual(snap[("ats", "GeekHunter", "Vue.js", "")], (1, "OK"))
