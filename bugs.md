@@ -1,5 +1,17 @@
-NAO colocar senioridade no titulo, senioridade eh como a empresa te classifica, nao quero chegar la ja com slogan de junior se eles lerem minha xp e julgarem q tenho mais
+as notificações nao estao tendo precedencia na tela, ao mostrar um dialog por exemplo ele fica na frente e a notificação no fundo, e nem todos parecem estar iguais, de erro, sucesso etc
 
-quero uma opção de baixar a cover letter como txt
+alem disso ta mt feio, posicao ruim q mtas vezes fica na frente de elementos da tela tals
 
-When I drag a card in the Tracker screen, I want to have an animation where I can kind of see the shadow of the card going from one column to the other.
+preciso documentar
+
+la nas search queries queria ter tb em cada query alem do total e do numero de runs, mostrar quantas realmente foram aprovadas, pra q eu possa ir aprimorando a longo prazo
+
+adicionar alguns providers
+- CESAR
+- Capigemini?
+- Pitang?
+- Accenture
+- Bancos?!
+
+adicionar bloqueios pro numero de parametros de retorno de um objeto, pra evitar os super hooks / composables
+

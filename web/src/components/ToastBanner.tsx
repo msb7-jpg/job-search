@@ -21,7 +21,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
   return (
     <div
       className={cn(
-        'fixed top-16 right-5 z-50 flex max-w-md items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg',
+        'fixed top-16 right-5 z-999 flex max-w-md items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-lg',
         isError ? 'border-red-300 bg-red-50 text-red-950' : 'border-emerald-300 bg-emerald-50 text-emerald-950',
       )}
     >
